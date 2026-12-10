@@ -1,0 +1,142 @@
+(function (global) {
+  const NinjaGame = (global.NinjaGame = global.NinjaGame || {});
+
+  /**
+   * 决斗场对手 AI（带 Y 轴走位博弈、连招接技能、满豆放大、受击替身反打）
+   */
+  class FighterAI {
+    constructor() {
+      this.thinkTimer = 0;
+      this.strafeDirY = 0;
+      this.strafeTimer = 0;
+      this.subDelayTimer = 0;
+    }
+
+    reset() {
+      this.thinkTimer = 0;
+      this.strafeDirY = 0;
+      this.strafeTimer = 0;
+      this.subDelayTimer = 0;
+    }
+
+    getCommands(dt, self, target, game) {
+      const cmd = {
+        moveX: 0,
+        moveY: 0,
+        attack: false,
+        skill1: false,
+        skill2: false,
+        ultimate: false,
+        sub: false,
+        consume: () => {},
+      };
+
+      // 训练场模式：木桩不主动攻击
+      if (game.mode === "training") {
+        return cmd;
+      }
+
+      // 受击时延时判断是否交替身反打
+      if (self.canSubstitute()) {
+        this.subDelayTimer += dt;
+        if (this.subDelayTimer > 0.45 && (self.comboDamageTaken >= 110 || Math.random() < 0.03)) {
+          cmd.sub = true;
+          this.subDelayTimer = 0;
+          return cmd;
+        }
+      } else {
+        this.subDelayTimer = 0;
+      }
+
+      const dx = target.x - self.x;
+      const dy = target.y - self.y;
+      const absX = Math.abs(dx);
+      const absY = Math.abs(dy);
+
+      // 正在打普攻时自动连段或取消接技能
+      if (self.state === "attack") {
+        const step = self.config.normalCombo[self.comboStep];
+        if (self.stateTimer >= step.cancelFrom && absX < 135 && absY < 48) {
+          if (self.comboStep >= 2 && self.skill2Cd <= 0 && Math.random() < 0.45) {
+            cmd.skill2 = true;
+          } else if (self.comboStep < self.config.normalCombo.length - 1) {
+            cmd.attack = true;
+          }
+        }
+        return cmd;
+      }
+
+      this.thinkTimer -= dt;
+      this.strafeTimer -= dt;
+      if (this.strafeTimer <= 0) {
+        this.strafeTimer = 0.55 + Math.random() * 0.65;
+        this.strafeDirY = Math.random() < 0.5 ? 1 : -1;
+      }
+
+      // 1. 满豆且对手在奥义范围内且无无敌 -> 面向对手放大招
+      if (
+        self.chakra >= self.config.ultimate.chakraCost &&
+        absX < 250 &&
+        absY < 80 &&
+        !target.isInvulnerable() &&
+        this.thinkTimer <= 0
+      ) {
+        cmd.moveX = dx >= 0 ? 1 : -1;
+        cmd.ultimate = true;
+        this.thinkTimer = 0.45;
+        return cmd;
+      }
+
+      // 2. 躲避对手处于无敌起身或奥义时的反击
+      if (target.isInvulnerable()) {
+        cmd.moveX = dx >= 0 ? -1 : 1;
+        cmd.moveY = this.strafeDirY;
+        return cmd;
+      }
+
+      // 3. Y 轴 3 身位对齐与 X 轴拉近距离
+      if (absY > 20) {
+        cmd.moveY = dy > 0 ? 1 : -1;
+      } else if (absX > 220) {
+        // 中远距离轻微 Y 轴错位走位
+        cmd.moveY = this.strafeDirY * 0.45;
+      }
+
+      if (absX > 88) {
+        cmd.moveX = dx > 0 ? 1 : -1;
+      } else if (absX < 46) {
+        cmd.moveX = dx > 0 ? -0.5 : 0.5;
+      }
+
+      // 4. 技能起手与近战普攻判断（AI 自己拉方向面向目标，不依赖引擎自动锁敌）
+      if (this.thinkTimer <= 0) {
+        // 远中距离：尝试一技能（火球/突刺）摸奖起手
+        if (absX > 135 && absX < 380 && absY < 32 && self.skill1Cd <= 0 && Math.random() < 0.55) {
+          cmd.moveX = dx >= 0 ? 1 : -1;
+          cmd.skill1 = true;
+          this.thinkTimer = 0.42;
+          return cmd;
+        }
+        // 中近距离：二技能控场/范围起手
+        if (absX < 170 && absY < 50 && self.skill2Cd <= 0 && Math.random() < 0.45) {
+          cmd.moveX = dx >= 0 ? 1 : -1;
+          cmd.skill2 = true;
+          this.thinkTimer = 0.42;
+          return cmd;
+        }
+        // 近身：普攻起手
+        if (absX < 102 && absY < 26) {
+          cmd.moveX = dx >= 0 ? 1 : -1;
+          cmd.attack = true;
+          this.thinkTimer = 0.16;
+          return cmd;
+        }
+        this.thinkTimer = 0.14;
+      }
+
+      return cmd;
+    }
+  }
+
+  NinjaGame.FighterAI = FighterAI;
+})(window);

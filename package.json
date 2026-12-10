@@ -1,0 +1,12 @@
+{
+  "name": "ninja-duel-arena",
+  "version": "1.0.0",
+  "description": "忍界决斗场 - 类火影忍者手游 1v1 2.5D 格斗游戏（含手机触控与 WebSocket 联机）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
