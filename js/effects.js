@@ -13,7 +13,8 @@
       this.afterimages = [];
       this.logs = []; // 替身术留下的木桩
       this.bolts = []; // 密卷·雷电击落雷柱
-      this.summons = []; // 通灵·蛤蟆吉实体特效
+      this.summons = []; // 通灵·兽实体特效
+      this.pillars = []; // 土遁·裂地岩柱特效
       this.cutIn = null;
       this.shakeTimer = 0;
       this.shakeIntensity = 0;
@@ -41,6 +42,7 @@
         case "text": this.spawnFloatingText(a[0], a[1], a[2], a[3], a[4], a[5]); break;
         case "bolt": this.spawnLightningBolt(a[0], a[1], a[2], a[3]); break;
         case "summon": this.spawnSummonBeast(a[0], a[1], a[2], a[3]); break;
+        case "pillar": this.spawnRockPillar(a[0], a[1], a[2]); break;
         case "cutIn":
           this.cutIn = {
             fighterName: a[0],
@@ -65,6 +67,7 @@
       this.logs = [];
       this.bolts = [];
       this.summons = [];
+      this.pillars = [];
       this.cutIn = null;
       this.shakeTimer = 0;
       this.shakeIntensity = 0;
@@ -92,6 +95,7 @@
         case "text": this.spawnFloatingText(a[0], a[1], a[2], a[3], a[4], a[5]); break;
         case "bolt": this.spawnLightningBolt(a[0], a[1], a[2], a[3]); break;
         case "summon": this.spawnSummonBeast(a[0], a[1], a[2], a[3]); break;
+        case "pillar": this.spawnRockPillar(a[0], a[1], a[2]); break;
         case "cutIn":
           this.cutIn = {
             fighterName: a[0],
@@ -272,6 +276,22 @@
       });
     }
 
+    spawnRockPillar(x, y, color = "#4ade80") {
+      this._emit("pillar", [Math.round(x), Math.round(y), color]);
+      const prev = this.onEmit;
+      this.onEmit = null;
+      this.spawnRing(x, y, 4, 68, color, 0.38, 0.3);
+      this.spawnHitSparks(x, y, 36, "#fef08a", 14);
+      this.onEmit = prev;
+      this.pillars.push({
+        x,
+        y,
+        color,
+        life: 0.42,
+        maxLife: 0.42,
+      });
+    }
+
     triggerCutIn(fighter, title, color, duration) {
       this._emit("cutIn", [fighter.config.name, fighter.config.badge, title, color, fighter.slot, duration]);
       this.cutIn = {
@@ -370,6 +390,11 @@
       for (let i = this.summons.length - 1; i >= 0; i--) {
         this.summons[i].life -= dt;
         if (this.summons[i].life <= 0) this.summons.splice(i, 1);
+      }
+
+      for (let i = this.pillars.length - 1; i >= 0; i--) {
+        this.pillars[i].life -= dt;
+        if (this.pillars[i].life <= 0) this.pillars.splice(i, 1);
       }
     }
 

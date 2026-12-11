@@ -31,8 +31,8 @@
         consume: () => {},
       };
 
-      // 训练场模式：木桩不主动攻击
-      if (game.mode === "training") {
+      // 训练场模式：木桩不主动攻击（主菜单实时演示期间除外）
+      if (game.mode === "training" && !game.onCover) {
         return cmd;
       }
 

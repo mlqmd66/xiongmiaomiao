@@ -77,6 +77,8 @@
       this.activeAttackId = 0;
       this.currentHitTargets = new Set();
       this.skillFired = false;
+      this.skillPhase2Done = false;
+      this.skillHitSteps = new Set();
       this.vfxPlayed = false;
       this.ultTriggeredHits = new Set();
       this.afterimageTimer = 0;
@@ -405,10 +407,24 @@
       this.stateDuration = spec.duration;
       this.currentHitTargets.clear();
       this.skillFired = false;
+      this.skillPhase2Done = false;
+      this.skillHitSteps.clear();
       this.vfxPlayed = false;
       this.afterimageTimer = 0;
       this.vx = 0;
       this.vy = 0;
+
+      if (spec.type === "lightning_charge") {
+        this.superArmorTimer = Math.max(this.superArmorTimer, 0.36);
+        game.effects.spawnRing(this.x, this.y, 18, 66, spec.vfx.color, 0.44, 0.24);
+      } else if (spec.type === "shadow_blink") {
+        this.invulnTimer = Math.max(this.invulnTimer, spec.blinkTime + 0.08);
+        game.effects.spawnSmoke(this.x, this.y, 0, 14);
+        game.effects.spawnRing(this.x, this.y, 14, 52, spec.vfx.color, 0.42, 0.22);
+      } else if (spec.type === "leap_slam") {
+        this.superArmorTimer = Math.max(this.superArmorTimer, spec.leapDuration + 0.14);
+        game.effects.spawnRing(this.x, this.y, 8, 62, spec.vfx.color, 0.4, 0.22);
+      }
 
       if (skillKey === "skill1") {
         this.skill1Cd = spec.cooldown;
@@ -437,15 +453,7 @@
           }
           if (!this.vfxPlayed) {
             this.vfxPlayed = true;
-            game.effects.spawnSlash(
-              this.x + this.facing * 50,
-              this.y,
-              this.z + 48,
-              this.facing,
-              85,
-              spec.vfx.color,
-              "heavySlash"
-            );
+            game.effects.spawnSlash(this.x + this.facing * 50, this.y, this.z + 48, this.facing, 85, spec.vfx.color, "heavySlash");
           }
           const hitbox = this._buildWorldHitbox(spec.hitbox);
           game.checkMeleeHit(this, opponent, hitbox, {
@@ -462,45 +470,238 @@
         } else {
           this.vx *= 0.8;
         }
+      } else if (spec.type === "multi_dash") {
+        // 苍岚一技能：居合·疾风二段斩（1段穿刺突进 + 2段终点反身大圆斩）
+        if (this.stateTimer >= spec.startup && this.stateTimer <= spec.dashEnd) {
+          this.vx = this.facing * spec.dashSpeedX;
+          this.afterimageTimer -= dt;
+          if (this.afterimageTimer <= 0) {
+            this.afterimageTimer = 0.038;
+            game.effects.spawnAfterimage(this, spec.vfx.trailColor);
+          }
+          if (!this.vfxPlayed) {
+            this.vfxPlayed = true;
+            game.effects.spawnSlash(this.x + this.facing * 46, this.y, this.z + 48, this.facing, 82, spec.vfx.color, "slash");
+          }
+          const hb1 = this._buildWorldHitbox(spec.hitbox1);
+          const hit1 = game.checkMeleeHit(this, opponent, hb1, {
+            damage: spec.damage1,
+            hitstun: spec.hitstun,
+            knockbackX: spec.knockbackX1,
+            launchZ: spec.launchZ1,
+            hitstop: 0.04,
+            shake: 5,
+            sweepGround: spec.sweepGround,
+            chakraGain: this.skillHitSteps.has("chakra") ? 0 : spec.chakraGainOnHit,
+            sparkColor: spec.vfx.color,
+          });
+          if (hit1) this.skillHitSteps.add("chakra");
+        } else if (this.stateTimer >= spec.secondHitStart && this.stateTimer <= spec.secondHitEnd) {
+          this.vx *= 0.72;
+          if (!this.skillPhase2Done) {
+            this.skillPhase2Done = true;
+            this.currentHitTargets.clear();
+            game.effects.spawnRing(this.x + this.facing * 24, this.y, this.z + 32, 86, spec.vfx.color, 0.45, 0.26);
+            game.effects.spawnSlash(this.x + this.facing * 32, this.y, this.z + 52, -this.facing, 96, spec.vfx.trailColor, "heavySlash");
+          }
+          const hb2 = this._buildWorldHitbox(spec.hitbox2);
+          const hit2 = game.checkMeleeHit(this, opponent, hb2, {
+            damage: spec.damage2,
+            hitstun: spec.hitstun,
+            knockbackX: spec.knockbackX2,
+            launchZ: spec.launchZ2,
+            hitstop: spec.hitstop,
+            shake: spec.shake,
+            sweepGround: spec.sweepGround,
+            chakraGain: this.skillHitSteps.has("chakra") ? 0 : spec.chakraGainOnHit,
+            sparkColor: spec.vfx.trailColor,
+          });
+          if (hit2) this.skillHitSteps.add("chakra");
+        } else {
+          this.vx *= 0.75;
+        }
+      } else if (spec.type === "lightning_charge") {
+        // 赤焰二技能：雷遁·雷切突袭（蓄电霸体 + 闪电突刺 + 命中追击落雷）
+        if (this.stateTimer >= spec.startup && this.stateTimer <= spec.activeEnd) {
+          this.vx = this.facing * spec.dashSpeedX;
+          this.afterimageTimer -= dt;
+          if (this.afterimageTimer <= 0) {
+            this.afterimageTimer = 0.035;
+            game.effects.spawnAfterimage(this, spec.vfx.color);
+            game.effects.spawnHitSparks(this.x, this.y, this.z + 40, spec.vfx.trailColor, 4);
+          }
+          if (!this.vfxPlayed) {
+            this.vfxPlayed = true;
+            game.effects.spawnSlash(this.x + this.facing * 48, this.y, this.z + 48, this.facing, 88, spec.vfx.color, "heavySlash");
+          }
+          const hitbox = this._buildWorldHitbox(spec.hitbox);
+          const landed = game.checkMeleeHit(this, opponent, hitbox, {
+            damage: spec.damage,
+            hitstun: spec.hitstun,
+            knockbackX: spec.knockbackX,
+            launchZ: spec.launchZ,
+            hitstop: spec.hitstop,
+            shake: spec.shake,
+            sweepGround: spec.sweepGround,
+            chakraGain: spec.chakraGainOnHit,
+            sparkColor: spec.vfx.color,
+          });
+          if (landed) {
+            game.effects.spawnLightningBolt(opponent.x, opponent.y, 0, spec.vfx.color);
+          }
+        } else {
+          this.vx *= 0.75;
+        }
+      } else if (spec.type === "shadow_blink") {
+        // 影牙一技能：影遁·瞬身背刺（化雾瞬移 + 现身双刃背刺）
+        if (!this.skillFired && this.stateTimer >= spec.blinkTime) {
+          this.skillFired = true;
+          this.x += this.facing * spec.blinkDistX;
+          this.clampToArena();
+          game.effects.spawnSmoke(this.x, this.y, 0, 14);
+          game.effects.spawnAfterimage(this, spec.vfx.color);
+        }
+        if (this.stateTimer >= spec.startup && this.stateTimer <= spec.activeEnd) {
+          if (!this.vfxPlayed) {
+            this.vfxPlayed = true;
+            game.effects.spawnSlash(this.x + this.facing * 20, this.y, this.z + 52, this.facing, 86, spec.vfx.color, "heavySlash");
+            game.effects.spawnSlash(this.x - this.facing * 12, this.y, this.z + 46, -this.facing, 76, spec.vfx.trailColor, "upperSlash");
+          }
+          const hitbox = this._buildWorldHitbox(spec.hitbox);
+          game.checkMeleeHit(this, opponent, hitbox, {
+            damage: spec.damage,
+            hitstun: spec.hitstun,
+            knockbackX: spec.knockbackX,
+            launchZ: spec.launchZ,
+            hitstop: spec.hitstop,
+            shake: spec.shake,
+            sweepGround: spec.sweepGround,
+            chakraGain: spec.chakraGainOnHit,
+            sparkColor: spec.vfx.color,
+          });
+        }
+      } else if (spec.type === "fan_projectiles") {
+        // 影牙二技能：暗器·三身位手里剑雨（3 枚 Y 轴扇形手里剑）
+        if (!this.skillFired && this.stateTimer >= spec.fireTime) {
+          this.skillFired = true;
+          const sharedGroup = { granted: false };
+          const vys = spec.fanVyList || [-150, 0, 150];
+          for (const vy of vys) {
+            const proj = new NinjaGame.Projectile(this, spec.projectile, spec.chakraGainOnHit, {
+              vy,
+              chakraGroup: sharedGroup,
+            });
+            game.projectiles.push(proj);
+          }
+          game.effects.spawnRing(this.x + this.facing * 36, this.y, this.z + 44, 48, spec.projectile.color, 0.55, 0.18);
+        }
+      } else if (spec.type === "leap_slam") {
+        // 磐岳一技能：土遁·霸体裂地砸（腾空前跃 + 落地三连岩柱冲击波）
+        if (this.stateTimer < spec.leapDuration) {
+          const p = this.stateTimer / spec.leapDuration;
+          this.vx = this.facing * spec.leapSpeedX;
+          this.z = Math.sin(p * Math.PI) * spec.leapPeakZ;
+          this.vz = 0;
+          this.afterimageTimer -= dt;
+          if (this.afterimageTimer <= 0) {
+            this.afterimageTimer = 0.055;
+            game.effects.spawnAfterimage(this, spec.vfx.color);
+          }
+        } else {
+          this.z = 0;
+          this.vz = 0;
+          this.vx *= 0.7;
+          for (let i = 0; i < spec.pillars.length; i++) {
+            const pl = spec.pillars[i];
+            if (!this.skillHitSteps.has(i) && this.stateTimer >= pl.time) {
+              this.skillHitSteps.add(i);
+              this.currentHitTargets.clear();
+              const px = this.x + this.facing * pl.offsetX;
+              game.effects.spawnRockPillar(px, this.y, spec.vfx.color);
+              game.effects.addShake(spec.shake, 0.16);
+
+              const hb = this._buildWorldHitbox({
+                offsetX: pl.offsetX,
+                width: pl.width,
+                depthY: pl.depthY,
+                minZ: -10,
+                maxZ: 155,
+              });
+              const hit = game.checkMeleeHit(this, opponent, hb, {
+                damage: pl.damage,
+                hitstun: spec.hitstun,
+                knockbackX: pl.knockbackX,
+                launchZ: pl.launchZ,
+                hitstop: spec.hitstop,
+                shake: spec.shake,
+                sweepGround: spec.sweepGround,
+                chakraGain: this.skillHitSteps.has("chakra") ? 0 : spec.chakraGainOnHit,
+                sparkColor: spec.vfx.color,
+              });
+              if (hit) this.skillHitSteps.add("chakra");
+            }
+          }
+        }
+      } else if (spec.type === "uppercut_rush") {
+        // 磐岳二技能：刚拳·磐石升龙破（1段极速升龙挑飞 + 2段空中重劈砸地）
+        if (this.stateTimer >= spec.hit1Start && this.stateTimer <= spec.hit1End) {
+          this.vx = this.facing * spec.moveX1;
+          if (!this.vfxPlayed) {
+            this.vfxPlayed = true;
+            game.effects.spawnSlash(this.x + this.facing * 42, this.y, this.z + 64, this.facing, 78, spec.vfx.color, "upperSlash");
+            game.effects.spawnRing(this.x + this.facing * 40, this.y, 12, 64, spec.vfx.trailColor, 0.4, 0.22);
+          }
+          const hb1 = this._buildWorldHitbox(spec.hitbox1);
+          const hit1 = game.checkMeleeHit(this, opponent, hb1, {
+            damage: spec.damage1,
+            hitstun: spec.hitstun,
+            knockbackX: spec.knockbackX1,
+            launchZ: spec.launchZ1,
+            hitstop: 0.05,
+            shake: 7,
+            sweepGround: spec.sweepGround,
+            chakraGain: this.skillHitSteps.has("chakra") ? 0 : spec.chakraGainOnHit,
+            sparkColor: spec.vfx.color,
+          });
+          if (hit1) this.skillHitSteps.add("chakra");
+        } else if (this.stateTimer >= spec.hit2Start && this.stateTimer <= spec.hit2End) {
+          this.vx *= 0.72;
+          if (!this.skillPhase2Done) {
+            this.skillPhase2Done = true;
+            this.currentHitTargets.clear();
+            game.effects.spawnSlash(this.x + this.facing * 56, this.y, this.z + 78, this.facing, 102, spec.vfx.trailColor, "heavySlash");
+            game.effects.spawnRing(this.x + this.facing * 68, this.y, 10, 92, spec.vfx.color, 0.42, 0.28);
+            game.effects.addShake(spec.shake, 0.18);
+          }
+          const hb2 = this._buildWorldHitbox(spec.hitbox2);
+          const hit2 = game.checkMeleeHit(this, opponent, hb2, {
+            damage: spec.damage2,
+            hitstun: spec.hitstun,
+            knockbackX: spec.knockbackX2,
+            launchZ: spec.launchZ2,
+            hitstop: spec.hitstop,
+            shake: spec.shake,
+            sweepGround: spec.sweepGround,
+            chakraGain: this.skillHitSteps.has("chakra") ? 0 : spec.chakraGainOnHit,
+            sparkColor: spec.vfx.trailColor,
+          });
+          if (hit2) this.skillHitSteps.add("chakra");
+        } else {
+          this.vx *= 0.75;
+        }
       } else if (spec.type === "projectile") {
         if (!this.skillFired && this.stateTimer >= spec.fireTime) {
           this.skillFired = true;
-          const proj = new NinjaGame.Projectile(
-            this,
-            spec.projectile,
-            spec.chakraGainOnHit
-          );
+          const proj = new NinjaGame.Projectile(this, spec.projectile, spec.chakraGainOnHit);
           game.projectiles.push(proj);
-          game.effects.spawnRing(
-            this.x + this.facing * 38,
-            this.y,
-            this.z + 44,
-            46,
-            spec.projectile.color,
-            0.55,
-            0.18
-          );
+          game.effects.spawnRing(this.x + this.facing * 38, this.y, this.z + 44, 46, spec.projectile.color, 0.55, 0.18);
         }
       } else if (spec.type === "aoe_burst") {
         if (this.stateTimer >= spec.startup && this.stateTimer <= spec.activeEnd) {
           if (!this.vfxPlayed) {
             this.vfxPlayed = true;
-            game.effects.spawnRing(
-              this.x,
-              this.y,
-              this.z + 18,
-              spec.hitbox.width * 0.56,
-              spec.vfx.color,
-              0.42,
-              0.32
-            );
-            game.effects.spawnHitSparks(
-              this.x,
-              this.y,
-              this.z + 52,
-              spec.vfx.trailColor,
-              20
-            );
+            game.effects.spawnRing(this.x, this.y, this.z + 18, spec.hitbox.width * 0.56, spec.vfx.color, 0.42, 0.32);
+            game.effects.spawnHitSparks(this.x, this.y, this.z + 52, spec.vfx.trailColor, 20);
             game.effects.addShake(7, 0.16);
           }
           const hitbox = this._buildWorldHitbox(spec.hitbox);
@@ -521,6 +722,7 @@
       if (this.stateTimer >= this.stateDuration) {
         this.state = "idle";
         this.stateTimer = 0;
+        if (spec.type === "leap_slam") this.z = 0;
       }
     }
 
@@ -745,6 +947,9 @@
 
       game.effects.spawnSmoke(this.x, this.y, 0, 12);
       game.effects.spawnFloatingText(this.x, this.y, 26, "替身术!", "#6ee7b7", 1.15);
+      if (game.audio && !game.onCover) {
+        game.audio.playPoof();
+      }
     }
 
     /**
@@ -867,16 +1072,31 @@
       this.x += this.vx * dt;
       this.y += this.vy * dt;
 
-      // 摩擦力（非主动移动或突进状态时减速）
-      if (this.state !== "move" && !(this.state === "skill1" && this.config.skill1.type === "dash_strike")) {
+      const activeSkillSpec =
+        this.state === "skill1"
+          ? this.config.skill1
+          : this.state === "skill2"
+          ? this.config.skill2
+          : null;
+      const isControlledDash =
+        activeSkillSpec &&
+        (activeSkillSpec.type === "dash_strike" ||
+          activeSkillSpec.type === "multi_dash" ||
+          activeSkillSpec.type === "lightning_charge" ||
+          activeSkillSpec.type === "leap_slam");
+      if (this.state !== "move" && !isControlledDash) {
         const friction = this.z > 0 ? phys.airFriction : phys.groundFriction;
         const damp = Math.max(0, 1 - friction * dt);
         this.vx *= damp;
         this.vy *= damp;
       }
 
-      // Z 轴重力与弹地
-      if (this.z > 0 || this.vz > 0) {
+      // Z 轴重力与弹地（磐岳跃空砸地期间由抛物线自主控制 Z 高度）
+      const isLeapArc =
+        activeSkillSpec &&
+        activeSkillSpec.type === "leap_slam" &&
+        this.stateTimer < activeSkillSpec.leapDuration;
+      if (!isLeapArc && (this.z > 0 || this.vz > 0)) {
         const gravityMul = this.isProtected ? 1.45 : 1.0;
         this.z += this.vz * dt;
         this.vz -= phys.gravity * gravityMul * dt;

@@ -15,12 +15,13 @@
       yMax: 552,         // Y 跨度 156px = 3 个标准身位（每身位 52px）
       laneCount: 3,
       laneHeight: 52,
-      spawnOffsetX: 185, // 开局双方距场地中心各 185px（间距 370px）
+      spawnOffsetX: 240, // 开局双方距场地中心各 240px（间距 480px，适中起手距离）
     },
 
-    // 摄影机配置（跟随角色居中 + 严格钳制在地图范围内，不露黑边）
+    // 摄影机配置（跟随角色居中 + 两侧适度黑边收窄水平视角 + 严格钳制在地图范围内）
     camera: {
       zoom: 1.35,
+      sideMaskWidth: 72,   // 左右两侧各加 72px 轻黑边（有效视口宽 1056px）
       smoothSpeed: 12,
       verticalBias: 48,
       airFollowRatio: 0.28,

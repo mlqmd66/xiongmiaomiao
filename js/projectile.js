@@ -2,32 +2,64 @@
   const NinjaGame = (global.NinjaGame = global.NinjaGame || {});
 
   /**
-   * 2.5D 飞行道具（火球、风刃龙卷等）
-   * 拥有 X / Y / Z 坐标与 Y 轴纵深判定厚度
+   * 2.5D 飞行道具（豪火龙爆、多段吸附真空龙卷、扇形紫影手里剑、通灵忍犬群）
+   * 支持 X / Y / Z 位移、多段命中吸附、终点/命中二次大爆炸
    */
   class Projectile {
-    constructor(owner, spec, chakraGainOnHit) {
+    constructor(owner, spec, chakraGainOnHit, opts = {}) {
       this.owner = owner;
       this.spec = spec;
       this.chakraGainOnHit = chakraGainOnHit || 0;
+      this.chakraGroup = opts.chakraGroup || { granted: false };
       this.facing = owner.facing;
 
       this.x = owner.x + owner.facing * spec.offsetX;
       this.y = owner.y;
       this.z = Math.max(0, owner.z);
       this.vx = owner.facing * spec.speedX;
+      this.vy = opts.vy || 0;
       this.life = spec.life;
       this.maxLife = spec.life;
       this.alive = true;
       this.hitTargets = new Set();
+      this.hitCounts = new Map();
+      this.hitCooldowns = new Map();
       this.age = 0;
     }
 
-    update(dt, effects) {
+    canHit(target) {
+      if (this.spec.multiHitInterval) {
+        const count = this.hitCounts.get(target) || 0;
+        if (count >= (this.spec.maxHits || 3)) return false;
+        const cd = this.hitCooldowns.get(target) || 0;
+        return cd <= 0;
+      }
+      return !this.hitTargets.has(target);
+    }
+
+    markHit(target) {
+      if (this.spec.multiHitInterval) {
+        this.hitCounts.set(target, (this.hitCounts.get(target) || 0) + 1);
+        this.hitCooldowns.set(target, this.spec.multiHitInterval);
+      } else {
+        this.hitTargets.add(target);
+      }
+    }
+
+    update(dt, effects, game) {
       if (!this.alive) return;
       this.age += dt;
       this.life -= dt;
       this.x += this.vx * dt;
+      this.y += this.vy * dt;
+
+      for (const [t, cd] of this.hitCooldowns.entries()) {
+        this.hitCooldowns.set(t, Math.max(0, cd - dt));
+      }
+
+      const arena = NinjaGame.CONFIG.arena;
+      if (this.y < arena.yMin) this.y = arena.yMin;
+      if (this.y > arena.yMax) this.y = arena.yMax;
 
       // 轨迹粒子
       if (Math.random() < 0.65) {
@@ -46,13 +78,12 @@
         });
       }
 
-      const arena = NinjaGame.CONFIG.arena;
       if (
         this.life <= 0 ||
         this.x < arena.xMin - 60 ||
         this.x > arena.xMax + 60
       ) {
-        this.explode(effects);
+        this.explode(effects, game);
       }
     }
 
@@ -67,11 +98,24 @@
       };
     }
 
-    explode(effects) {
+    explode(effects, game) {
       if (!this.alive) return;
       this.alive = false;
-      effects.spawnRing(this.x, this.y, this.z + 20, 72, this.spec.color, 0.5, 0.24);
-      effects.spawnHitSparks(this.x, this.y, this.z + 40, this.spec.accentColor, 14);
+
+      if (this.spec.explodeOnEnd) {
+        const ex = this.spec.explodeOnEnd;
+        effects.spawnRing(this.x, this.y, this.z + 18, ex.width * 0.55, this.spec.color, 0.48, 0.34);
+        effects.spawnRing(this.x, this.y, this.z + 36, ex.width * 0.38, this.spec.accentColor, 0.48, 0.26);
+        effects.spawnHitSparks(this.x, this.y, this.z + 44, this.spec.accentColor, 26);
+        effects.addShake(ex.shake || 10, 0.2);
+
+        if (game && game.triggerProjectileExplosion) {
+          game.triggerProjectileExplosion(this, ex);
+        }
+      } else {
+        effects.spawnRing(this.x, this.y, this.z + 20, 72, this.spec.color, 0.5, 0.24);
+        effects.spawnHitSparks(this.x, this.y, this.z + 40, this.spec.accentColor, 14);
+      }
     }
   }
 
