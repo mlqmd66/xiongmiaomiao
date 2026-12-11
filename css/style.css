@@ -6,22 +6,73 @@
 }
 
 body {
-  background: radial-gradient(circle at top, #1f2438 0%, #0d1019 70%);
+  background: radial-gradient(circle at center, #11161f 0%, #05070b 85%);
   color: #f3f6ff;
   font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   min-height: 100vh;
   display: flex;
   justify-content: center;
   align-items: center;
-  overflow-x: hidden;
+  overflow: hidden;
 }
 
 #app {
-  width: min(1240px, 98vw);
+  width: min(1280px, 99vw);
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px 0;
+  justify-content: center;
+  padding: 6px 0;
+}
+
+.stage-container.menu-mode .hud-top,
+.stage-container.menu-mode .hud-bottom {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.hud-top,
+.hud-bottom {
+  transition: opacity 0.25s ease;
+}
+
+/* 浮动主机设置按钮（无网页顶栏） */
+.stage-floating-tools {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  z-index: 36;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.console-icon-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(254, 240, 138, 0.45);
+  background: linear-gradient(180deg, rgba(30, 38, 56, 0.86), rgba(11, 15, 26, 0.94));
+  color: #fef08a;
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.65), 0 8px 18px rgba(0, 0, 0, 0.45);
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease, border-color 0.15s ease, filter 0.15s ease;
+}
+
+.console-icon-btn:hover {
+  transform: translateY(-2px);
+  border-color: #fef08a;
+  filter: brightness(1.18);
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.65), 0 0 18px rgba(251, 191, 36, 0.4);
+}
+
+.console-icon-btn:active {
+  transform: translateY(3px) scale(0.95);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.75);
 }
 
 /* 顶部栏 */
@@ -433,7 +484,7 @@ body {
   opacity: 1;
 }
 
-/* 游戏封面 / 开始界面 */
+/* 主机级实时动态封面菜单（透出 60FPS 竹林庭院实时对战） */
 .cover-screen {
   position: absolute;
   inset: 0;
@@ -441,45 +492,16 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 22px 28px 26px;
+  padding: 20px 30px 18px;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 35%, #2b1d3d 0%, #090d18 80%);
-  transition: opacity 0.32s ease, transform 0.32s ease;
+  background: transparent;
+  transition: opacity 0.3s ease, transform 0.3s ease;
 }
 
 .cover-screen.hidden {
   opacity: 0;
-  transform: scale(1.04);
+  transform: scale(1.03);
   pointer-events: none;
-}
-
-.cover-bg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center 35%;
-  animation: coverSlowZoom 18s ease-in-out infinite alternate;
-  filter: saturate(1.08) contrast(1.04);
-}
-
-@keyframes coverSlowZoom {
-  0% {
-    transform: scale(1.02);
-  }
-  100% {
-    transform: scale(1.09);
-  }
-}
-
-.cover-fx-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 2;
 }
 
 .cover-vignette {
@@ -487,16 +509,360 @@ body {
   inset: 0;
   z-index: 1;
   background:
-    linear-gradient(180deg, rgba(7, 10, 20, 0.72) 0%, rgba(7, 10, 20, 0.12) 34%, rgba(7, 10, 20, 0.45) 66%, rgba(6, 9, 18, 0.94) 100%),
-    radial-gradient(circle at 50% 42%, transparent 32%, rgba(5, 8, 16, 0.68) 100%);
+    linear-gradient(90deg, rgba(6, 10, 18, 0.84) 0%, rgba(6, 10, 18, 0.42) 44%, rgba(6, 10, 18, 0.08) 76%, rgba(6, 10, 18, 0.36) 100%),
+    linear-gradient(180deg, rgba(6, 10, 18, 0.56) 0%, rgba(6, 10, 18, 0.0) 26%, rgba(6, 10, 18, 0.14) 72%, rgba(6, 10, 18, 0.82) 100%);
+  pointer-events: none;
 }
 
+.live-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 8px #4ade80;
+  margin-right: 6px;
+  animation: liveBlink 1.3s ease-in-out infinite alternate;
+}
+
+@keyframes liveBlink {
+  from { opacity: 0.45; transform: scale(0.85); }
+  to { opacity: 1; transform: scale(1.15); }
+}
+
+.cover-console-layout {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 18px;
+  margin: auto 0;
+  max-width: 470px;
+}
+
+.cover-title-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+}
+
+.cover-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.cover-seal {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #dc2626, #7f1d1d);
+  border: 2px solid rgba(254, 240, 138, 0.8);
+  color: #fef08a;
+  font-size: 28px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 18px rgba(185, 28, 28, 0.6);
+  transform: rotate(-6deg);
+}
+
+.cover-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 3.5px;
+  color: #fde047;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
+  margin-bottom: 4px;
+}
+
+.cover-title {
+  font-size: clamp(42px, 5vw, 64px);
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 5px;
+  line-height: 1.05;
+  background: linear-gradient(180deg, #ffffff 0%, #fef08a 48%, #f97316 86%, #b91c1c 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.92)) drop-shadow(0 0 20px rgba(249, 115, 22, 0.45));
+  margin: 0;
+}
+
+.cover-features {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 6px;
+}
+
+.cover-features span {
+  font-size: 11px;
+  font-weight: 700;
+  color: #f8fafc;
+  background: rgba(10, 15, 26, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  padding: 3px 10px;
+  border-radius: 4px;
+  backdrop-filter: blur(4px);
+}
+
+/* 主机物理按压开关质感菜单列 */
+.cover-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 310px;
+}
+
+.cover-btn {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  padding: 11px 18px 11px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  color: #f8fafc;
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  background: linear-gradient(180deg, rgba(24, 33, 52, 0.88), rgba(12, 17, 30, 0.94));
+  box-shadow: 0 5px 0 rgba(4, 7, 15, 0.88), inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 10px 24px rgba(0, 0, 0, 0.42);
+  transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease, border-color 0.16s ease, filter 0.16s ease, background 0.16s ease;
+}
+
+/* 扫光高光层 */
+.cover-btn::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -130%;
+  width: 75%;
+  height: 100%;
+  background: linear-gradient(110deg, transparent 0%, rgba(255, 255, 255, 0.26) 50%, transparent 100%);
+  transform: skewX(-22deg);
+  transition: left 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.cover-btn:hover::after,
+.cover-btn.focused::after {
+  left: 140%;
+}
+
+.cover-btn .menu-cursor {
+  font-size: 16px;
+  font-weight: 900;
+  color: #fde047;
+  opacity: 0;
+  transform: translateX(-8px);
+  transition: opacity 0.16s ease, transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.cover-btn:hover .menu-cursor,
+.cover-btn.focused .menu-cursor {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.cover-btn .menu-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.cover-btn .btn-main {
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: 1.5px;
+  line-height: 1.15;
+}
+
+.cover-btn .btn-sub {
+  font-size: 10px;
+  font-weight: 700;
+  opacity: 0.78;
+  letter-spacing: 0.9px;
+}
+
+.cover-btn.primary {
+  background: linear-gradient(180deg, #f59e0b 0%, #c2410c 100%);
+  border-color: rgba(254, 240, 138, 0.75);
+  box-shadow: 0 5px 0 #7c2d12, inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 10px 26px rgba(234, 88, 12, 0.45);
+}
+
+.cover-btn.online {
+  background: linear-gradient(180deg, #10b981 0%, #047857 100%);
+  border-color: rgba(110, 231, 183, 0.75);
+  box-shadow: 0 5px 0 #064e3b, inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 10px 24px rgba(16, 185, 129, 0.35);
+}
+
+.cover-btn.secondary {
+  background: linear-gradient(180deg, #0284c7 0%, #1e40af 100%);
+  border-color: rgba(125, 211, 252, 0.72);
+  box-shadow: 0 5px 0 #1e3a8a, inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 10px 22px rgba(14, 165, 233, 0.32);
+}
+
+.cover-btn:hover,
+.cover-btn.focused {
+  transform: translateX(10px) translateY(-2px);
+  border-color: #fef08a;
+  filter: brightness(1.1);
+  box-shadow: 0 7px 0 rgba(4, 7, 15, 0.92), 0 0 22px rgba(251, 191, 36, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+/* 物理开关按压阻力 + 释放弹性回弹 */
+.cover-btn:active {
+  transform: translateX(7px) translateY(3px) scale(0.97);
+  filter: brightness(0.95);
+  box-shadow: 0 1px 0 rgba(4, 7, 15, 0.95), inset 0 2px 6px rgba(0, 0, 0, 0.45);
+  transition: transform 0.055s ease, box-shadow 0.055s ease;
+}
+
+.cover-bottom-bar {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cover-hint,
+.cover-audio-hint {
+  font-size: 12px;
+  color: #e2e8f0;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
+}
+
+.cover-audio-hint {
+  color: #a7f3d0;
+  font-weight: 700;
+}
+
+/* 游戏设置弹窗 */
+#settingsModal {
+  z-index: 40;
+}
+
+.settings-card {
+  width: min(440px, 92%);
+  min-width: auto;
+  padding: 20px 24px;
+  text-align: left;
+}
+
+.settings-card .overlay-subtitle,
+.settings-title {
+  text-align: center;
+}
+
+.settings-title {
+  font-size: 26px !important;
+  margin: 2px 0 14px !important;
+}
+
+.settings-group {
+  margin-bottom: 13px;
+}
+
+.settings-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 800;
+  color: #94a3b8;
+  margin-bottom: 6px;
+}
+
+.settings-select {
+  width: 100%;
+  background: rgba(15, 23, 42, 0.92);
+  color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  border-radius: 9px;
+  padding: 9px 12px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.settings-select option {
+  background: #0f172a;
+  color: #fff;
+}
+
+.settings-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.settings-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.settings-keyguide {
+  background: rgba(2, 6, 23, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 11px;
+  color: #cbd5e1;
+  line-height: 1.65;
+  margin-bottom: 14px;
+}
+
+/* 全游戏主机级物理按压阻力 + 弹性回弹统一手感 */
+.btn-overlay,
+.btn-tool,
+.prep-tab,
+.cs-tab,
+.cs-roster-item,
+.lo-option-card {
+  box-shadow: 0 4px 0 rgba(4, 7, 15, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease, border-color 0.15s ease, filter 0.15s ease, background 0.15s ease;
+}
+
+.btn-overlay:hover,
+.btn-tool:hover,
+.prep-tab:hover,
+.cs-tab:hover,
+.cs-roster-item:hover,
+.lo-option-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(254, 240, 138, 0.75);
+  filter: brightness(1.1);
+  box-shadow: 0 6px 0 rgba(4, 7, 15, 0.82), 0 0 16px rgba(251, 191, 36, 0.25);
+}
+
+.btn-overlay:active,
+.btn-tool:active,
+.prep-tab:active,
+.cs-tab:active,
+.cs-roster-item:active,
+.lo-option-card:active {
+  transform: translateY(3px) scale(0.965);
+  box-shadow: 0 1px 0 rgba(4, 7, 15, 0.9), inset 0 2px 5px rgba(0, 0, 0, 0.45);
+  transition: transform 0.05s ease, box-shadow 0.05s ease;
+}
+
+/* 顶部区域保留基础样式兼容 */
 .cover-top-strip {
   position: relative;
   z-index: 3;
   display: flex;
   justify-content: space-between;
   align-items: center;
+  padding-right: 48px;
 }
 
 .cover-pill {
@@ -504,8 +870,8 @@ body {
   font-weight: 800;
   letter-spacing: 1.4px;
   padding: 5px 12px;
-  border-radius: 999px;
-  background: rgba(15, 23, 42, 0.72);
+  border-radius: 6px;
+  background: rgba(10, 15, 26, 0.78);
   border: 1px solid rgba(251, 191, 36, 0.45);
   color: #fde68a;
   backdrop-filter: blur(6px);
@@ -518,151 +884,28 @@ body {
 }
 
 .vs-chip {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 800;
-  padding: 5px 12px;
-  border-radius: 8px;
+  padding: 4px 10px;
+  border-radius: 6px;
   backdrop-filter: blur(6px);
 }
 
 .vs-chip.p1 {
-  background: rgba(14, 165, 233, 0.28);
-  border: 1px solid rgba(56, 189, 248, 0.65);
-  color: #bae6fd;
+  background: rgba(16, 185, 129, 0.25);
+  border: 1px solid rgba(74, 222, 128, 0.55);
+  color: #bbf7d0;
 }
 
-.vs-chip.p2 {
-  background: rgba(234, 88, 12, 0.28);
-  border: 1px solid rgba(251, 146, 60, 0.65);
-  color: #fed7aa;
-}
-
-.vs-sep {
+.settings-btn {
+  padding: 9px 10px;
   font-size: 13px;
-  font-weight: 900;
-  font-style: italic;
-  color: #fde047;
-  text-shadow: 0 0 10px rgba(251, 191, 36, 0.9);
-}
-
-.cover-hero {
-  position: relative;
-  z-index: 3;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  font-weight: 700;
   text-align: center;
-  margin-top: auto;
-  padding-bottom: 6px;
 }
 
-.cover-kicker {
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 4px;
-  color: #fbbf24;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
-  margin-bottom: 4px;
-}
-
-.cover-title {
-  font-size: clamp(46px, 5.6vw, 72px);
-  font-weight: 900;
-  font-style: italic;
-  letter-spacing: 6px;
-  line-height: 1.08;
-  background: linear-gradient(180deg, #ffffff 0%, #fef08a 46%, #f97316 86%, #b91c1c 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 24px rgba(249, 115, 22, 0.55));
-  margin-bottom: 12px;
-}
-
-.cover-features {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  margin-bottom: 20px;
-}
-
-.cover-features span {
-  font-size: 12px;
-  font-weight: 700;
-  color: #f8fafc;
-  background: rgba(15, 23, 42, 0.68);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  padding: 4px 12px;
-  border-radius: 999px;
-  backdrop-filter: blur(4px);
-}
-
-.cover-actions {
-  display: flex;
-  gap: 14px;
-  flex-wrap: wrap;
-  justify-content: center;
-  margin-bottom: 14px;
-}
-
-.cover-btn {
-  min-width: 176px;
-  padding: 12px 22px;
-  border-radius: 12px;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
-  border: 2px solid rgba(255, 255, 255, 0.25);
-  color: #fff;
-}
-
-.cover-btn .btn-main {
-  font-size: 18px;
-  font-weight: 900;
-  letter-spacing: 1px;
-}
-
-.cover-btn .btn-sub {
-  font-size: 11px;
-  font-weight: 700;
-  opacity: 0.88;
-  letter-spacing: 0.8px;
-}
-
-.cover-btn.primary {
-  background: linear-gradient(135deg, #f59e0b 0%, #ea580c 55%, #dc2626 100%);
-  border-color: #fef08a;
-  box-shadow: 0 8px 26px rgba(234, 88, 12, 0.58);
-}
-
-.cover-btn.secondary {
-  background: linear-gradient(135deg, rgba(14, 165, 233, 0.85), rgba(29, 78, 216, 0.9));
-  border-color: #7dd3fc;
-  box-shadow: 0 8px 24px rgba(14, 165, 233, 0.4);
-}
-
-.cover-btn.ghost {
-  background: rgba(15, 23, 42, 0.78);
-  border-color: rgba(148, 163, 184, 0.55);
-  backdrop-filter: blur(6px);
-}
-
-.cover-btn:hover {
-  transform: translateY(-3px) scale(1.03);
-  filter: brightness(1.1);
-}
-
-.cover-btn:active {
-  transform: translateY(0) scale(0.99);
-}
-
-.cover-hint {
-  font-size: 12px;
-  color: #cbd5e1;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
+.settings-span-2 {
+  grid-column: span 2;
 }
 
 /* 覆盖层 */
@@ -933,22 +1176,248 @@ kbd {
 }
 
 /* ===========================
-   角色选取界面
+   统一备战界面：人物高清特写 + 同屏切换（忍者 / 密卷 / 通灵）
    =========================== */
 .char-select-screen {
   position: absolute;
   inset: 0;
   z-index: 28;
-  background: radial-gradient(circle at 50% 20%, #242b48 0%, #0b0f1c 78%);
+  background: #090d18;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 16px 22px 18px;
-  gap: 10px;
+  padding: 14px 20px 14px;
+  gap: 8px;
+  overflow: hidden;
 }
 
 .char-select-screen.hidden {
   display: none;
+}
+
+.cs-hero-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.cs-hero-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 28% 22%;
+  filter: saturate(1.1) contrast(1.04);
+  transition: opacity 0.22s ease;
+}
+
+.cs-hero-img.pop-in {
+  animation: heroSlidePop 0.34s cubic-bezier(0.2, 0.85, 0.3, 1);
+}
+
+@keyframes heroSlidePop {
+  0% {
+    opacity: 0.3;
+    transform: scale(1.08) translateX(-26px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1.0) translateX(0);
+  }
+}
+
+.cs-hero-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(6, 9, 18, 0.14) 0%, rgba(6, 9, 18, 0.12) 40%, rgba(8, 12, 24, 0.82) 72%, rgba(7, 10, 20, 0.96) 100%),
+    linear-gradient(180deg, rgba(6, 9, 18, 0.68) 0%, rgba(6, 9, 18, 0.04) 24%, rgba(6, 9, 18, 0.18) 58%, rgba(6, 9, 18, 0.94) 100%);
+}
+
+.cs-hero-watermark {
+  position: absolute;
+  right: 26px;
+  top: 48px;
+  font-size: 165px;
+  font-weight: 900;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.06);
+  pointer-events: none;
+  user-select: none;
+}
+
+.cs-header,
+.cs-hero-stage,
+.cs-bottom-dock {
+  position: relative;
+  z-index: 2;
+}
+
+.cs-prep-tabs {
+  display: flex;
+  gap: 8px;
+  background: rgba(10, 14, 28, 0.78);
+  padding: 4px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(8px);
+}
+
+.prep-tab {
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.prep-tab:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.prep-tab.active {
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  color: #fff;
+  border-color: rgba(254, 240, 138, 0.65);
+  box-shadow: 0 4px 14px rgba(234, 88, 12, 0.45);
+}
+
+.cs-hero-stage {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1.15fr 0.95fr;
+  align-items: center;
+  min-height: 0;
+  pointer-events: none;
+}
+
+.cs-hero-info {
+  pointer-events: auto;
+  background: rgba(10, 15, 29, 0.72);
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  border-radius: 14px;
+  padding: 14px 16px;
+  backdrop-filter: blur(8px);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.cs-hero-badge-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.cs-self-pill {
+  font-size: 11px;
+  font-weight: 900;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(14, 165, 233, 0.28);
+  border: 1px solid rgba(56, 189, 248, 0.65);
+  color: #bae6fd;
+}
+
+.cs-self-pill.p2 {
+  background: rgba(249, 115, 22, 0.28);
+  border-color: rgba(251, 146, 60, 0.65);
+  color: #fed7aa;
+}
+
+.cs-vs-mystery {
+  font-size: 11px;
+  font-weight: 800;
+  color: #94a3b8;
+  background: rgba(255, 255, 255, 0.06);
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+.cs-hero-name-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.cs-hero-name {
+  font-size: 22px;
+  font-weight: 900;
+  color: #fff;
+  line-height: 1.15;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.75);
+}
+
+.cs-loadout-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.cs-loadout-pill {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #fff;
+  transition: filter 0.14s ease, transform 0.12s ease;
+}
+
+.cs-loadout-pill:hover {
+  filter: brightness(1.15);
+  transform: translateY(-1px);
+}
+
+.cs-loadout-pill.sc {
+  background: rgba(234, 179, 8, 0.26);
+  border-color: rgba(250, 204, 21, 0.65);
+  color: #fef08a;
+}
+
+.cs-loadout-pill.sm {
+  background: rgba(14, 165, 233, 0.26);
+  border-color: rgba(56, 189, 248, 0.65);
+  color: #e0f2fe;
+}
+
+.cs-bottom-dock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.prep-pane.hidden {
+  display: none;
+}
+
+.lo-summon-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  background: rgba(10, 14, 28, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9px;
+  padding: 5px 10px;
+}
+
+.cs-roster-thumb {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  object-fit: cover;
+  object-position: 32% 20%;
+  flex-shrink: 0;
+  border: 2px solid rgba(255, 255, 255, 0.6);
 }
 
 .cs-header {
@@ -1829,33 +2298,31 @@ kbd {
   }
 
   .cover-screen {
-    padding: 12px 14px;
+    padding: 10px 14px;
+  }
+
+  .cover-seal {
+    width: 34px;
+    height: 34px;
+    font-size: 20px;
   }
 
   .cover-title {
-    font-size: clamp(30px, 7vw, 48px);
+    font-size: clamp(28px, 6vw, 44px);
     letter-spacing: 3px;
-    margin-bottom: 8px;
   }
 
   .cover-features {
-    margin-bottom: 12px;
-    gap: 5px;
+    display: none;
   }
 
-  .cover-features span {
-    font-size: 10px;
-    padding: 2px 8px;
-  }
-
-  .cover-actions {
-    gap: 8px;
-    margin-bottom: 8px;
+  .cover-menu-list {
+    width: 230px;
+    gap: 7px;
   }
 
   .cover-btn {
-    min-width: 112px;
-    padding: 8px 12px;
+    padding: 7px 12px;
   }
 
   .cover-btn .btn-main {
@@ -1863,7 +2330,11 @@ kbd {
   }
 
   .cover-btn .btn-sub {
-    font-size: 10px;
+    font-size: 9px;
+  }
+
+  .cover-bottom-bar {
+    display: none;
   }
 
   .touch-joy-zone {
@@ -1892,31 +2363,46 @@ kbd {
 
   .char-select-screen {
     padding: 8px 10px;
-    gap: 6px;
+    gap: 5px;
   }
 
-  .cs-title-group h3 {
-    font-size: 14px;
+  .prep-tab {
+    padding: 4px 9px;
+    font-size: 11px;
   }
 
-  .cs-fighter-card {
+  .cs-hero-stage {
+    grid-template-columns: 0.85fr 1.15fr;
+  }
+
+  .cs-hero-info {
     padding: 8px 10px;
     gap: 5px;
   }
 
-  .cs-emblem {
-    width: 38px;
-    height: 38px;
-    font-size: 18px;
+  .cs-hero-name {
+    font-size: 15px;
   }
 
-  .cs-name {
-    font-size: 13px;
+  .cs-emblem {
+    width: 34px;
+    height: 34px;
+    font-size: 16px;
+  }
+
+  .cs-roster-thumb {
+    width: 34px;
+    height: 34px;
   }
 
   .cs-tagline,
   .cs-stats {
     display: none;
+  }
+
+  .cs-loadout-pill {
+    font-size: 10px;
+    padding: 2px 7px;
   }
 
   .cs-skill-chip {

@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <defs>
+    <radialGradient id="bgGlow" cx="30%" cy="42%" r="65%">
+      <stop offset="0%" stop-color="#581c87" />
+      <stop offset="45%" stop-color="#1e1036" />
+      <stop offset="100%" stop-color="#070812" />
+    </radialGradient>
+    <radialGradient id="moon" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#f3e8ff" stop-opacity="0.95" />
+      <stop offset="55%" stop-color="#c084fc" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#7e22ce" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="chakraArc" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f5d0fe" />
+      <stop offset="50%" stop-color="#c084fc" />
+      <stop offset="100%" stop-color="#6b21a8" stop-opacity="0.2" />
+    </linearGradient>
+    <linearGradient id="armor" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3b1764" />
+      <stop offset="100%" stop-color="#140924" />
+    </linearGradient>
+    <linearGradient id="metal" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#94a3b8" />
+      <stop offset="50%" stop-color="#f8fafc" />
+      <stop offset="100%" stop-color="#64748b" />
+    </linearGradient>
+    <filter id="neon">
+      <feGaussianBlur stdDeviation="6" result="b" />
+      <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+    </filter>
+  </defs>
+
+  <rect width="1280" height="720" fill="url(#bgGlow)" />
+  <circle cx="540" cy="175" r="145" fill="url(#moon)" />
+
+  <!-- Speed lines & violet chakra slashes -->
+  <g opacity="0.42" stroke="#c084fc" stroke-linecap="round" fill="none">
+    <path d="M-40 520 Q 260 440 620 120" stroke-width="6" filter="url(#neon)" />
+    <path d="M20 640 Q 340 510 740 260" stroke-width="10" stroke="url(#chakraArc)" filter="url(#neon)" />
+    <path d="M120 80 Q 410 180 680 420" stroke-width="3" opacity="0.6" />
+  </g>
+
+  <!-- Flowing dark-violet scarf tails -->
+  <path d="M445 315 C 585 265, 720 220, 845 170 C 755 245, 650 305, 495 365 Z" fill="#7e22ce" />
+  <path d="M460 355 C 620 345, 760 320, 890 295 C 770 365, 645 395, 480 400 Z" fill="#a855f7" opacity="0.9" />
+
+  <!-- Torso & stealth cloak -->
+  <path d="M165 720 L 225 430 Q 285 355 395 355 L 520 385 L 595 720 Z" fill="url(#armor)" stroke="#6b21a8" stroke-width="4" />
+  <path d="M250 430 L 385 385 L 505 435 L 485 720 L 270 720 Z" fill="#1e1136" />
+  <!-- Purple harness straps -->
+  <path d="M290 405 L 470 595 L 440 625 L 265 435 Z" fill="#7e22ce" opacity="0.8" />
+  <path d="M475 415 L 295 605 L 325 630 L 500 445 Z" fill="#581c87" opacity="0.85" />
+
+  <!-- High collar scarf -->
+  <path d="M268 355 Q 385 405 495 355 L 480 445 Q 385 490 285 445 Z" fill="#6b21a8" stroke="#c084fc" stroke-width="3" />
+
+  <!-- Neck & Head -->
+  <rect x="342" y="305" width="76" height="75" rx="22" fill="#eab894" />
+  <path d="M292 205 Q 290 340 380 362 Q 470 340 468 205 Q 465 115 380 115 Q 295 115 292 205 Z" fill="#f3c8a8" />
+
+  <!-- Lower face ninja mask -->
+  <path d="M294 265 Q 380 285 466 265 Q 464 345 380 365 Q 296 345 294 265 Z" fill="#180d2c" stroke="#7e22ce" stroke-width="3" />
+
+  <!-- Sharp glowing purple eyes -->
+  <g filter="url(#neon)">
+    <path d="M318 232 L 362 242 L 352 254 L 322 248 Z" fill="#ffffff" />
+    <circle cx="344" cy="244" r="6" fill="#c084fc" />
+    <circle cx="344" cy="244" r="2.8" fill="#1e1036" />
+
+    <path d="M442 232 L 398 242 L 408 254 L 438 248 Z" fill="#ffffff" />
+    <circle cx="416" cy="244" r="6" fill="#c084fc" />
+    <circle cx="416" cy="244" r="2.8" fill="#1e1036" />
+  </g>
+  <path d="M312 222 L 366 236" stroke="#0f0720" stroke-width="5" stroke-linecap="round" />
+  <path d="M448 222 L 394 236" stroke="#0f0720" stroke-width="5" stroke-linecap="round" />
+
+  <!-- Headband & metal forehead protector -->
+  <path d="M286 184 Q 380 172 474 184 L 472 222 Q 380 212 288 222 Z" fill="#4c1d95" />
+  <rect x="328" y="182" width="104" height="36" rx="6" fill="url(#metal)" stroke="#1e293b" stroke-width="3" />
+  <path d="M358 200 Q 380 188 402 200 Q 380 212 358 200 Z" fill="none" stroke="#334155" stroke-width="3" />
+
+  <!-- Spiky dark-violet anime hair -->
+  <path d="M275 215 L 240 165 L 285 152 L 265 98 L 322 118 L 348 52 L 390 102 L 435 58 L 448 118 L 510 102 L 482 158 L 520 188 L 474 205 Q 450 155 380 150 Q 310 155 275 215 Z" fill="#140826" stroke="#581c87" stroke-width="3" />
+  <path d="M318 184 L 302 228 L 330 198 M 440 184 L 456 226 L 426 196" fill="#140826" />
+
+  <!-- Foreground hand holding glowing purple shuriken -->
+  <g transform="translate(555, 495)">
+    <circle cx="0" cy="0" r="88" fill="#a855f7" opacity="0.22" filter="url(#neon)" />
+    <g filter="url(#neon)">
+      <path d="M0 -84 L 22 -22 L 84 0 L 22 22 L 0 84 L -22 22 L -84 0 L -22 -22 Z" fill="#e9d5ff" stroke="#a855f7" stroke-width="5" />
+      <circle cx="0" cy="0" r="18" fill="#1e1036" stroke="#f5d0fe" stroke-width="4" />
+    </g>
+  </g>
+
+  <!-- Floating energy sparks -->
+  <g fill="#f5d0fe" filter="url(#neon)">
+    <circle cx="170" cy="310" r="5" />
+    <circle cx="660" cy="390" r="6" />
+    <circle cx="520" cy="610" r="5" />
+    <circle cx="240" cy="540" r="4" />
+    <circle cx="680" cy="180" r="4" />
+  </g>
+</svg>

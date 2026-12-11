@@ -14,19 +14,52 @@
       this.ctx = canvas.getContext("2d");
       this.width = canvas.width;
       this.height = canvas.height;
+      this.envTime = 0;
+
+      // 实时飘动的月夜火光微尘与萤火（增强实时场景层次感）
+      this.ambientMotes = [];
+      for (let i = 0; i < 24; i++) {
+        this.ambientMotes.push({
+          x: Math.random() * 1200,
+          y: Math.random() * 620,
+          vx: (Math.random() - 0.5) * 24,
+          vy: -(12 + Math.random() * 24),
+          size: 1.4 + Math.random() * 2.6,
+          phase: Math.random() * Math.PI * 2,
+          warm: i % 3 !== 0,
+        });
+      }
     }
 
-    render(game) {
+    _updateAmbient(dt, worldW, worldH) {
+      this.envTime += dt;
+      for (const m of this.ambientMotes) {
+        m.x += (m.vx + Math.sin(this.envTime * 1.5 + m.phase) * 10) * dt;
+        m.y += m.vy * dt;
+        if (m.y < -20 || m.x < -30 || m.x > worldW + 30) {
+          m.x = Math.random() * worldW;
+          m.y = worldH + 10 + Math.random() * 30;
+        }
+      }
+    }
+
+    render(game, dt = 1 / 60) {
       const ctx = this.ctx;
       const shake = game.effects.getShakeOffset();
       const cam = game.camera || { x: 0, y: 0, zoom: 1 };
       const arena = NinjaGame.CONFIG.arena;
+      const maskW = game.onCover
+        ? 0
+        : (NinjaGame.CONFIG.camera && NinjaGame.CONFIG.camera.sideMaskWidth) || 0;
+      const activeW = Math.max(320, this.width - maskW * 2);
       const worldW = arena.worldWidth || this.width;
       const worldH = arena.worldHeight || this.height;
-      const viewW = this.width / cam.zoom;
+      const viewW = activeW / cam.zoom;
       const viewH = this.height / cam.zoom;
 
-      // 将震屏偏移叠加在摄影机坐标上，并限制震屏后的视口绝对不超出地图范围（杜绝黑边）
+      this._updateAmbient(dt, worldW, worldH);
+
+      // 将震屏偏移叠加在摄影机坐标上，并限制在有效视野内不超出地图边界
       const rawCamX = cam.x - shake.x / cam.zoom;
       const rawCamY = cam.y - shake.y / cam.zoom;
       const clampedCamX = Math.max(0, Math.min(Math.max(0, worldW - viewW), rawCamX));
@@ -34,8 +67,14 @@
 
       ctx.clearRect(0, 0, this.width, this.height);
 
-      // ===== 世界空间渲染（带摄影机缩放与居中跟随）=====
+      // ===== 世界空间渲染（裁剪到左右黑边之间的有效视口）=====
       ctx.save();
+      if (maskW > 0) {
+        ctx.beginPath();
+        ctx.rect(maskW, 0, activeW, this.height);
+        ctx.clip();
+      }
+      ctx.translate(maskW, 0);
       ctx.scale(cam.zoom, cam.zoom);
       ctx.translate(-clampedCamX, -clampedCamY);
 
@@ -62,19 +101,49 @@
       for (const sm of game.effects.summons) {
         drawables.push({ y: sm.y - 1, draw: () => this._drawSummonBeast(ctx, sm) });
       }
+      for (const pl of game.effects.pillars) {
+        drawables.push({ y: pl.y, draw: () => this._drawRockPillar(ctx, pl) });
+      }
 
       drawables.sort((a, b) => a.y - b.y);
       for (const item of drawables) {
         item.draw();
       }
 
-      // 5. 落雷、斩击弧光、粒子与伤害飘字
+      // 5. 落雷、斩击弧光、粒子、实时飘落竹叶与伤害飘字
       this._drawLightningBolts(ctx, game.effects.bolts);
       this._drawSlashes(ctx, game.effects.slashes);
       this._drawParticles(ctx, game.effects.particles);
+      this._drawAmbientForeground(ctx, worldW, worldH);
       this._drawFloatingTexts(ctx, game.effects.floatingTexts);
 
       ctx.restore();
+
+      // ===== 左右黑边遮罩（收窄摄影机水平视野，带细腻内边缘过渡）=====
+      if (maskW > 0) {
+        ctx.save();
+        ctx.fillStyle = "#060811";
+        ctx.fillRect(0, 0, maskW, this.height);
+        ctx.fillRect(this.width - maskW, 0, maskW, this.height);
+
+        // 内边缘微弱暗角过渡与细框线
+        const leftEdgeGrad = ctx.createLinearGradient(maskW, 0, maskW + 26, 0);
+        leftEdgeGrad.addColorStop(0, "rgba(6, 8, 17, 0.72)");
+        leftEdgeGrad.addColorStop(1, "rgba(6, 8, 17, 0)");
+        ctx.fillStyle = leftEdgeGrad;
+        ctx.fillRect(maskW, 0, 26, this.height);
+
+        const rightEdgeGrad = ctx.createLinearGradient(this.width - maskW - 26, 0, this.width - maskW, 0);
+        rightEdgeGrad.addColorStop(0, "rgba(6, 8, 17, 0)");
+        rightEdgeGrad.addColorStop(1, "rgba(6, 8, 17, 0.72)");
+        ctx.fillStyle = rightEdgeGrad;
+        ctx.fillRect(this.width - maskW - 26, 0, 26, this.height);
+
+        ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+        ctx.fillRect(maskW - 1, 0, 1.5, this.height);
+        ctx.fillRect(this.width - maskW - 0.5, 0, 1.5, this.height);
+        ctx.restore();
+      }
 
       // ===== 屏幕空间渲染（奥义暗屏、全屏特写横幅与开局 3 秒倒计时）=====
       if (game.effects.cutIn) {
@@ -85,7 +154,7 @@
         ctx.restore();
       }
 
-      if (!game.onCover && !game.onCharSelect && !game.onLoadoutSelect && (game.countdownTimer > 0 || game.fightBannerTimer > 0)) {
+      if (!game.onCover && !game.onCharSelect && (game.countdownTimer > 0 || game.fightBannerTimer > 0)) {
         this._drawCountdown(ctx, game.countdownTimer, game.fightBannerTimer);
       }
     }
@@ -95,9 +164,9 @@
       const h = worldH;
       const arena = NinjaGame.CONFIG.arena;
       const floorTop = arena.yMin - 28;
-      const bleed = 36; // 额外绘制出血区，彻底杜绝边缘露黑
+      const bleed = 40;
 
-      // 天空渐变（黄昏忍界决斗场氛围）
+      // 黄昏/月夜忍界天空渐变
       const skyGrad = ctx.createLinearGradient(0, -bleed, 0, floorTop);
       skyGrad.addColorStop(0, "#171c36");
       skyGrad.addColorStop(0.55, "#2d2a4a");
@@ -107,13 +176,14 @@
 
       // 远景巨月
       ctx.save();
-      const moonGrad = ctx.createRadialGradient(w * 0.5, 165, 12, w * 0.5, 165, 86);
+      const moonPulse = 1 + Math.sin(this.envTime * 0.9) * 0.03;
+      const moonGrad = ctx.createRadialGradient(w * 0.5, 165, 12, w * 0.5, 165, 86 * moonPulse);
       moonGrad.addColorStop(0, "rgba(255, 245, 200, 0.95)");
       moonGrad.addColorStop(0.55, "rgba(253, 186, 116, 0.45)");
       moonGrad.addColorStop(1, "rgba(253, 186, 116, 0)");
       ctx.fillStyle = moonGrad;
       ctx.beginPath();
-      ctx.arc(w * 0.5, 165, 86, 0, Math.PI * 2);
+      ctx.arc(w * 0.5, 165, 86 * moonPulse, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
@@ -132,21 +202,22 @@
       ctx.closePath();
       ctx.fill();
 
-      // 决斗场后方围栏与灯笼柱
+      // 决斗场后方围栏与灯笼柱（带轻微呼吸摇曳火光）
       ctx.fillStyle = "#29222a";
       ctx.fillRect(-bleed, floorTop - 28, w + bleed * 2, 28);
       ctx.fillStyle = "#4b3838";
       ctx.fillRect(-bleed, floorTop - 32, w + bleed * 2, 5);
       for (let x = 70; x < w; x += 170) {
+        const flicker = 0.88 + Math.sin(this.envTime * 3.4 + x * 0.07) * 0.12;
         ctx.fillStyle = "#3b2c2a";
         ctx.fillRect(x - 6, floorTop - 64, 12, 64);
         ctx.fillStyle = "#fb923c";
         ctx.beginPath();
         ctx.ellipse(x, floorTop - 72, 10, 13, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = "rgba(254, 240, 138, 0.38)";
+        ctx.fillStyle = `rgba(254, 240, 138, ${0.36 * flicker})`;
         ctx.beginPath();
-        ctx.arc(x, floorTop - 72, 22, 0, Math.PI * 2);
+        ctx.arc(x, floorTop - 72, 22 * flicker, 0, Math.PI * 2);
         ctx.fill();
       }
 
@@ -227,6 +298,20 @@
       ctx.restore();
     }
 
+    _drawAmbientForeground(ctx) {
+      ctx.save();
+      for (const m of this.ambientMotes) {
+        const alpha = 0.28 + Math.sin(this.envTime * 2.4 + m.phase) * 0.18;
+        ctx.fillStyle = m.warm
+          ? `rgba(253, 186, 116, ${alpha})`
+          : `rgba(186, 230, 253, ${alpha * 0.9})`;
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, m.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
     _drawFighter(ctx, fighter, showHitboxes) {
       const screenX = fighter.x;
       const screenY = fighter.y - fighter.z;
@@ -263,6 +348,11 @@
       // 2. 角色本体（矢量忍者骨骼，后续可直接替换为精灵图 drawImage）
       ctx.save();
       ctx.translate(screenX, screenY);
+
+      // 影遁瞬身隐身阶段淡化处理
+      if (fighter.state === "skill1" && fighter.config.skill1.type === "shadow_blink" && fighter.stateTimer < fighter.config.skill1.blinkTime) {
+        ctx.globalAlpha = 0.2;
+      }
 
       // 无敌闪烁效果
       if (fighter.isInvulnerable() && fighter.state !== "ultimate" && fighter.state !== "dead") {
@@ -497,6 +587,33 @@
           ctx.fillRect(21, -3, 4, 2.5); // 眼睛
           ctx.restore();
         }
+      } else if (proj.spec.style === "shuriken") {
+        // 紫影旋转手里剑渲染
+        ctx.rotate(proj.age * 24 * proj.facing);
+        ctx.shadowColor = proj.spec.color;
+        ctx.shadowBlur = 12;
+        ctx.fillStyle = proj.spec.accentColor;
+        ctx.strokeStyle = proj.spec.color;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        for (let i = 0; i < 4; i++) {
+          const ang = (i * Math.PI) / 2;
+          const nextAng = ang + Math.PI / 4;
+          const x1 = Math.cos(ang) * 24;
+          const y1 = Math.sin(ang) * 24;
+          const x2 = Math.cos(nextAng) * 7;
+          const y2 = Math.sin(nextAng) * 7;
+          if (i === 0) ctx.moveTo(x1, y1);
+          else ctx.lineTo(x1, y1);
+          ctx.lineTo(x2, y2);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#1e1036";
+        ctx.beginPath();
+        ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+        ctx.fill();
       } else {
         // 风刃旋风渲染
         ctx.strokeStyle = proj.spec.color;
@@ -547,6 +664,47 @@
       ctx.beginPath();
       ctx.ellipse(15, 0, 4, 8, 0, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
+    }
+
+    _drawRockPillar(ctx, pl) {
+      const progress = 1 - pl.life / pl.maxLife;
+      const pop = progress < 0.25 ? progress / 0.25 : 1;
+      const alpha = Math.min(1, (pl.life / pl.maxLife) * 2.5);
+      const h = 92 * pop;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(pl.x, pl.y);
+
+      // 地裂阴影
+      ctx.fillStyle = "rgba(0,0,0,0.5)";
+      ctx.beginPath();
+      ctx.ellipse(0, 2, 34, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 破土尖岩柱（带翠绿查克拉发光裂纹）
+      ctx.fillStyle = "#334155";
+      ctx.strokeStyle = pl.color;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-26, 2);
+      ctx.lineTo(-16, -h * 0.72);
+      ctx.lineTo(0, -h);
+      ctx.lineTo(18, -h * 0.68);
+      ctx.lineTo(26, 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 中央能量裂纹
+      ctx.strokeStyle = "#fef08a";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, -h * 0.85);
+      ctx.lineTo(-4, -h * 0.45);
+      ctx.lineTo(3, -h * 0.15);
+      ctx.stroke();
       ctx.restore();
     }
 

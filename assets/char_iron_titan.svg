@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <defs>
+    <radialGradient id="bgRock" cx="32%" cy="46%" r="68%">
+      <stop offset="0%" stop-color="#166534" />
+      <stop offset="48%" stop-color="#0d291a" />
+      <stop offset="100%" stop-color="#060c0a" />
+    </radialGradient>
+    <radialGradient id="fistBurst" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fef08a" stop-opacity="0.95" />
+      <stop offset="45%" stop-color="#4ade80" stop-opacity="0.65" />
+      <stop offset="100%" stop-color="#15803d" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="vest" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22c55e" />
+      <stop offset="100%" stop-color="#14532d" />
+    </linearGradient>
+    <linearGradient id="metal2" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#94a3b8" />
+      <stop offset="50%" stop-color="#f8fafc" />
+      <stop offset="100%" stop-color="#64748b" />
+    </linearGradient>
+    <filter id="glow">
+      <feGaussianBlur stdDeviation="7" result="b" />
+      <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+    </filter>
+  </defs>
+
+  <rect width="1280" height="720" fill="url(#bgRock)" />
+
+  <!-- Radial shockwave lines -->
+  <g stroke="#4ade80" stroke-opacity="0.28" stroke-width="4" fill="none">
+    <circle cx="385" cy="485" r="195" />
+    <circle cx="385" cy="485" r="285" stroke-dasharray="18 14" />
+    <path d="M50 670 L 360 490 M 70 280 L 360 470 M 690 240 L 420 470 M 760 610 L 420 500" />
+  </g>
+
+  <!-- Flowing golden sash behind shoulders -->
+  <path d="M470 330 C 625 275, 765 250, 880 215 C 775 295, 650 355, 505 390 Z" fill="#eab308" />
+  <path d="M490 380 C 655 385, 775 370, 900 355 C 780 420, 655 435, 505 430 Z" fill="#facc15" opacity="0.9" />
+
+  <!-- Broad muscular shoulders & emerald armored vest -->
+  <path d="M105 720 L 175 415 Q 255 345 385 345 Q 515 345 595 415 L 665 720 Z" fill="#1e293b" />
+  <path d="M185 405 Q 385 345 585 405 L 555 720 L 215 720 Z" fill="url(#vest)" stroke="#86efac" stroke-width="4" />
+  <!-- Armor shoulder pauldrons -->
+  <path d="M135 420 Q 210 360 285 400 L 260 500 L 145 490 Z" fill="#166534" stroke="#facc15" stroke-width="4" />
+  <path d="M635 420 Q 560 360 485 400 L 510 500 L 625 490 Z" fill="#166534" stroke="#facc15" stroke-width="4" />
+
+  <!-- Golden collar scarf -->
+  <path d="M275 350 Q 385 400 495 350 L 480 425 Q 385 462 290 425 Z" fill="#ca8a04" stroke="#fef08a" stroke-width="3" />
+
+  <!-- Neck & Strong Jaw Head -->
+  <rect x="336" y="295" width="98" height="78" rx="22" fill="#d99a6c" />
+  <path d="M292 195 Q 290 322 332 348 L 385 366 L 438 348 Q 480 322 478 195 Q 474 115 385 115 Q 296 115 292 195 Z" fill="#e8ae82" />
+
+  <!-- Fierce brow, eyes, battle shout -->
+  <path d="M312 222 L 368 236" stroke="#0f172a" stroke-width="7" stroke-linecap="round" />
+  <path d="M458 222 L 402 236" stroke="#0f172a" stroke-width="7" stroke-linecap="round" />
+  <path d="M322 236 L 364 244 L 356 256 L 324 252 Z" fill="#ffffff" />
+  <circle cx="346" cy="246" r="6" fill="#22c55e" />
+  <circle cx="346" cy="246" r="2.8" fill="#0f172a" />
+
+  <path d="M448 236 L 406 244 L 414 256 L 446 252 Z" fill="#ffffff" />
+  <circle cx="424" cy="246" r="6" fill="#22c55e" />
+  <circle cx="424" cy="246" r="2.8" fill="#0f172a" />
+
+  <!-- Battle grit mouth -->
+  <path d="M350 306 Q 385 294 420 306 L 414 330 Q 385 338 356 330 Z" fill="#7f1d1d" stroke="#0f172a" stroke-width="3" />
+  <path d="M356 310 L 414 310" stroke="#ffffff" stroke-width="5" />
+
+  <!-- Green headband & metal plate -->
+  <path d="M286 178 Q 385 166 484 178 L 480 218 Q 385 208 290 218 Z" fill="#15803d" />
+  <rect x="330" y="176" width="110" height="36" rx="6" fill="url(#metal2)" stroke="#1e293b" stroke-width="3" />
+  <path d="M362 194 L 385 184 L 408 194 L 385 204 Z" fill="none" stroke="#1e293b" stroke-width="3" />
+
+  <!-- Short bold spiky dark hair -->
+  <path d="M282 198 L 265 140 L 308 134 L 322 72 L 368 106 L 395 56 L 428 106 L 474 82 L 474 138 L 508 152 L 486 196 Q 452 152 385 148 Q 318 152 282 198 Z" fill="#0f172a" stroke="#1e293b" stroke-width="3" />
+
+  <!-- Giant wrapped fists slamming together with emerald-gold chakra burst -->
+  <circle cx="390" cy="545" r="145" fill="url(#fistBurst)" filter="url(#glow)" />
+  <g stroke="#0f172a" stroke-width="5">
+    <rect x="245" y="485" width="132" height="118" rx="34" fill="#d97706" />
+    <rect x="260" y="500" width="102" height="88" rx="22" fill="#e2e8f0" />
+    <rect x="405" y="485" width="132" height="118" rx="34" fill="#d97706" />
+    <rect x="420" y="500" width="102" height="88" rx="22" fill="#e2e8f0" />
+  </g>
+  <!-- Floating rock shards & golden sparks -->
+  <g fill="#475569" stroke="#86efac" stroke-width="2">
+    <polygon points="150,550 185,525 198,568 162,582" />
+    <polygon points="605,465 648,450 658,492 615,502" />
+    <polygon points="560,615 595,595 612,635 572,645" />
+    <polygon points="195,315 222,298 232,326 202,334" />
+  </g>
+  <g fill="#fef08a" filter="url(#glow)">
+    <circle cx="390" cy="540" r="12" />
+    <circle cx="290" cy="445" r="5" />
+    <circle cx="520" cy="435" r="6" />
+    <circle cx="640" cy="560" r="5" />
+  </g>
+</svg>

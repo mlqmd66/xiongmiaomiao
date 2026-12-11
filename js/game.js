@@ -64,15 +64,20 @@
     constructor() {
       this.canvas = document.getElementById("gameCanvas");
       this.renderer = new NinjaGame.Renderer(this.canvas);
+      this.audio = new NinjaGame.AudioEngine();
+      this.audio.bindGlobalUiSounds();
       this.input = new NinjaGame.InputManager();
       this.touch = new NinjaGame.TouchController();
       this.effects = new NinjaGame.EffectsManager();
       this.ai = new NinjaGame.FighterAI();
+      this.demoAi1 = new NinjaGame.FighterAI();
+      this.coverMenuIndex = 0;
+      this.lastCountdownInt = 0;
 
       this.mode = "ai"; // ai | pvp | training | online
       this.onCover = true;
       this.onCharSelect = false;
-      this.onLoadoutSelect = false;
+      this.activePrepTab = "char"; // char | scroll | summon
       this.pendingMode = "ai";
       this.selectedP1Char = "wind_blade";
       this.selectedP2Char = "flame_thunder";
@@ -84,6 +89,7 @@
 
       this.showHitboxes = false;
       this.paused = false;
+      this.pausedBySettings = false;
       this.roundOver = false;
       this.roundResult = null;
       this.timeLeft = NinjaGame.CONFIG.combat.roundDuration;
@@ -99,7 +105,7 @@
       const arena = NinjaGame.CONFIG.arena;
       const centerX = (arena.xMin + arena.xMax) * 0.5;
       const midY = (arena.yMin + arena.yMax) * 0.5;
-      const spawnOffset = arena.spawnOffsetX || 210;
+      const spawnOffset = arena.spawnOffsetX || 295;
       this.p1 = new NinjaGame.Fighter("p1", NinjaGame.CHARACTERS.wind_blade, centerX - spawnOffset, midY, 1);
       this.p2 = new NinjaGame.Fighter("p2", NinjaGame.CHARACTERS.flame_thunder, centerX + spawnOffset, midY, -1);
       this.fighters = [this.p1, this.p2];
@@ -115,9 +121,9 @@
       this._buildCharSelectRoster();
       this._buildLoadoutOptions();
       this._initNetwork();
-      this._initCoverParticles();
       this._bindUiEvents();
       this._syncTouchButtonState();
+      this._syncAudioButtonState();
       this.resetRound();
       this.showCover();
 
@@ -135,8 +141,12 @@
         modeLabel: document.getElementById("modeLabel"),
         timerValue: document.getElementById("timerValue"),
         onlineBadge: document.getElementById("onlineBadge"),
+        btnSettings: document.getElementById("btnSettings"),
+        settingsModal: document.getElementById("settingsModal"),
+        btnCloseSettings: document.getElementById("btnCloseSettings"),
         btnOnlineLobby: document.getElementById("btnOnlineLobby"),
         btnCharSelect: document.getElementById("btnCharSelect"),
+        btnToggleAudio: document.getElementById("btnToggleAudio"),
         btnToggleTouch: document.getElementById("btnToggleTouch"),
         btnBackToCover: document.getElementById("btnBackToCover"),
         btnToggleHitbox: document.getElementById("btnToggleHitbox"),
@@ -144,44 +154,35 @@
         btnRestart: document.getElementById("btnRestart"),
 
         coverScreen: document.getElementById("coverScreen"),
-        coverFxCanvas: document.getElementById("coverFxCanvas"),
+        coverMenuBtns: Array.from(document.querySelectorAll("#coverMenuList .cover-btn")),
         coverStartBtns: Array.from(document.querySelectorAll("[data-start-mode]")),
         btnCoverOnline: document.getElementById("btnCoverOnline"),
+        coverAudioTip: document.getElementById("coverAudioTip"),
 
         charSelectScreen: document.getElementById("charSelectScreen"),
+        csHeroPortrait: document.getElementById("csHeroPortrait"),
+        csHeroWatermark: document.getElementById("csHeroWatermark"),
         csModePill: document.getElementById("csModePill"),
         csSlotTabs: document.getElementById("csSlotTabs"),
         csTabBtns: Array.from(document.querySelectorAll("[data-cs-slot]")),
-        csPreviewP1: document.getElementById("csPreviewP1"),
-        csPreviewP2: document.getElementById("csPreviewP2"),
-        csP1Badge: document.getElementById("csP1Badge"),
-        csP1Name: document.getElementById("csP1Name"),
-        csP1Tag: document.getElementById("csP1Tag"),
-        csP1Stats: document.getElementById("csP1Stats"),
-        csP1Skills: document.getElementById("csP1Skills"),
-        csP2SlotLabel: document.getElementById("csP2SlotLabel"),
-        csP2Badge: document.getElementById("csP2Badge"),
-        csP2Name: document.getElementById("csP2Name"),
-        csP2Tag: document.getElementById("csP2Tag"),
-        csP2Stats: document.getElementById("csP2Stats"),
-        csP2Skills: document.getElementById("csP2Skills"),
+        csPrepTabBtns: Array.from(document.querySelectorAll("[data-prep-tab]")),
+        csSelfPill: document.getElementById("csSelfPill"),
+        csHeroBadge: document.getElementById("csHeroBadge"),
+        csHeroName: document.getElementById("csHeroName"),
+        csHeroTag: document.getElementById("csHeroTag"),
+        csHeroStats: document.getElementById("csHeroStats"),
+        csHeroSkills: document.getElementById("csHeroSkills"),
+        csLoadoutStrip: document.getElementById("csLoadoutStrip"),
+        prepPaneChar: document.getElementById("prepPaneChar"),
+        prepPaneScroll: document.getElementById("prepPaneScroll"),
+        prepPaneSummon: document.getElementById("prepPaneSummon"),
         charRosterGrid: document.getElementById("charRosterGrid"),
-        btnCsBack: document.getElementById("btnCsBack"),
-        btnCsRandom: document.getElementById("btnCsRandom"),
-        btnCsConfirm: document.getElementById("btnCsConfirm"),
-
-        loadoutScreen: document.getElementById("loadoutScreen"),
-        loModePill: document.getElementById("loModePill"),
-        loSlotTabs: document.getElementById("loSlotTabs"),
-        loTabBtns: Array.from(document.querySelectorAll("[data-lo-slot]")),
-        loSummaryP1: document.getElementById("loSummaryP1"),
-        loSummaryP2: document.getElementById("loSummaryP2"),
         scrollOptionGrid: document.getElementById("scrollOptionGrid"),
         summonOptionGrid: document.getElementById("summonOptionGrid"),
         summonOrderSlots: document.getElementById("summonOrderSlots"),
-        btnLoBack: document.getElementById("btnLoBack"),
-        btnLoRandom: document.getElementById("btnLoRandom"),
-        btnLoConfirm: document.getElementById("btnLoConfirm"),
+        btnCsBack: document.getElementById("btnCsBack"),
+        btnCsRandom: document.getElementById("btnCsRandom"),
+        btnCsConfirm: document.getElementById("btnCsConfirm"),
 
         onlineModal: document.getElementById("onlineModal"),
         serverUrlInput: document.getElementById("serverUrlInput"),
@@ -250,10 +251,9 @@
           this.closeOnlineModal();
           this.onCover = false;
           this.onCharSelect = false;
-          this.onLoadoutSelect = false;
           this.dom.coverScreen.classList.add("hidden");
           this.dom.charSelectScreen.classList.add("hidden");
-          this.dom.loadoutScreen.classList.add("hidden");
+          this._syncMenuModeClass();
           this.mode = "online";
           this.applyCharacters(
             info.p1Char || "wind_blade",
@@ -344,7 +344,42 @@
       }
     }
 
+    openSettingsModal() {
+      if (!this.onCover && !this.onCharSelect && !this.roundOver && this.mode !== "online" && !this.paused) {
+        this.paused = true;
+        this.pausedBySettings = true;
+      }
+      this.dom.settingsModal.classList.remove("hidden");
+    }
+
+    closeSettingsModal(resumeIfAutoPaused = true) {
+      this.dom.settingsModal.classList.add("hidden");
+      if (resumeIfAutoPaused && this.pausedBySettings) {
+        this.paused = false;
+        this.pausedBySettings = false;
+      }
+    }
+
     _bindUiEvents() {
+      this.dom.btnSettings.addEventListener("click", () => {
+        if (this.dom.settingsModal.classList.contains("hidden")) {
+          this.openSettingsModal();
+        } else {
+          this.closeSettingsModal(true);
+        }
+        this.dom.btnSettings.blur();
+      });
+
+      this.dom.btnCloseSettings.addEventListener("click", () => {
+        this.closeSettingsModal(true);
+      });
+
+      this.dom.settingsModal.addEventListener("click", (e) => {
+        if (e.target === this.dom.settingsModal) {
+          this.closeSettingsModal(true);
+        }
+      });
+
       this.dom.modeSelect.addEventListener("change", (e) => {
         if (this.mode === "online") {
           this.net.leaveRoom();
@@ -352,8 +387,9 @@
         }
         this.mode = e.target.value;
         this._updateOnlineBadge();
-        if (this.onCover) {
-          this.startFromCover(this.mode);
+        this.closeSettingsModal(false);
+        if (this.onCover || this.onCharSelect) {
+          this.openCharSelect(this.mode);
         } else {
           this.resetRound();
         }
@@ -361,11 +397,13 @@
       });
 
       this.dom.btnOnlineLobby.addEventListener("click", () => {
+        this.closeSettingsModal(false);
         this.openCharSelect("online");
         this.dom.btnOnlineLobby.blur();
       });
 
       this.dom.btnCharSelect.addEventListener("click", () => {
+        this.closeSettingsModal(false);
         this.openCharSelect(this.mode === "online" ? "ai" : this.mode);
         this.dom.btnCharSelect.blur();
       });
@@ -378,7 +416,14 @@
       this.dom.csTabBtns.forEach((tab) => {
         tab.addEventListener("click", () => {
           this.activePickSlot = tab.getAttribute("data-cs-slot") || "p1";
-          this._refreshCharSelectUi();
+          this._refreshPrepScreenUi(true);
+        });
+      });
+
+      this.dom.csPrepTabBtns.forEach((tab) => {
+        tab.addEventListener("click", () => {
+          this.activePrepTab = tab.getAttribute("data-prep-tab") || "char";
+          this._refreshPrepScreenUi(false);
         });
       });
 
@@ -387,47 +432,30 @@
       });
 
       this.dom.btnCsRandom.addEventListener("click", () => {
-        const list = NinjaGame.CHARACTER_LIST;
-        const pick = list[Math.floor(Math.random() * list.length)];
-        this.selectedP2Char = pick.id;
-        this._refreshCharSelectUi();
-      });
-
-      this.dom.btnCsConfirm.addEventListener("click", () => {
-        this.openLoadoutSelect();
-      });
-
-      this.dom.loTabBtns.forEach((tab) => {
-        tab.addEventListener("click", () => {
-          this.activePickSlot = tab.getAttribute("data-lo-slot") || "p1";
-          this._refreshLoadoutUi();
-        });
-      });
-
-      this.dom.btnLoBack.addEventListener("click", () => {
-        this.openCharSelect(this.pendingMode);
-      });
-
-      this.dom.btnLoRandom.addEventListener("click", () => {
-        const scList = NinjaGame.SCROLL_LIST;
+        const viewingP1 = this.pendingMode !== "pvp" || this.activePickSlot === "p1";
+        const chars = NinjaGame.CHARACTER_LIST;
+        const scrolls = NinjaGame.SCROLL_LIST;
         const smPool = NinjaGame.SUMMON_LIST.map((s) => s.id);
         for (let i = smPool.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
           [smPool[i], smPool[j]] = [smPool[j], smPool[i]];
         }
-        const randSc = scList[Math.floor(Math.random() * scList.length)].id;
+        const randChar = chars[Math.floor(Math.random() * chars.length)].id;
+        const randSc = scrolls[Math.floor(Math.random() * scrolls.length)].id;
         const randSm3 = smPool.slice(0, 3);
-        if (this.pendingMode === "online" || this.activePickSlot === "p1") {
+        if (viewingP1) {
+          this.selectedP1Char = randChar;
           this.selectedP1Scroll = randSc;
           this.selectedP1Summons = randSm3;
         } else {
+          this.selectedP2Char = randChar;
           this.selectedP2Scroll = randSc;
           this.selectedP2Summons = randSm3;
         }
-        this._refreshLoadoutUi();
+        this._refreshPrepScreenUi(true);
       });
 
-      this.dom.btnLoConfirm.addEventListener("click", () => {
+      this.dom.btnCsConfirm.addEventListener("click", () => {
         this.confirmLoadoutAndStart();
       });
 
@@ -467,13 +495,29 @@
         this.closeOnlineModal();
       });
 
+      if (this.dom.btnToggleAudio) {
+        this.dom.btnToggleAudio.addEventListener("click", () => {
+          this.audio.setEnabled(!this.audio.enabled);
+          this._syncAudioButtonState();
+          if (this.audio.enabled) this.audio.playClick(false);
+          this.dom.btnToggleAudio.blur();
+        });
+      }
+
       this.dom.btnToggleTouch.addEventListener("click", () => {
         this.touch.setEnabled(!this.touch.enabled);
         this._syncTouchButtonState();
         this.dom.btnToggleTouch.blur();
       });
 
+      this.dom.coverMenuBtns.forEach((btn, idx) => {
+        btn.addEventListener("pointerenter", () => {
+          this._setCoverFocus(idx, false);
+        });
+      });
+
       this.dom.btnBackToCover.addEventListener("click", () => {
+        this.closeSettingsModal(false);
         this.showCover();
         this.dom.btnBackToCover.blur();
       });
@@ -492,11 +536,15 @@
       });
 
       this.dom.btnPause.addEventListener("click", () => {
+        this.closeSettingsModal(false);
+        this.pausedBySettings = false;
         this.togglePause();
         this.dom.btnPause.blur();
       });
 
       this.dom.btnRestart.addEventListener("click", () => {
+        this.closeSettingsModal(false);
+        this.pausedBySettings = false;
         this._handleRestartClick();
         this.dom.btnRestart.blur();
       });
@@ -522,39 +570,52 @@
         const activeTag = document.activeElement && document.activeElement.tagName;
         if (activeTag === "INPUT" || activeTag === "TEXTAREA") return;
 
+        const settingsOpen = !this.dom.settingsModal.classList.contains("hidden");
+        if (settingsOpen) {
+          if (e.code === "Escape") this.closeSettingsModal(true);
+          return;
+        }
+
         const onlineOpen = !this.dom.onlineModal.classList.contains("hidden");
         if (onlineOpen) {
           if (e.code === "Escape") this.closeOnlineModal();
           return;
         }
 
-        if (this.onLoadoutSelect) {
-          if (e.code === "Enter" || e.code === "Space") {
-            e.preventDefault();
-            this.confirmLoadoutAndStart();
-          } else if (e.code === "Escape") {
-            this.openCharSelect(this.pendingMode);
-          }
-          return;
-        }
-
         if (this.onCharSelect) {
           if (e.code === "Enter" || e.code === "Space") {
             e.preventDefault();
-            this.openLoadoutSelect();
+            this.audio.playClick(true);
+            this.confirmLoadoutAndStart();
           } else if (e.code === "Escape") {
+            this.audio.playBack();
             this.showCover();
           }
           return;
         }
 
         if (this.onCover) {
-          if (e.code === "Enter" || e.code === "Space") {
+          if (e.code === "ArrowUp" || e.code === "KeyW") {
             e.preventDefault();
-            this.openCharSelect("ai");
+            this._setCoverFocus(this.coverMenuIndex - 1, true);
+          } else if (e.code === "ArrowDown" || e.code === "KeyS") {
+            e.preventDefault();
+            this._setCoverFocus(this.coverMenuIndex + 1, true);
+          } else if (e.code === "Enter" || e.code === "Space") {
+            e.preventDefault();
+            const activeBtn = this.dom.coverMenuBtns[this.coverMenuIndex];
+            if (activeBtn) {
+              this.audio.playClick(true);
+              activeBtn.click();
+            } else {
+              this.openCharSelect("ai");
+            }
+          } else if (e.code === "Escape") {
+            this.openSettingsModal();
           }
           return;
         }
+        if (e.code === "Escape") this.openSettingsModal();
         if (e.code === "KeyH") this.toggleHitboxes();
         if (e.code === "KeyP") this.togglePause();
         if (e.code === "KeyR") this._handleRestartClick();
@@ -586,55 +647,36 @@
       }
     }
 
-    _initCoverParticles() {
-      this.coverParticles = [];
-      for (let i = 0; i < 48; i++) {
-        this.coverParticles.push(this._createCoverParticle(true));
+    _syncAudioButtonState() {
+      if (this.dom.btnToggleAudio) {
+        this.dom.btnToggleAudio.textContent = `音效: ${this.audio.enabled ? "开" : "关"}`;
+        this.dom.btnToggleAudio.classList.toggle("active", this.audio.enabled);
+      }
+      if (this.dom.coverAudioTip) {
+        this.dom.coverAudioTip.textContent = this.audio.enabled
+          ? "🔊 主机触控与动态音效已启用"
+          : "🔇 界面与战斗音效已静音";
       }
     }
 
-    _createCoverParticle(randomY) {
-      const isLeftWind = Math.random() < 0.5;
-      return {
-        x: isLeftWind ? Math.random() * 640 : 560 + Math.random() * 640,
-        y: randomY ? Math.random() * 620 : 620 + Math.random() * 40,
-        vx: (isLeftWind ? 1 : -1) * (18 + Math.random() * 42),
-        vy: -(32 + Math.random() * 75),
-        size: 1.8 + Math.random() * 3.4,
-        alpha: 0.35 + Math.random() * 0.6,
-        color: isLeftWind
-          ? Math.random() < 0.5
-            ? "#7dd3fc"
-            : "#38bdf8"
-          : Math.random() < 0.5
-          ? "#fde047"
-          : "#fb923c",
-      };
+    _syncMenuModeClass() {
+      if (this.dom.stageContainer) {
+        this.dom.stageContainer.classList.toggle("menu-mode", this.onCover || this.onCharSelect);
+      }
     }
 
-    _updateAndDrawCoverFx(dt) {
-      const canvas = this.dom.coverFxCanvas;
-      if (!canvas) return;
-      const ctx = canvas.getContext("2d");
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      for (let i = 0; i < this.coverParticles.length; i++) {
-        const p = this.coverParticles[i];
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        if (p.y < -20 || p.x < -30 || p.x > canvas.width + 30) {
-          this.coverParticles[i] = this._createCoverParticle(false);
-          continue;
-        }
-        ctx.save();
-        ctx.globalAlpha = p.alpha;
-        ctx.fillStyle = p.color;
-        ctx.shadowColor = p.color;
-        ctx.shadowBlur = 10;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+    _setCoverFocus(index, playSfx = false) {
+      const btns = this.dom.coverMenuBtns;
+      if (!btns || !btns.length) return;
+      const total = btns.length;
+      const nextIdx = ((index % total) + total) % total;
+      const changed = nextIdx !== this.coverMenuIndex;
+      this.coverMenuIndex = nextIdx;
+      btns.forEach((btn, i) => {
+        btn.classList.toggle("focused", i === this.coverMenuIndex);
+      });
+      if (playSfx && changed) {
+        this.audio.playHover();
       }
     }
 
@@ -648,14 +690,36 @@
       }
       this.onCover = true;
       this.onCharSelect = false;
-      this.onLoadoutSelect = false;
       this.paused = false;
       this.touch.resetState();
       this._hideOverlay();
       this.closeOnlineModal();
       this.dom.charSelectScreen.classList.add("hidden");
-      this.dom.loadoutScreen.classList.add("hidden");
       this.dom.coverScreen.classList.remove("hidden");
+      this._syncMenuModeClass();
+      this._setCoverFocus(0, false);
+
+      // 主菜单背景实时渲染：启动两位忍者在竹林庭院的无限 AI 演示切磋
+      this.applyCharacters(
+        "wind_blade",
+        "flame_thunder",
+        "lightning_strike",
+        "wind_cyclone",
+        ["gamakichi", "ninja_hounds", "blue_snake"],
+        ["salamander", "gamakichi", "ninja_hounds"]
+      );
+      this.p1.reset();
+      this.p2.reset();
+      this.ai.reset();
+      this.demoAi1.reset();
+      this.effects.clear();
+      this.projectiles = [];
+      this.hitstopTimer = 0;
+      this.cutInFreezeTimer = 0;
+      this.countdownTimer = 0;
+      this.fightBannerTimer = 0;
+      this.roundOver = false;
+      this._updateCamera(0, true);
     }
 
     _buildLoadoutOptions() {
@@ -677,153 +741,28 @@
             <div class="cs-pick-tags"></div>
           `;
           btn.addEventListener("click", () => {
-            const isP1 = this.pendingMode === "online" || this.activePickSlot === "p1";
+            const viewingP1 = this.pendingMode !== "pvp" || this.activePickSlot === "p1";
             if (kind === "scroll") {
-              if (isP1) this.selectedP1Scroll = item.id;
+              if (viewingP1) this.selectedP1Scroll = item.id;
               else this.selectedP2Scroll = item.id;
             } else {
-              const queue = isP1 ? this.selectedP1Summons : this.selectedP2Summons;
+              const queue = viewingP1 ? this.selectedP1Summons : this.selectedP2Summons;
               const existingIdx = queue.indexOf(item.id);
               if (existingIdx >= 0) {
-                // 点击已选通灵则移出队列，方便重新排 1→2→3 顺序
                 queue.splice(existingIdx, 1);
               } else if (queue.length < 3) {
                 queue.push(item.id);
               } else {
-                // 满 3 只时点击第 4 只则替换第 3 号位
                 queue[2] = item.id;
               }
             }
-            this._refreshLoadoutUi();
+            this._refreshPrepScreenUi(false);
           });
           container.appendChild(btn);
         }
       };
       renderGroup(this.dom.scrollOptionGrid, NinjaGame.SCROLL_LIST, "scroll");
       renderGroup(this.dom.summonOptionGrid, NinjaGame.SUMMON_LIST, "summon");
-    }
-
-    openLoadoutSelect() {
-      this.onCover = false;
-      this.onCharSelect = false;
-      this.onLoadoutSelect = true;
-      this.activePickSlot = "p1";
-      this.dom.coverScreen.classList.add("hidden");
-      this.dom.charSelectScreen.classList.add("hidden");
-      this.dom.loadoutScreen.classList.remove("hidden");
-      this._refreshLoadoutUi();
-    }
-
-    _refreshLoadoutUi() {
-      const isOnline = this.pendingMode === "online";
-      this.dom.loModePill.textContent = isOnline
-        ? "第 2 步 · 配置你的联机密卷与通灵"
-        : "第 2 步 · 密卷与通灵配置";
-      this.dom.loSlotTabs.classList.toggle("hidden", isOnline);
-      this.dom.btnLoConfirm.textContent = isOnline
-        ? "选好了 · 进入联机大厅"
-        : "确认出战 · 3秒开打";
-
-      this.dom.loTabBtns.forEach((tab) => {
-        tab.classList.toggle("active", tab.getAttribute("data-lo-slot") === this.activePickSlot);
-      });
-
-      this.dom.loSummaryP1.classList.toggle("editing", isOnline || this.activePickSlot === "p1");
-      this.dom.loSummaryP2.classList.toggle("editing", !isOnline && this.activePickSlot === "p2");
-      this.dom.loSummaryP2.classList.toggle("dimmed", isOnline);
-
-      const c1 = NinjaGame.CHARACTERS[this.selectedP1Char];
-      const c2 = NinjaGame.CHARACTERS[this.selectedP2Char];
-      const sc1 = NinjaGame.CONFIG.scrolls[this.selectedP1Scroll];
-      const sc2 = NinjaGame.CONFIG.scrolls[this.selectedP2Scroll];
-      const smText1 = this.selectedP1Summons
-        .map((id) => NinjaGame.CONFIG.summons[id].shortName)
-        .join("→") || "待选";
-      const smText2 = this.selectedP2Summons
-        .map((id) => NinjaGame.CONFIG.summons[id].shortName)
-        .join("→") || "待选";
-
-      this.dom.loSummaryP1.innerHTML = `
-        <strong>${isOnline ? "我方" : "1P"} · ${c1.name}</strong>
-        <div class="lo-chip-tags">
-          <span class="lo-mini-tag sc">${sc1.shortName}</span>
-          <span class="lo-mini-tag sm">${smText1}</span>
-        </div>
-      `;
-      this.dom.loSummaryP2.innerHTML = isOnline
-        ? `<strong>2P · 联机对手各自配置</strong>`
-        : `
-          <strong>2P · ${c2.name}</strong>
-          <div class="lo-chip-tags">
-            <span class="lo-mini-tag sc">${sc2.shortName}</span>
-            <span class="lo-mini-tag sm">${smText2}</span>
-          </div>
-        `;
-
-      // 更新 1→2→3 顺序槽显示（点击槽位可移除对应通灵重新排序）
-      const activeQueue =
-        isOnline || this.activePickSlot === "p1"
-          ? this.selectedP1Summons
-          : this.selectedP2Summons;
-      if (this.dom.summonOrderSlots) {
-        this.dom.summonOrderSlots.innerHTML = "";
-        for (let idx = 0; idx < 3; idx++) {
-          const smId = activeQueue[idx];
-          const smSpec = smId ? NinjaGame.CONFIG.summons[smId] : null;
-          const slotBtn = document.createElement("button");
-          slotBtn.type = "button";
-          slotBtn.className = `lo-order-slot${smSpec ? "" : " empty"}`;
-          slotBtn.innerHTML = `<span class="slot-num">${idx + 1}</span><span>${smSpec ? smSpec.shortName : "空位"}</span>`;
-          slotBtn.addEventListener("click", () => {
-            if (idx < activeQueue.length) {
-              activeQueue.splice(idx, 1);
-              this._refreshLoadoutUi();
-            }
-          });
-          this.dom.summonOrderSlots.appendChild(slotBtn);
-          if (idx < 2) {
-            const arrow = document.createElement("span");
-            arrow.className = "lo-order-arrow";
-            arrow.textContent = "→";
-            this.dom.summonOrderSlots.appendChild(arrow);
-          }
-        }
-      }
-
-      // 密卷卡片高亮
-      this.dom.scrollOptionGrid.querySelectorAll(".lo-option-card").forEach((el) => {
-        const id = el.getAttribute("data-id");
-        const isP1 = id === this.selectedP1Scroll;
-        const isP2 = !isOnline && id === this.selectedP2Scroll;
-        el.classList.toggle("selected-both", isP1 && isP2);
-        el.classList.toggle("selected-p1", isP1 && !isP2);
-        el.classList.toggle("selected-p2", isP2 && !isP1);
-        const tagsBox = el.querySelector(".cs-pick-tags");
-        let html = "";
-        if (isP1) html += `<span class="cs-pick-tag p1">${isOnline ? "我方" : "1P"}</span>`;
-        if (isP2) html += `<span class="cs-pick-tag p2">2P</span>`;
-        tagsBox.innerHTML = html;
-      });
-
-      // 通灵卡片高亮（显示当前配置方的 1号/2号/3号 顺序角标）
-      this.dom.summonOptionGrid.querySelectorAll(".lo-option-card").forEach((el) => {
-        const id = el.getAttribute("data-id");
-        const activeOrd = activeQueue.indexOf(id);
-        const inP1 = this.selectedP1Summons.includes(id);
-        const inP2 = !isOnline && this.selectedP2Summons.includes(id);
-        el.classList.toggle("selected-both", inP1 && inP2);
-        el.classList.toggle("selected-p1", inP1 && !inP2);
-        el.classList.toggle("selected-p2", inP2 && !inP1);
-        const tagsBox = el.querySelector(".cs-pick-tags");
-        let html = "";
-        if (activeOrd >= 0) {
-          html += `<span class="cs-pick-tag ord">${activeOrd + 1}号</span>`;
-        } else if (!isOnline) {
-          if (inP1 && this.activePickSlot !== "p1") html += `<span class="cs-pick-tag p1">1P</span>`;
-          if (inP2 && this.activePickSlot !== "p2") html += `<span class="cs-pick-tag p2">2P</span>`;
-        }
-        tagsBox.innerHTML = html;
-      });
     }
 
     _ensureThreeSummons(queue) {
@@ -845,7 +784,7 @@
         btn.className = "cs-roster-item";
         btn.setAttribute("data-char-id", ch.id);
         btn.innerHTML = `
-          <div class="cs-roster-avatar" style="background: linear-gradient(135deg, ${ch.colors.primary}, ${ch.colors.secondary});">${ch.badge}</div>
+          <img class="cs-roster-thumb" src="${ch.portrait}" alt="${ch.name}" />
           <div class="cs-roster-info">
             <div class="r-name">${ch.name}</div>
             <div class="r-sub">${ch.title || ""}</div>
@@ -853,12 +792,13 @@
           <div class="cs-pick-tags"></div>
         `;
         btn.addEventListener("click", () => {
-          if (this.pendingMode === "online" || this.activePickSlot === "p1") {
+          const viewingP1 = this.pendingMode !== "pvp" || this.activePickSlot === "p1";
+          if (viewingP1) {
             this.selectedP1Char = ch.id;
           } else {
             this.selectedP2Char = ch.id;
           }
-          this._refreshCharSelectUi();
+          this._refreshPrepScreenUi(true);
         });
         grid.appendChild(btn);
       }
@@ -871,96 +811,181 @@
         this._updateOnlineBadge();
       }
       this.pendingMode = targetMode || "ai";
+      if (this.pendingMode === "ai") {
+        const chars = NinjaGame.CHARACTER_LIST;
+        const scrolls = NinjaGame.SCROLL_LIST;
+        const smPool = NinjaGame.SUMMON_LIST.map((s) => s.id);
+        for (let i = smPool.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [smPool[i], smPool[j]] = [smPool[j], smPool[i]];
+        }
+        this.selectedP2Char = chars[Math.floor(Math.random() * chars.length)].id;
+        this.selectedP2Scroll = scrolls[Math.floor(Math.random() * scrolls.length)].id;
+        this.selectedP2Summons = smPool.slice(0, 3);
+      }
       this.activePickSlot = "p1";
+      this.activePrepTab = "char";
       this.onCover = false;
       this.onCharSelect = true;
-      this.onLoadoutSelect = false;
       this.paused = false;
       this.touch.resetState();
       this._hideOverlay();
       this.closeOnlineModal();
       this.dom.coverScreen.classList.add("hidden");
-      this.dom.loadoutScreen.classList.add("hidden");
       this.dom.charSelectScreen.classList.remove("hidden");
-      this._refreshCharSelectUi();
+      this._syncMenuModeClass();
+      this._refreshPrepScreenUi(true);
     }
 
-    _refreshCharSelectUi() {
+    /**
+     * 刷新统一备战界面：人物高清特写 + 选忍者 / 选密卷 / 选通灵 同屏切换 + 盲选隐藏对面
+     */
+    _refreshPrepScreenUi(animateHero = false) {
       const isOnline = this.pendingMode === "online";
+      const isPvp = this.pendingMode === "pvp";
+      const viewingP1 = !isPvp || this.activePickSlot === "p1";
+
       const modeNames = {
-        ai: "1P VS AI · 选角",
-        pvp: "双人同屏 · 选角",
-        training: "训练场 · 选角",
-        online: "联机对战 · 选择你的出战忍者",
+        ai: "1P VS AI · 备战",
+        pvp: `双人同屏 · 盲选 (${viewingP1 ? "1P" : "2P"})`,
+        training: "训练场 · 备战",
+        online: "联机对战 · 备战",
       };
-      this.dom.csModePill.textContent = modeNames[this.pendingMode] || "选角";
-      this.dom.csSlotTabs.classList.toggle("hidden", isOnline);
-      this.dom.btnCsRandom.classList.toggle("hidden", isOnline);
-      this.dom.btnCsConfirm.textContent = "下一步 · 选密卷通灵";
+      this.dom.csModePill.textContent = modeNames[this.pendingMode] || "备战";
+      this.dom.csSlotTabs.classList.toggle("hidden", !isPvp);
+      this.dom.btnCsConfirm.textContent = isOnline
+        ? "选好了 · 进入联机大厅"
+        : "确认出战 · 3秒开打";
 
       this.dom.csTabBtns.forEach((tab) => {
         tab.classList.toggle("active", tab.getAttribute("data-cs-slot") === this.activePickSlot);
       });
 
-      this.dom.csPreviewP1.classList.toggle("editing", isOnline || this.activePickSlot === "p1");
-      this.dom.csPreviewP2.classList.toggle("editing", !isOnline && this.activePickSlot === "p2");
-      this.dom.csPreviewP2.classList.toggle("dimmed", isOnline);
-      this.dom.csP2SlotLabel.textContent = isOnline
-        ? "联机对手将各自选择忍者"
-        : this.pendingMode === "pvp"
-        ? "2P 玩家忍者"
-        : "2P 对手忍者";
-
-      this._renderCharPreviewCard(
-        NinjaGame.CHARACTERS[this.selectedP1Char],
-        this.dom.csP1Badge,
-        this.dom.csP1Name,
-        this.dom.csP1Tag,
-        this.dom.csP1Stats,
-        this.dom.csP1Skills
-      );
-      this._renderCharPreviewCard(
-        NinjaGame.CHARACTERS[this.selectedP2Char],
-        this.dom.csP2Badge,
-        this.dom.csP2Name,
-        this.dom.csP2Tag,
-        this.dom.csP2Stats,
-        this.dom.csP2Skills
-      );
-
-      // 更新底部 4 人列表的高亮角标
-      const items = this.dom.charRosterGrid.querySelectorAll(".cs-roster-item");
-      items.forEach((el) => {
-        const id = el.getAttribute("data-char-id");
-        const isP1 = id === this.selectedP1Char;
-        const isP2 = !isOnline && id === this.selectedP2Char;
-        el.classList.toggle("selected-both", isP1 && isP2);
-        el.classList.toggle("selected-p1", isP1 && !isP2);
-        el.classList.toggle("selected-p2", isP2 && !isP1);
-
-        const tagsBox = el.querySelector(".cs-pick-tags");
-        let html = "";
-        if (isP1) html += `<span class="cs-pick-tag p1">${isOnline ? "我方" : "1P"}</span>`;
-        if (isP2) html += `<span class="cs-pick-tag p2">2P</span>`;
-        tagsBox.innerHTML = html;
+      this.dom.csPrepTabBtns.forEach((tab) => {
+        tab.classList.toggle("active", tab.getAttribute("data-prep-tab") === this.activePrepTab);
       });
-    }
 
-    _renderCharPreviewCard(ch, badgeEl, nameEl, tagEl, statsEl, skillsEl) {
-      if (!ch) return;
-      badgeEl.textContent = ch.badge;
-      badgeEl.style.background = `linear-gradient(135deg, ${ch.colors.primary}, ${ch.colors.secondary})`;
-      nameEl.textContent = ch.name;
-      tagEl.textContent = ch.title || "";
-      statsEl.innerHTML = `
+      // 切换底部选区面板（忍者 / 密卷 / 顺序通灵），上方人物特写始终常驻展示
+      this.dom.prepPaneChar.classList.toggle("hidden", this.activePrepTab !== "char");
+      this.dom.prepPaneScroll.classList.toggle("hidden", this.activePrepTab !== "scroll");
+      this.dom.prepPaneSummon.classList.toggle("hidden", this.activePrepTab !== "summon");
+
+      const activeCharId = viewingP1 ? this.selectedP1Char : this.selectedP2Char;
+      const activeScrollId = viewingP1 ? this.selectedP1Scroll : this.selectedP2Scroll;
+      const activeQueue = viewingP1 ? this.selectedP1Summons : this.selectedP2Summons;
+      const ch = NinjaGame.CHARACTERS[activeCharId] || NinjaGame.CHARACTERS.wind_blade;
+      const sc = NinjaGame.CONFIG.scrolls[activeScrollId] || NinjaGame.CONFIG.scrolls.lightning_strike;
+
+      // 更新高清人物大特写背景与入场动画
+      if (this.dom.csHeroPortrait) {
+        if (this.dom.csHeroPortrait.getAttribute("src") !== ch.portrait) {
+          this.dom.csHeroPortrait.setAttribute("src", ch.portrait);
+        }
+        if (animateHero) {
+          this.dom.csHeroPortrait.classList.remove("pop-in");
+          void this.dom.csHeroPortrait.offsetWidth;
+          this.dom.csHeroPortrait.classList.add("pop-in");
+        }
+      }
+      if (this.dom.csHeroWatermark) {
+        this.dom.csHeroWatermark.textContent = ch.badge;
+      }
+
+      // 更新右侧人物情报卡
+      const selfLabel = isOnline ? "我方" : viewingP1 ? "1P" : "2P";
+      const selfClass = viewingP1 ? "p1" : "p2";
+      this.dom.csSelfPill.textContent = `${selfLabel} 出战忍者`;
+      this.dom.csSelfPill.classList.toggle("p2", !viewingP1);
+
+      this.dom.csHeroBadge.textContent = ch.badge;
+      this.dom.csHeroBadge.style.background = `linear-gradient(135deg, ${ch.colors.primary}, ${ch.colors.secondary})`;
+      this.dom.csHeroName.textContent = ch.name;
+      this.dom.csHeroTag.textContent = ch.title || "";
+      this.dom.csHeroStats.innerHTML = `
         <span class="cs-stat-pill">血量 ${ch.maxHp}</span>
         <span class="cs-stat-pill">移速 ${ch.speedX}</span>
       `;
-      skillsEl.innerHTML = `
+      this.dom.csHeroSkills.innerHTML = `
         <div class="cs-skill-chip"><span class="sk-type">一技能</span><span class="sk-name">${ch.skill1.shortName}</span></div>
         <div class="cs-skill-chip"><span class="sk-type">二技能</span><span class="sk-name">${ch.skill2.shortName}</span></div>
         <div class="cs-skill-chip ult-chip"><span class="sk-type">奥义大招</span><span class="sk-name">${ch.ultimate.shortName}</span></div>
       `;
+
+      // 当前密卷与 3 通灵快捷条（点击可直接跳对应页签）
+      const smSeq =
+        activeQueue.map((id) => NinjaGame.CONFIG.summons[id].shortName).join("→") || "待选";
+      this.dom.csLoadoutStrip.innerHTML = `
+        <button type="button" class="cs-loadout-pill sc" data-jump-tab="scroll">密卷：${sc.shortName} ✎</button>
+        <button type="button" class="cs-loadout-pill sm" data-jump-tab="summon">通灵：${smSeq} ✎</button>
+      `;
+      this.dom.csLoadoutStrip.querySelectorAll("[data-jump-tab]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this.activePrepTab = btn.getAttribute("data-jump-tab");
+          this._refreshPrepScreenUi(false);
+        });
+      });
+
+      // 1. 忍者列表（盲选：只显示自己编号）
+      this.dom.charRosterGrid.querySelectorAll(".cs-roster-item").forEach((el) => {
+        const id = el.getAttribute("data-char-id");
+        const isSelf = id === activeCharId;
+        el.classList.toggle("selected-both", false);
+        el.classList.toggle("selected-p1", isSelf && viewingP1);
+        el.classList.toggle("selected-p2", isSelf && !viewingP1);
+        el.querySelector(".cs-pick-tags").innerHTML = isSelf
+          ? `<span class="cs-pick-tag ${selfClass}">${selfLabel}</span>`
+          : "";
+      });
+
+      // 2. 密卷列表（盲选：只显示自己编号）
+      this.dom.scrollOptionGrid.querySelectorAll(".lo-option-card").forEach((el) => {
+        const id = el.getAttribute("data-id");
+        const isSelf = id === activeScrollId;
+        el.classList.toggle("selected-both", false);
+        el.classList.toggle("selected-p1", isSelf && viewingP1);
+        el.classList.toggle("selected-p2", isSelf && !viewingP1);
+        el.querySelector(".cs-pick-tags").innerHTML = isSelf
+          ? `<span class="cs-pick-tag ${selfClass}">${selfLabel}</span>`
+          : "";
+      });
+
+      // 3. 通灵 1→2→3 顺序槽与卡片（盲选：只显示自己的 1号/2号/3号）
+      if (this.dom.summonOrderSlots) {
+        this.dom.summonOrderSlots.innerHTML = "";
+        for (let idx = 0; idx < 3; idx++) {
+          const smId = activeQueue[idx];
+          const smSpec = smId ? NinjaGame.CONFIG.summons[smId] : null;
+          const slotBtn = document.createElement("button");
+          slotBtn.type = "button";
+          slotBtn.className = `lo-order-slot${smSpec ? "" : " empty"}`;
+          slotBtn.innerHTML = `<span class="slot-num">${idx + 1}</span><span>${smSpec ? smSpec.shortName : "空位"}</span>`;
+          slotBtn.addEventListener("click", () => {
+            if (idx < activeQueue.length) {
+              activeQueue.splice(idx, 1);
+              this._refreshPrepScreenUi(false);
+            }
+          });
+          this.dom.summonOrderSlots.appendChild(slotBtn);
+          if (idx < 2) {
+            const arrow = document.createElement("span");
+            arrow.className = "lo-order-arrow";
+            arrow.textContent = "→";
+            this.dom.summonOrderSlots.appendChild(arrow);
+          }
+        }
+      }
+
+      this.dom.summonOptionGrid.querySelectorAll(".lo-option-card").forEach((el) => {
+        const id = el.getAttribute("data-id");
+        const activeOrd = activeQueue.indexOf(id);
+        const isSelf = activeOrd >= 0;
+        el.classList.toggle("selected-both", false);
+        el.classList.toggle("selected-p1", isSelf && viewingP1);
+        el.classList.toggle("selected-p2", isSelf && !viewingP1);
+        el.querySelector(".cs-pick-tags").innerHTML = isSelf
+          ? `<span class="cs-pick-tag ord">${activeOrd + 1}号</span>`
+          : "";
+      });
     }
 
     applyCharacters(
@@ -976,7 +1001,7 @@
       const arena = NinjaGame.CONFIG.arena;
       const centerX = (arena.xMin + arena.xMax) * 0.5;
       const midY = (arena.yMin + arena.yMax) * 0.5;
-      const spawnOffset = arena.spawnOffsetX || 185;
+      const spawnOffset = arena.spawnOffsetX || 295;
 
       this.p1 = new NinjaGame.Fighter("p1", c1, centerX - spawnOffset, midY, 1, p1ScrollId, p1SummonIds);
       this.p2 = new NinjaGame.Fighter("p2", c2, centerX + spawnOffset, midY, -1, p2ScrollId, p2SummonIds);
@@ -1017,10 +1042,9 @@
       this.dom.modeSelect.value = mode;
       this.onCover = false;
       this.onCharSelect = false;
-      this.onLoadoutSelect = false;
       this.dom.coverScreen.classList.add("hidden");
       this.dom.charSelectScreen.classList.add("hidden");
-      this.dom.loadoutScreen.classList.add("hidden");
+      this._syncMenuModeClass();
       this._updateOnlineBadge();
       this.resetRound();
     }
@@ -1057,6 +1081,7 @@
       this.syncBroadcastTimer = 0;
       this.timeLeft = NinjaGame.CONFIG.combat.roundDuration;
       this.countdownTimer = 3.0; // 每局开战前 3 秒倒计时（3 -> 2 -> 1 -> FIGHT!）
+      this.lastCountdownInt = 4;
       this.fightBannerTimer = 0;
       this.net.resetMatchCounters();
 
@@ -1079,23 +1104,31 @@
     }
 
     /**
-     * 更新摄影机：让操控角色保持在镜头中心，并严格限制在地图边界内不露黑边
+     * 更新摄影机：结合左右黑边收窄有效视野，让操控角色保持在镜头中心并严格锁边
      */
     _updateCamera(dt, instant = false) {
       const cfg = NinjaGame.CONFIG;
       const arena = cfg.arena;
       const camCfg = cfg.camera;
-      const zoom = camCfg.zoom;
-      const viewW = this.canvas.width / zoom;
+      const isCoverDemo = this.onCover;
+      const minFullZoom = this.canvas.width / arena.worldWidth + 0.04;
+      const zoom = isCoverDemo ? Math.max(1.18, minFullZoom) : camCfg.zoom;
+      const maskW = isCoverDemo ? 0 : camCfg.sideMaskWidth || 0;
+      const activeScreenW = Math.max(320, this.canvas.width - maskW * 2);
+      const viewW = activeScreenW / zoom;
       const viewH = this.canvas.height / zoom;
       const maxCamX = Math.max(0, arena.worldWidth - viewW);
       const maxCamY = Math.max(0, arena.worldHeight - viewH);
 
-      // 决定镜头追踪目标：单人/训练/联机锁定自己角色居中；同屏双人追踪中点避免副玩家出画
+      // 决定镜头追踪目标：封面实景演示追踪双方中点偏右展示庭院；单人/训练/联机锁定自己角色居中
       let focusX;
       let focusY;
       let focusZ;
-      if (this.mode === "pvp") {
+      if (isCoverDemo) {
+        focusX = (this.p1.x + this.p2.x) * 0.5 - 35;
+        focusY = (this.p1.y + this.p2.y) * 0.5 - 36;
+        focusZ = Math.max(this.p1.z, this.p2.z) * 0.35;
+      } else if (this.mode === "pvp") {
         focusX = (this.p1.x + this.p2.x) * 0.5;
         focusY = (this.p1.y + this.p2.y) * 0.5;
         focusZ = Math.max(this.p1.z, this.p2.z);
@@ -1111,7 +1144,7 @@
 
       const rawTargetX = focusX - viewW * 0.5;
       const rawTargetY =
-        focusY - focusZ * camCfg.airFollowRatio - camCfg.verticalBias - viewH * 0.5;
+        focusY - focusZ * camCfg.airFollowRatio - (isCoverDemo ? 72 : camCfg.verticalBias) - viewH * 0.5;
 
       const targetX = Math.max(0, Math.min(maxCamX, rawTargetX));
       const targetY = Math.max(0, Math.min(maxCamY, rawTargetY));
@@ -1121,12 +1154,13 @@
         this.camera.x = targetX;
         this.camera.y = targetY;
       } else {
-        const lerp = 1 - Math.exp(-camCfg.smoothSpeed * dt);
+        const smooth = isCoverDemo ? 3.2 : camCfg.smoothSpeed;
+        const lerp = 1 - Math.exp(-smooth * dt);
         this.camera.x += (targetX - this.camera.x) * lerp;
         this.camera.y += (targetY - this.camera.y) * lerp;
       }
 
-      // 最终二次钳制，绝对杜绝黑边
+      // 最终二次钳制，确保有效视野内贴合地图边缘
       this.camera.x = Math.max(0, Math.min(maxCamX, this.camera.x));
       this.camera.y = Math.max(0, Math.min(maxCamY, this.camera.y));
     }
@@ -1149,8 +1183,10 @@
     }
 
     triggerUltimateCutIn(fighter, ultSpec) {
+      if (this.onCover) return;
       this.cutInFreezeTimer = ultSpec.cutInDuration;
       this.effects.triggerCutIn(fighter, ultSpec.cutInText, ultSpec.color, ultSpec.cutInDuration);
+      if (this.audio) this.audio.playUltimateBoom();
     }
 
     checkMeleeHit(attacker, defender, hitbox, hitInfo) {
@@ -1166,8 +1202,123 @@
         }
         this.hitstopTimer = Math.max(this.hitstopTimer, hitInfo.hitstop || 0);
         this.effects.addShake(hitInfo.shake || 4, 0.14);
+        if (this.audio && !this.onCover) {
+          this.audio.playHit((hitInfo.damage || 0) >= 55 || (hitInfo.shake || 0) >= 8);
+        }
       }
       return landed;
+    }
+
+    triggerProjectileExplosion(proj, ex) {
+      const target = proj.owner === this.p1 ? this.p2 : this.p1;
+      const hb = {
+        x1: proj.x - ex.width * 0.5,
+        x2: proj.x + ex.width * 0.5,
+        y: proj.y,
+        depthY: ex.depthY,
+        minZ: proj.z + ex.minZ,
+        maxZ: proj.z + ex.maxZ,
+      };
+      if (!boxesIntersect25D(hb, target.getHurtbox())) return;
+      const landed = target.receiveHit(
+        proj.owner,
+        {
+          damage: ex.damage,
+          hitstun: ex.hitstun,
+          knockbackX: ex.knockbackX,
+          launchZ: ex.launchZ,
+          hitstop: 0.055,
+          shake: ex.shake || 10,
+          sweepGround: true,
+          sparkColor: proj.spec.accentColor,
+        },
+        this
+      );
+      if (landed) {
+        proj.owner.registerComboHit();
+        if (proj.chakraGainOnHit > 0 && !proj.chakraGroup.granted) {
+          proj.chakraGroup.granted = true;
+          proj.owner.gainChakra(proj.chakraGainOnHit);
+        }
+        if (this.audio && !this.onCover) {
+          this.audio.playHit(true);
+        }
+      }
+    }
+
+    _stepCoverDemo(dt) {
+      if (this.hitstopTimer > 0) {
+        this.hitstopTimer = Math.max(0, this.hitstopTimer - dt);
+        this.effects.update(dt);
+        this._updateCamera(dt);
+        return;
+      }
+
+      // 保持双人无限切磋，不触发奥义全屏遮挡菜单，血量低于阈值自动回满
+      this.p1.chakra = Math.min(3, this.p1.chakra);
+      this.p2.chakra = Math.min(3, this.p2.chakra);
+      if (this.p1.hp < this.p1.maxHp * 0.45) this.p1.hp = this.p1.maxHp;
+      if (this.p2.hp < this.p2.maxHp * 0.45) this.p2.hp = this.p2.maxHp;
+      if (this.p1.summonIndex >= this.p1.summonQueue.length && this.p1.state !== "summon") {
+        this.p1.summonIndex = 0;
+        this.p1.summonCharges = this.p1.summonQueue.length;
+      }
+      if (this.p2.summonIndex >= this.p2.summonQueue.length && this.p2.state !== "summon") {
+        this.p2.summonIndex = 0;
+        this.p2.summonCharges = this.p2.summonQueue.length;
+      }
+
+      const cmd1 = this.demoAi1.getCommands(dt, this.p1, this.p2, this);
+      const cmd2 = this.ai.getCommands(dt, this.p2, this.p1, this);
+      cmd1.ultimate = false;
+      cmd2.ultimate = false;
+
+      this.p1.update(dt, cmd1, this.p2, this);
+      this.p2.update(dt, cmd2, this.p1, this);
+
+      for (let i = this.projectiles.length - 1; i >= 0; i--) {
+        const proj = this.projectiles[i];
+        proj.update(dt, this.effects, this);
+        if (!proj.alive) {
+          this.projectiles.splice(i, 1);
+          continue;
+        }
+        const target = proj.owner === this.p1 ? this.p2 : this.p1;
+        if (proj.canHit(target) && boxesIntersect25D(proj.getHitbox(), target.getHurtbox())) {
+          const landed = target.receiveHit(
+            proj.owner,
+            {
+              damage: proj.spec.damage,
+              hitstun: proj.spec.hitstun,
+              knockbackX: proj.spec.knockbackX,
+              launchZ: proj.spec.launchZ,
+              hitstop: proj.spec.hitstop,
+              shake: proj.spec.shake,
+              sweepGround: proj.spec.sweepGround,
+              sparkColor: proj.spec.accentColor,
+            },
+            this
+          );
+          if (landed) {
+            proj.markHit(target);
+            proj.owner.registerComboHit();
+            if (proj.spec.pullStrength) {
+              target.x += (proj.x - target.x) * proj.spec.pullStrength;
+              target.y += (proj.y - target.y) * proj.spec.pullStrength;
+              target.clampToArena();
+            }
+            this.hitstopTimer = Math.max(this.hitstopTimer, proj.spec.hitstop || 0.04);
+            this.effects.addShake(Math.min(5, proj.spec.shake || 4), 0.12);
+            if (!proj.spec.pierce) {
+              proj.explode(this.effects, this);
+              this.projectiles.splice(i, 1);
+            }
+          }
+        }
+      }
+
+      this.effects.update(dt);
+      this._updateCamera(dt);
     }
 
     _loop(timestamp) {
@@ -1176,8 +1327,12 @@
       this.lastTimestamp = timestamp;
 
       if (this.onCover) {
-        this._updateAndDrawCoverFx(elapsed);
-      } else if (!this.onCharSelect && !this.onLoadoutSelect && !this.paused) {
+        this.accumulator += elapsed;
+        while (this.accumulator >= this.fixedDt) {
+          this._stepCoverDemo(this.fixedDt);
+          this.accumulator -= this.fixedDt;
+        }
+      } else if (!this.onCharSelect && !this.paused) {
         this.accumulator += elapsed;
         while (this.accumulator >= this.fixedDt) {
           this._step(this.fixedDt, timestamp);
@@ -1185,7 +1340,7 @@
         }
       }
 
-      this.renderer.render(this);
+      this.renderer.render(this, elapsed);
       this._updateHud();
       requestAnimationFrame(this._loop);
     }
@@ -1219,10 +1374,17 @@
 
       // 开局 3 秒倒计时期间：锁定角色操控与 60 秒战时，仅播放待机呼吸与镜头就位
       if (this.countdownTimer > 0) {
+        const curInt = Math.ceil(this.countdownTimer);
+        if (curInt !== this.lastCountdownInt && curInt > 0) {
+          this.lastCountdownInt = curInt;
+          if (this.audio && !this.onCover) this.audio.playCountdown(false);
+        }
         this.countdownTimer = Math.max(0, this.countdownTimer - dt);
         if (this.countdownTimer <= 0) {
+          this.lastCountdownInt = 0;
           this.fightBannerTimer = 0.7;
           this.effects.addShake(5, 0.14);
+          if (this.audio && !this.onCover) this.audio.playCountdown(true);
         }
         this.p1.animTime += dt;
         this.p2.animTime += dt;
@@ -1305,17 +1467,17 @@
         this.p2.hp = Math.min(this.p2.maxHp, this.p2.hp + 280 * dt);
       }
 
-      // 飞行道具更新与命中检测
+      // 飞行道具更新与命中检测（支持多段吸附、扇形齐射与二次爆燃）
       for (let i = this.projectiles.length - 1; i >= 0; i--) {
         const proj = this.projectiles[i];
-        proj.update(dt, this.effects);
+        proj.update(dt, this.effects, this);
         if (!proj.alive) {
           this.projectiles.splice(i, 1);
           continue;
         }
 
         const target = proj.owner === this.p1 ? this.p2 : this.p1;
-        if (!proj.hitTargets.has(target) && boxesIntersect25D(proj.getHitbox(), target.getHurtbox())) {
+        if (proj.canHit(target) && boxesIntersect25D(proj.getHitbox(), target.getHurtbox())) {
           const landed = target.receiveHit(
             proj.owner,
             {
@@ -1332,15 +1494,24 @@
           );
 
           if (landed) {
-            proj.hitTargets.add(target);
+            proj.markHit(target);
             proj.owner.registerComboHit();
-            if (proj.chakraGainOnHit > 0) {
+            if (proj.chakraGainOnHit > 0 && !proj.chakraGroup.granted) {
+              proj.chakraGroup.granted = true;
               proj.owner.gainChakra(proj.chakraGainOnHit);
+            }
+            if (proj.spec.pullStrength) {
+              target.x += (proj.x - target.x) * proj.spec.pullStrength;
+              target.y += (proj.y - target.y) * proj.spec.pullStrength;
+              target.clampToArena();
             }
             this.hitstopTimer = Math.max(this.hitstopTimer, proj.spec.hitstop || 0.05);
             this.effects.addShake(proj.spec.shake || 7, 0.16);
+            if (this.audio && !this.onCover) {
+              this.audio.playHit((proj.spec.damage || 0) >= 55 || (proj.spec.shake || 0) >= 8);
+            }
             if (!proj.spec.pierce) {
-              proj.explode(this.effects);
+              proj.explode(this.effects, this);
               this.projectiles.splice(i, 1);
             }
           }
