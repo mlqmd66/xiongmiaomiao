@@ -16,17 +16,25 @@
       this.height = canvas.height;
       this.envTime = 0;
 
-      // 实时飘动的月夜火光微尘与萤火（增强实时场景层次感）
+      // 古早 16-bit 街机真像素离屏缓冲（400×207 渲染后 3× 硬边放大，彻底消除矢量平滑感）
+      this.pixelScale = 3;
+      this.pixelCanvas = document.createElement("canvas");
+      this.pixelCanvas.width = Math.round(this.width / this.pixelScale);
+      this.pixelCanvas.height = Math.round(this.height / this.pixelScale);
+      this.pctx = this.pixelCanvas.getContext("2d");
+      this.pctx.imageSmoothingEnabled = false;
+
+      // 实时飘动的黄昏尘埃与街灯暖光微粒
       this.ambientMotes = [];
       for (let i = 0; i < 24; i++) {
         this.ambientMotes.push({
           x: Math.random() * 1200,
           y: Math.random() * 620,
-          vx: (Math.random() - 0.5) * 24,
-          vy: -(12 + Math.random() * 24),
-          size: 1.4 + Math.random() * 2.6,
+          vx: (Math.random() - 0.5) * 20,
+          vy: -(8 + Math.random() * 18),
+          size: 3 + (i % 2) * 2,
           phase: Math.random() * Math.PI * 2,
-          warm: i % 3 !== 0,
+          warm: i % 4 !== 0,
         });
       }
     }
@@ -68,7 +76,69 @@
       ctx.clearRect(0, 0, this.width, this.height);
       ctx.imageSmoothingEnabled = false;
 
-      // ===== 世界空间渲染（裁剪到左右黑边之间的有效视口）=====
+      // ===== 1. 在低分辨率 16-bit 离屏像素画布中绘制整个 2.5D 战斗世界 =====
+      const pctx = this.pctx;
+      const pw = this.pixelCanvas.width;
+      const ph = this.pixelCanvas.height;
+      const invScale = 1 / this.pixelScale;
+
+      pctx.clearRect(0, 0, pw, ph);
+      pctx.imageSmoothingEnabled = false;
+      pctx.save();
+      pctx.scale(invScale, invScale);
+      if (maskW > 0) {
+        pctx.beginPath();
+        pctx.rect(maskW, 0, activeW, this.height);
+        pctx.clip();
+      }
+      pctx.translate(maskW, 0);
+      pctx.scale(cam.zoom, cam.zoom);
+      pctx.translate(-clampedCamX, -clampedCamY);
+
+      // 背景与古早 90s 街机老街地板（3 身位 Y 轴）
+      this._drawArenaBackground(pctx, game, worldW, worldH);
+
+      // 地面光环与残影
+      this._drawGroundRings(pctx, game.effects.rings);
+      this._drawAfterimages(pctx, game.effects.afterimages);
+
+      // 收集并按 Y 纵深排序渲染实体（斗士 + 飞行道具 + 脱身警示桶 + 宠物 + 岩柱）
+      const drawables = [];
+      for (const f of game.fighters) {
+        drawables.push({ y: f.y, draw: () => this._drawFighter(pctx, f, game.showHitboxes) });
+      }
+      for (const p of game.projectiles) {
+        drawables.push({ y: p.y, draw: () => this._drawProjectile(pctx, p, game.showHitboxes) });
+      }
+      for (const decoy of game.effects.decoys) {
+        drawables.push({ y: decoy.y, draw: () => this._drawDecoy(pctx, decoy) });
+      }
+      for (const pet of game.effects.pets) {
+        drawables.push({ y: pet.y - 1, draw: () => this._drawPetAttack(pctx, pet) });
+      }
+      for (const pl of game.effects.pillars) {
+        drawables.push({ y: pl.y, draw: () => this._drawRockPillar(pctx, pl) });
+      }
+
+      drawables.sort((a, b) => a.y - b.y);
+      for (const item of drawables) {
+        item.draw();
+      }
+
+      // 落雷、斩击弧光、命中爆裂星光、粒子与暖光微尘
+      this._drawLightningBolts(pctx, game.effects.bolts);
+      this._drawSlashes(pctx, game.effects.slashes);
+      this._drawImpactFlashes(pctx, game.effects.impactFlashes);
+      this._drawParticles(pctx, game.effects.particles);
+      this._drawAmbientForeground(pctx, worldW, worldH);
+
+      pctx.restore();
+
+      // 将 16-bit 离屏像素缓冲硬边 3× 放大贴回主画布（零模糊纯像素颗粒！）
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(this.pixelCanvas, 0, 0, this.width, this.height);
+
+      // 伤害飘字在主画布清晰绘制（保证中文与数字锐利可读，带古早硬阴影）
       ctx.save();
       if (maskW > 0) {
         ctx.beginPath();
@@ -78,74 +148,31 @@
       ctx.translate(maskW, 0);
       ctx.scale(cam.zoom, cam.zoom);
       ctx.translate(-clampedCamX, -clampedCamY);
-
-      // 1. 背景与 2.5D 决斗场地板（3 身位 Y 轴）
-      this._drawArenaBackground(ctx, game, worldW, worldH);
-
-      // 2. 地面光环特效
-      this._drawGroundRings(ctx, game.effects.rings);
-
-      // 3. 残影
-      this._drawAfterimages(ctx, game.effects.afterimages);
-
-      // 4. 收集并按 Y 纵深排序渲染实体（斗士 + 飞行道具 + 脱身警示桶 + 宠物）
-      const drawables = [];
-      for (const f of game.fighters) {
-        drawables.push({ y: f.y, draw: () => this._drawFighter(ctx, f, game.showHitboxes) });
-      }
-      for (const p of game.projectiles) {
-        drawables.push({ y: p.y, draw: () => this._drawProjectile(ctx, p, game.showHitboxes) });
-      }
-      for (const decoy of game.effects.decoys) {
-        drawables.push({ y: decoy.y, draw: () => this._drawDecoy(ctx, decoy) });
-      }
-      for (const pet of game.effects.pets) {
-        drawables.push({ y: pet.y - 1, draw: () => this._drawPetAttack(ctx, pet) });
-      }
-      for (const pl of game.effects.pillars) {
-        drawables.push({ y: pl.y, draw: () => this._drawRockPillar(ctx, pl) });
-      }
-
-      drawables.sort((a, b) => a.y - b.y);
-      for (const item of drawables) {
-        item.draw();
-      }
-
-      // 5. 落雷、斩击弧光、命中爆裂星光、粒子、微尘与伤害飘字
-      this._drawLightningBolts(ctx, game.effects.bolts);
-      this._drawSlashes(ctx, game.effects.slashes);
-      this._drawImpactFlashes(ctx, game.effects.impactFlashes);
-      this._drawParticles(ctx, game.effects.particles);
-      this._drawAmbientForeground(ctx, worldW, worldH);
       this._drawFloatingTexts(ctx, game.effects.floatingTexts);
-
       ctx.restore();
 
-      // ===== 左右黑边遮罩（收窄摄影机水平视野，带细腻内边缘过渡）=====
+      // ===== 左右黑边遮罩（古早街机框感，硬边暗色双线框）=====
       if (maskW > 0) {
         ctx.save();
-        ctx.fillStyle = "#060811";
+        ctx.fillStyle = "#0e0a14";
         ctx.fillRect(0, 0, maskW, this.height);
         ctx.fillRect(this.width - maskW, 0, maskW, this.height);
-
-        // 内边缘微弱暗角过渡与细框线
-        const leftEdgeGrad = ctx.createLinearGradient(maskW, 0, maskW + 26, 0);
-        leftEdgeGrad.addColorStop(0, "rgba(6, 8, 17, 0.72)");
-        leftEdgeGrad.addColorStop(1, "rgba(6, 8, 17, 0)");
-        ctx.fillStyle = leftEdgeGrad;
-        ctx.fillRect(maskW, 0, 26, this.height);
-
-        const rightEdgeGrad = ctx.createLinearGradient(this.width - maskW - 26, 0, this.width - maskW, 0);
-        rightEdgeGrad.addColorStop(0, "rgba(6, 8, 17, 0)");
-        rightEdgeGrad.addColorStop(1, "rgba(6, 8, 17, 0.72)");
-        ctx.fillStyle = rightEdgeGrad;
-        ctx.fillRect(this.width - maskW - 26, 0, 26, this.height);
-
-        ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
-        ctx.fillRect(maskW - 1, 0, 1.5, this.height);
-        ctx.fillRect(this.width - maskW - 0.5, 0, 1.5, this.height);
+        ctx.fillStyle = "#5c4238";
+        ctx.fillRect(maskW - 3, 0, 3, this.height);
+        ctx.fillRect(this.width - maskW, 0, 3, this.height);
+        ctx.fillStyle = "#e6b86a";
+        ctx.fillRect(maskW - 1, 0, 1, this.height);
+        ctx.fillRect(this.width - maskW, 0, 1, this.height);
         ctx.restore();
       }
+
+      // 极轻复古 CRT 街机扫描线纹理（保留高清晰度同时拉满古早怀旧感）
+      ctx.save();
+      ctx.fillStyle = "rgba(12, 6, 18, 0.09)";
+      for (let sy = 0; sy < this.height; sy += 4) {
+        ctx.fillRect(0, sy, this.width, 1);
+      }
+      ctx.restore();
 
       // ===== 屏幕空间渲染（大招暗屏、全屏特写横幅与开局 3 秒倒计时）=====
       if (game.effects.cutIn) {
@@ -166,163 +193,247 @@
       const h = worldH;
       const arena = StreetArena.CONFIG.arena;
       const floorTop = arena.yMin - 28;
-      const bleed = 40;
+      const bleed = 42;
 
-      // 1. 霓虹都市夜空渐变（街头竞技场氛围）
-      const skyGrad = ctx.createLinearGradient(0, -bleed, 0, floorTop);
-      skyGrad.addColorStop(0, "#090b1a");
-      skyGrad.addColorStop(0.55, "#191334");
-      skyGrad.addColorStop(1, "#3b1b47");
-      ctx.fillStyle = skyGrad;
-      ctx.fillRect(-bleed, -bleed, w + bleed * 2, floorTop + bleed);
+      // 1. 古早 90s 街机黄昏分层天幕（经典 16-bit 色带 + 像素抖动过渡，致敬 KOF97/怒之铁拳）
+      const skyBands = [
+        { y: -bleed, h: 72, color: "#1d1836" },
+        { y: 30, h: 56, color: "#362047" },
+        { y: 86, h: 64, color: "#652b48" },
+        { y: 150, h: 72, color: "#9c3e40" },
+        { y: 222, h: 72, color: "#d16b3b" },
+        { y: 294, h: floorTop - 294 + 4, color: "#eeb05a" },
+      ];
+      for (let i = 0; i < skyBands.length; i++) {
+        const b = skyBands[i];
+        ctx.fillStyle = b.color;
+        ctx.fillRect(-bleed, b.y, w + bleed * 2, b.h + 2);
+        // 经典古早像素抖动衔接缝
+        if (i > 0) {
+          ctx.fillStyle = skyBands[i - 1].color;
+          for (let dx = -bleed; dx < w + bleed; dx += 12) {
+            ctx.fillRect(dx, b.y, 6, 4);
+            ctx.fillRect(dx + 6, b.y + 4, 6, 3);
+          }
+        }
+      }
 
-      // 2. 远处霓虹天际线与城市楼群
+      // 2. 缓慢飘动的复古黄昏像素晚霞云层
+      const cloudShift = (this.envTime * 8) % (w + 260);
+      const clouds = [
+        { x: 120, y: 108, cw: 140, ch: 18 },
+        { x: 460, y: 82, cw: 175, ch: 20 },
+        { x: 820, y: 124, cw: 150, ch: 16 },
+      ];
+      for (const cl of clouds) {
+        const cx = ((cl.x + cloudShift) % (w + 260)) - 130;
+        ctx.fillStyle = "#f7cc7c";
+        ctx.fillRect(cx + 18, cl.y, cl.cw - 36, 8);
+        ctx.fillStyle = "#d97a4a";
+        ctx.fillRect(cx, cl.y + 8, cl.cw, cl.ch - 6);
+        ctx.fillStyle = "#8a3843";
+        ctx.fillRect(cx + 12, cl.y + cl.ch, cl.cw - 24, 6);
+      }
+
+      // 3. 90年代老街砖楼天际线 + 屋顶水塔 + 暖黄钨丝灯窗
       const buildings = [
-        { x: -10, bw: 92, bh: 170, neon: "#38bdf8" },
-        { x: 90, bw: 76, bh: 128, neon: null },
-        { x: 174, bw: 110, bh: 196, neon: "#f43f5e" },
-        { x: 294, bw: 84, bh: 145, neon: null },
-        { x: 386, bw: 126, bh: 215, neon: "#facc15" },
-        { x: 522, bw: 96, bh: 158, neon: "#22d3ee" },
-        { x: 626, bw: 118, bh: 204, neon: "#a855f7" },
-        { x: 754, bw: 86, bh: 142, neon: null },
-        { x: 848, bw: 122, bh: 188, neon: "#fb923c" },
-        { x: 978, bw: 110, bh: 156, neon: "#38bdf8" },
+        { x: -12, bw: 102, bh: 178, body: "#2f2238", roof: "#4e3348", sign: "#e85d50" },
+        { x: 96, bw: 82, bh: 136, body: "#3c293d", roof: "#5b3a4a", sign: null },
+        { x: 184, bw: 118, bh: 202, body: "#281e33", roof: "#4b2e43", sign: "#f5b841" },
+        { x: 308, bw: 92, bh: 148, body: "#3a273c", roof: "#593849", sign: null },
+        { x: 406, bw: 132, bh: 214, body: "#2c2036", roof: "#4f3246", sign: "#57d1b6" },
+        { x: 544, bw: 104, bh: 162, body: "#3e2b3e", roof: "#5e3d4c", sign: null },
+        { x: 654, bw: 122, bh: 198, body: "#2b1f35", roof: "#4d3145", sign: "#f28c38" },
+        { x: 782, bw: 90, bh: 144, body: "#3b283d", roof: "#5a3a4a", sign: null },
+        { x: 878, bw: 124, bh: 186, body: "#2f2238", roof: "#503347", sign: "#e85d50" },
+        { x: 1008, bw: 112, bh: 158, body: "#3a283d", roof: "#5a3b4b", sign: null },
       ];
       for (let i = 0; i < buildings.length; i++) {
         const b = buildings[i];
         const by = floorTop - b.bh;
-        ctx.fillStyle = i % 2 === 0 ? "#12152b" : "#171a33";
+        ctx.fillStyle = b.body;
         ctx.fillRect(b.x, by, b.bw, b.bh);
-
-        // 城市建筑稀疏灯窗
-        ctx.fillStyle = "rgba(253, 224, 71, 0.22)";
-        for (let wy = by + 16; wy < floorTop - 60; wy += 20) {
-          for (let wx = b.x + 12; wx < b.x + b.bw - 14; wx += 18) {
-            if ((wx + wy + i * 7) % 3 !== 0) {
-              ctx.fillRect(wx, wy, 7, 9);
+        ctx.fillStyle = b.roof;
+        ctx.fillRect(b.x - 3, by, b.bw + 6, 8);
+        // 屋顶老式木质水塔或天线
+        if (i % 3 === 1) {
+          ctx.fillStyle = "#22182b";
+          ctx.fillRect(b.x + 22, by - 26, 30, 20);
+          ctx.fillRect(b.x + 18, by - 32, 38, 6);
+          ctx.fillRect(b.x + 26, by - 6, 4, 6);
+          ctx.fillRect(b.x + 44, by - 6, 4, 6);
+        }
+        // 暖黄钨丝灯窗户
+        for (let wy = by + 18; wy < floorTop - 64; wy += 22) {
+          for (let wx = b.x + 12; wx < b.x + b.bw - 16; wx += 20) {
+            const lit = (wx * 3 + wy + i * 7) % 5 !== 0;
+            ctx.fillStyle = lit ? "#f7cf72" : "#1c1426";
+            ctx.fillRect(wx, wy, 10, 12);
+            if (lit) {
+              ctx.fillStyle = "#d9823b";
+              ctx.fillRect(wx, wy + 8, 10, 4);
             }
           }
         }
-
-        // 屋顶霓虹招牌灯条
-        if (b.neon) {
-          const pulse = 0.68 + Math.sin(this.envTime * 2.4 + i * 1.3) * 0.28;
+        // 复古霓虹灯箱横牌
+        if (b.sign) {
+          const blink = Math.sin(this.envTime * 3.5 + i * 2) > -0.65 ? 1 : 0.45;
           ctx.save();
-          ctx.globalAlpha = pulse;
-          ctx.fillStyle = b.neon;
-          ctx.shadowColor = b.neon;
-          ctx.shadowBlur = 14;
-          ctx.fillRect(b.x + 12, by + 6, b.bw - 24, 4);
+          ctx.globalAlpha = blink;
+          ctx.fillStyle = "#1a1121";
+          ctx.fillRect(b.x + 14, by + 12, b.bw - 28, 12);
+          ctx.fillStyle = b.sign;
+          ctx.fillRect(b.x + 18, by + 16, b.bw - 36, 4);
           ctx.restore();
         }
       }
 
-      // 3. 中央巨型街头霓虹灯牌「STREET ARENA」
+      // 4. 中央复古 90s 街机灯牌「ARCADE '96」+ 跑马灯泡边
       ctx.save();
       const signX = w * 0.5;
       const signY = floorTop - 134;
-      const signPulse = 0.85 + Math.sin(this.envTime * 3.1) * 0.15;
-      ctx.fillStyle = "rgba(10, 12, 26, 0.84)";
-      ctx.strokeStyle = `rgba(56, 189, 248, ${0.75 * signPulse})`;
-      ctx.lineWidth = 2.5;
-      ctx.shadowColor = "#38bdf8";
-      ctx.shadowBlur = 16;
-      ctx.beginPath();
-      ctx.roundRect(signX - 118, signY - 26, 236, 48, 8);
-      ctx.fill();
-      ctx.stroke();
+      ctx.fillStyle = "#24162b";
+      ctx.fillRect(signX - 114, signY - 26, 228, 48);
+      ctx.strokeStyle = "#f2b84b";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(signX - 114, signY - 26, 228, 48);
+      ctx.strokeStyle = "#d94e4e";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(signX - 106, signY - 19, 212, 34);
 
-      ctx.font = "900 20px 'Segoe UI', sans-serif";
+      // 跑马灯像素小灯泡
+      const bulbPhase = Math.floor(this.envTime * 6) % 2;
+      for (let bx = signX - 108; bx <= signX + 108; bx += 18) {
+        const isOn = (Math.floor(bx / 18) + bulbPhase) % 2 === 0;
+        ctx.fillStyle = isOn ? "#fff3b0" : "#8c4a27";
+        ctx.fillRect(bx - 2, signY - 28, 5, 5);
+        ctx.fillRect(bx - 2, signY + 19, 5, 5);
+      }
+
+      ctx.font = "900 21px monospace";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillStyle = "#fde047";
-      ctx.shadowColor = "#f97316";
-      ctx.shadowBlur = 12;
-      ctx.fillText("STREET ARENA", signX, signY - 2);
+      ctx.fillStyle = "#3a121c";
+      ctx.fillText("STREET '96", signX + 3, signY + 1);
+      ctx.fillStyle = "#ffe58f";
+      ctx.fillText("STREET '96", signX, signY - 2);
       ctx.restore();
 
-      // 4. 街头铁丝网围栏 + 混凝土涂鸦矮墙 + 探照灯柱
+      // 5. 红砖老墙 + 复古海报 + 铁丝网 + 自动贩卖机 + 老式铁艺街灯
       ctx.save();
-      // 混凝土涂鸦墙基座
-      const wallGrad = ctx.createLinearGradient(0, floorTop - 44, 0, floorTop);
-      wallGrad.addColorStop(0, "#2b3042");
-      wallGrad.addColorStop(1, "#1e2230");
-      ctx.fillStyle = wallGrad;
-      ctx.fillRect(-bleed, floorTop - 42, w + bleed * 2, 42);
+      // 红砖矮墙
+      ctx.fillStyle = "#6e3836";
+      ctx.fillRect(-bleed, floorTop - 44, w + bleed * 2, 44);
+      ctx.fillStyle = "#4d2428";
+      for (let by = floorTop - 44; by < floorTop; by += 11) {
+        ctx.fillRect(-bleed, by, w + bleed * 2, 2);
+        const shift = ((by / 11) % 2) * 14;
+        for (let bx = -bleed + shift; bx < w + bleed; bx += 28) {
+          ctx.fillRect(bx, by, 2, 11);
+        }
+      }
+      // 砖墙水泥顶檐
+      ctx.fillStyle = "#8a7a78";
+      ctx.fillRect(-bleed, floorTop - 48, w + bleed * 2, 6);
 
-      // 街头涂鸦色带与喷漆几何条
-      ctx.fillStyle = "rgba(244, 63, 94, 0.45)";
-      ctx.fillRect(110, floorTop - 32, 90, 10);
-      ctx.fillStyle = "rgba(56, 189, 248, 0.48)";
-      ctx.fillRect(185, floorTop - 22, 115, 8);
-      ctx.fillStyle = "rgba(250, 204, 21, 0.5)";
-      ctx.fillRect(w - 310, floorTop - 32, 120, 9);
-      ctx.fillStyle = "rgba(168, 85, 247, 0.45)";
-      ctx.fillRect(w - 220, floorTop - 20, 95, 8);
+      // 墙壁复古街机海报（纸黄/绯红/靛青）
+      const posters = [
+        { x: 145, w: 34, c1: "#f5d796", c2: "#c94238" },
+        { x: 188, w: 28, c1: "#9bd6d1", c2: "#2d4c70" },
+        { x: w - 260, w: 36, c1: "#f5d796", c2: "#d96b27" },
+        { x: w - 214, w: 28, c1: "#e8a598", c2: "#5a2a47" },
+      ];
+      for (const ps of posters) {
+        ctx.fillStyle = ps.c1;
+        ctx.fillRect(ps.x, floorTop - 38, ps.w, 28);
+        ctx.fillStyle = ps.c2;
+        ctx.fillRect(ps.x + 4, floorTop - 34, ps.w - 8, 12);
+        ctx.fillStyle = "#2b1d28";
+        ctx.fillRect(ps.x + 4, floorTop - 18, ps.w - 10, 4);
+      }
 
-      // 上层金属铁丝网（斜向菱形网格）
-      ctx.strokeStyle = "rgba(148, 163, 184, 0.2)";
-      ctx.lineWidth = 1;
+      // 左侧老式发光饮料自动贩卖机（古早日本/港风老街灵魂道具！）
+      const vmX = 54;
+      const vmY = floorTop - 86;
+      ctx.fillStyle = "#a83232";
+      ctx.fillRect(vmX, vmY, 44, 86);
+      ctx.fillStyle = "#d94e4e";
+      ctx.fillRect(vmX + 3, vmY + 3, 38, 80);
+      ctx.fillStyle = "#fff1c1";
+      ctx.fillRect(vmX + 7, vmY + 10, 30, 34); // 暖白陈列灯窗
+      for (let row = 0; row < 2; row++) {
+        for (let col = 0; col < 4; col++) {
+          ctx.fillStyle = col % 2 === 0 ? "#38bdf8" : "#f59e0b";
+          ctx.fillRect(vmX + 10 + col * 6, vmY + 15 + row * 12, 4, 8);
+        }
+      }
+      ctx.fillStyle = "#1f1524";
+      ctx.fillRect(vmX + 8, vmY + 56, 28, 16); // 取货口
+
+      // 右侧复古铁皮油桶 + 警示筒剪影
+      const drX = w - 102;
+      ctx.fillStyle = "#2d5a7b";
+      ctx.fillRect(drX, floorTop - 48, 30, 48);
+      ctx.fillStyle = "#4c89b0";
+      ctx.fillRect(drX + 4, floorTop - 44, 10, 40);
+      ctx.fillStyle = "#1a344a";
+      ctx.fillRect(drX, floorTop - 34, 30, 4);
+      ctx.fillRect(drX, floorTop - 18, 30, 4);
+
+      // 铁丝网围栏
+      ctx.strokeStyle = "rgba(214, 198, 186, 0.24)";
+      ctx.lineWidth = 2;
       const fenceTop = floorTop - 102;
-      const fenceBot = floorTop - 42;
-      for (let fx = -bleed; fx < w + bleed + 80; fx += 18) {
+      const fenceBot = floorTop - 48;
+      for (let fx = -bleed; fx < w + bleed + 80; fx += 22) {
         ctx.beginPath();
         ctx.moveTo(fx, fenceTop);
-        ctx.lineTo(fx - 46, fenceBot);
-        ctx.moveTo(fx - 46, fenceTop);
+        ctx.lineTo(fx - 44, fenceBot);
+        ctx.moveTo(fx - 44, fenceTop);
         ctx.lineTo(fx, fenceBot);
         ctx.stroke();
       }
-      ctx.strokeStyle = "#475569";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(-bleed, fenceTop);
-      ctx.lineTo(w + bleed, fenceTop);
-      ctx.moveTo(-bleed, fenceBot);
-      ctx.lineTo(w + bleed, fenceBot);
-      ctx.stroke();
+      ctx.fillStyle = "#4d434f";
+      ctx.fillRect(-bleed, fenceTop - 2, w + bleed * 2, 5);
 
-      // 高杆球场探照灯与体积光锥
-      for (let x = 95; x < w; x += 220) {
-        const flicker = 0.88 + Math.sin(this.envTime * 2.8 + x * 0.05) * 0.12;
-        ctx.fillStyle = "#334155";
-        ctx.fillRect(x - 4, fenceTop - 32, 8, floorTop - fenceTop + 32);
-        // 灯头
-        ctx.fillStyle = "#0f172a";
-        ctx.fillRect(x - 14, fenceTop - 40, 28, 10);
-        ctx.fillStyle = "#fef08a";
-        ctx.fillRect(x - 11, fenceTop - 33, 22, 4);
-        // 向下柔和光束
-        const coneGrad = ctx.createLinearGradient(x, fenceTop - 28, x, floorTop + 80);
-        coneGrad.addColorStop(0, `rgba(254, 249, 195, ${0.2 * flicker})`);
-        coneGrad.addColorStop(1, "rgba(254, 249, 195, 0)");
-        ctx.fillStyle = coneGrad;
+      // 古早铸铁暖黄街灯 + 柔和暖光锥
+      for (let x = 135; x < w; x += 260) {
+        const flicker = 0.9 + Math.sin(this.envTime * 3.1 + x) * 0.1;
+        ctx.fillStyle = "#2f2636";
+        ctx.fillRect(x - 4, fenceTop - 36, 8, floorTop - fenceTop + 36);
+        ctx.fillStyle = "#4d3e52";
+        ctx.fillRect(x - 14, fenceTop - 44, 28, 10);
+        ctx.fillStyle = "#ffe596";
+        ctx.fillRect(x - 10, fenceTop - 36, 20, 6);
+
+        ctx.fillStyle = `rgba(255, 224, 138, ${0.14 * flicker})`;
         ctx.beginPath();
-        ctx.moveTo(x - 12, fenceTop - 29);
-        ctx.lineTo(x + 12, fenceTop - 29);
-        ctx.lineTo(x + 68, floorTop + 80);
-        ctx.lineTo(x - 68, floorTop + 80);
+        ctx.moveTo(x - 12, fenceTop - 30);
+        ctx.lineTo(x + 12, fenceTop - 30);
+        ctx.lineTo(x + 74, floorTop + 88);
+        ctx.lineTo(x - 74, floorTop + 88);
         ctx.closePath();
         ctx.fill();
       }
       ctx.restore();
 
-      // 5. 2.5D 街头柏油球场地板（带深灰沥青质感 + 霓虹球场边线）
-      const floorGrad = ctx.createLinearGradient(0, floorTop, 0, h + bleed);
-      floorGrad.addColorStop(0, "#2f3545");
-      floorGrad.addColorStop(0.55, "#232836");
-      floorGrad.addColorStop(1, "#161924");
-      ctx.fillStyle = floorGrad;
-      ctx.fillRect(-bleed, floorTop, w + bleed * 2, h - floorTop + bleed);
+      // 6. 古早怀旧柏油老街 + 水泥路牙地板（暖灰石砖分层）
+      ctx.fillStyle = "#7a6d6e";
+      ctx.fillRect(-bleed, floorTop, w + bleed * 2, 16); // 水泥人行道边缘
+      ctx.fillStyle = "#594f57";
+      ctx.fillRect(-bleed, floorTop + 16, w + bleed * 2, 74);
+      ctx.fillStyle = "#473e47";
+      ctx.fillRect(-bleed, floorTop + 90, w + bleed * 2, 82);
+      ctx.fillStyle = "#342d36";
+      ctx.fillRect(-bleed, floorTop + 172, w + bleed * 2, h - (floorTop + 172) + bleed);
 
-      // 3 身位 Y 轴清晰球场跑道与标线
+      // 复古像素地砖缝与路面井盖细节
       ctx.save();
       const lanes = arena.laneCount || 3;
       const laneH = (arena.yMax - arena.yMin) / lanes;
       for (let i = 0; i < lanes; i++) {
         if (i % 2 === 1) {
-          ctx.fillStyle = "rgba(56, 189, 248, 0.04)";
+          ctx.fillStyle = "rgba(255, 232, 185, 0.05)";
           ctx.fillRect(
             arena.xMin - 24,
             arena.yMin + i * laneH,
@@ -332,65 +443,71 @@
         }
       }
 
-      // 球场漆面横线（3 身位清晰定位）
-      ctx.strokeStyle = "rgba(226, 232, 240, 0.16)";
-      ctx.lineWidth = 1.6;
+      // 褪色暖黄油漆 3 身位引导线
+      ctx.fillStyle = "rgba(245, 212, 135, 0.24)";
       for (let i = 0; i <= lanes; i++) {
-        const y = arena.yMin + laneH * i;
-        ctx.beginPath();
-        ctx.moveTo(arena.xMin - 24, y);
-        ctx.lineTo(arena.xMax + 24, y);
-        ctx.stroke();
+        const y = Math.round(arena.yMin + laneH * i);
+        ctx.fillRect(arena.xMin - 24, y, arena.xMax - arena.xMin + 48, 3);
       }
 
-      // 透视球场纵线
+      // 透视石板纵线
       const cols = 10;
       const vanishX = w * 0.5;
-      ctx.strokeStyle = "rgba(148, 163, 184, 0.1)";
+      ctx.strokeStyle = "rgba(30, 22, 34, 0.35)";
+      ctx.lineWidth = 2;
       for (let i = 0; i <= cols; i++) {
         const topX = arena.xMin + ((arena.xMax - arena.xMin) * i) / cols;
         const botX = vanishX + (topX - vanishX) * 1.16;
         ctx.beginPath();
-        ctx.moveTo(topX, floorTop);
+        ctx.moveTo(topX, floorTop + 16);
         ctx.lineTo(botX, h + bleed);
         ctx.stroke();
       }
 
-      // 中央街头竞技圆环与喷漆「K.O.」标志
-      const centerY = (arena.yMin + arena.yMax) * 0.5;
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.28)";
-      ctx.lineWidth = 3.5;
+      // 老街路面复古圆井盖
+      ctx.fillStyle = "#2b242e";
       ctx.beginPath();
-      ctx.ellipse(w * 0.5, centerY, 132, 42, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.strokeStyle = "rgba(250, 204, 21, 0.25)";
+      ctx.ellipse(w * 0.26, arena.yMin + laneH * 1.5, 28, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#6e616b";
       ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // 中央老街粉笔/油漆 KO 竞技圆环
+      const centerY = (arena.yMin + arena.yMax) * 0.5;
+      ctx.strokeStyle = "rgba(245, 198, 106, 0.34)";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.ellipse(w * 0.5, centerY, 130, 42, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(217, 78, 78, 0.3)";
+      ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.ellipse(w * 0.5, centerY, 92, 28, 0, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.font = "900 22px 'Segoe UI', sans-serif";
+      ctx.font = "900 24px monospace";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillStyle = "rgba(255, 255, 255, 0.11)";
+      ctx.fillStyle = "rgba(255, 232, 185, 0.16)";
       ctx.fillText("KO", w * 0.5, centerY + 1);
 
-      // 左右街头黄黑警示边界柱与可战边线
+      // 左右老式红白相间街区隔离警示栏边界
       const leftBound = arena.xMin - 28;
       const rightBound = arena.xMax + 28;
       const barH = arena.yMax - arena.yMin + 24;
-      for (const bx of [leftBound - 6, rightBound - 2]) {
-        ctx.fillStyle = "#facc15";
-        ctx.fillRect(bx, arena.yMin - 18, 8, barH);
-        ctx.fillStyle = "#0f172a";
-        for (let sy = arena.yMin - 14; sy < arena.yMin - 18 + barH; sy += 18) {
-          ctx.fillRect(bx, sy, 8, 8);
+      for (const bx of [leftBound - 7, rightBound - 2]) {
+        ctx.fillStyle = "#f2e8d5";
+        ctx.fillRect(bx, arena.yMin - 18, 9, barH);
+        ctx.fillStyle = "#c93b3b";
+        for (let sy = arena.yMin - 14; sy < arena.yMin - 18 + barH; sy += 20) {
+          ctx.fillRect(bx, sy, 9, 10);
         }
       }
 
-      ctx.strokeStyle = "rgba(250, 204, 21, 0.34)";
+      ctx.strokeStyle = "rgba(245, 200, 110, 0.32)";
       ctx.lineWidth = 2;
-      ctx.setLineDash([10, 6]);
+      ctx.setLineDash([12, 8]);
       ctx.strokeRect(
         leftBound,
         arena.yMin,
@@ -403,13 +520,11 @@
     _drawAmbientForeground(ctx) {
       ctx.save();
       for (const m of this.ambientMotes) {
-        const alpha = 0.26 + Math.sin(this.envTime * 2.4 + m.phase) * 0.18;
+        const alpha = 0.3 + Math.sin(this.envTime * 2.4 + m.phase) * 0.2;
         ctx.fillStyle = m.warm
-          ? `rgba(250, 204, 21, ${alpha})`
-          : `rgba(56, 189, 248, ${alpha * 0.95})`;
-        ctx.beginPath();
-        ctx.arc(m.x, m.y, m.size, 0, Math.PI * 2);
-        ctx.fill();
+          ? `rgba(255, 218, 138, ${alpha})`
+          : `rgba(255, 160, 122, ${alpha * 0.9})`;
+        ctx.fillRect(Math.round(m.x), Math.round(m.y), m.size, m.size);
       }
       ctx.restore();
     }
@@ -1374,13 +1489,16 @@
         const alpha = Math.max(0, Math.min(1, (t.life / t.maxLife) * 1.6));
         ctx.save();
         ctx.globalAlpha = alpha;
-        ctx.font = `900 ${Math.round(20 * t.scale)}px "Segoe UI", sans-serif`;
+        ctx.font = `900 ${Math.round(20 * t.scale)}px "Consolas", "Courier New", "Microsoft YaHei", monospace`;
         ctx.textAlign = "center";
+        // 古早街机硬边像素重影
+        ctx.fillStyle = "#120918";
+        ctx.fillText(t.text, Math.round(t.x) + 3, Math.round(t.y - t.z) + 3);
         ctx.lineWidth = 4;
-        ctx.strokeStyle = "rgba(0,0,0,0.85)";
-        ctx.strokeText(t.text, t.x, t.y - t.z);
+        ctx.strokeStyle = "#160d1f";
+        ctx.strokeText(t.text, Math.round(t.x), Math.round(t.y - t.z));
         ctx.fillStyle = t.color;
-        ctx.fillText(t.text, t.x, t.y - t.z);
+        ctx.fillText(t.text, Math.round(t.x), Math.round(t.y - t.z));
         ctx.restore();
       }
     }
@@ -1392,36 +1510,53 @@
       const slide = Math.min(1, progress * 4.5);
 
       ctx.save();
-      // 动感斜切终极横幅
-      const bandY = h * 0.36;
-      const bandH = 140;
+      // 90年代街机风格超级必杀特写横幅（暗紫底 + 复古金红双线镶边 + 扫描线）
+      const bandY = Math.round(h * 0.35);
+      const bandH = 144;
       const grad = ctx.createLinearGradient(0, bandY, w, bandY + bandH);
-      grad.addColorStop(0, "#0f172a");
+      grad.addColorStop(0, "#160d20");
       grad.addColorStop(0.5, cutIn.color);
-      grad.addColorStop(1, "#0f172a");
+      grad.addColorStop(1, "#160d20");
 
       ctx.fillStyle = grad;
-      ctx.globalAlpha = 0.92;
+      ctx.globalAlpha = 0.94;
       ctx.fillRect(0, bandY, w, bandH);
 
-      ctx.fillStyle = "#ffffff";
+      // 横幅内复古扫描线纹路
+      ctx.fillStyle = "rgba(14, 8, 22, 0.24)";
+      for (let sy = bandY; sy < bandY + bandH; sy += 6) {
+        ctx.fillRect(0, sy, w, 2);
+      }
+
+      // 经典街机双色像素边框
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "#120918";
+      ctx.fillRect(0, bandY - 4, w, 4);
+      ctx.fillRect(0, bandY + bandH, w, 4);
+      ctx.fillStyle = "#f2c166";
       ctx.fillRect(0, bandY, w, 4);
       ctx.fillRect(0, bandY + bandH - 4, w, 4);
+      ctx.fillStyle = "#fff3c4";
+      ctx.fillRect(0, bandY + 4, w, 2);
+      ctx.fillRect(0, bandY + bandH - 6, w, 2);
 
-      // 文字滑入
-      const textX = w * 0.5 + (1 - slide) * (cutIn.side === "p1" ? -260 : 260);
-      ctx.globalAlpha = 1;
+      // 文字滑入（带硬边像素投影）
+      const textX = Math.round(w * 0.5 + (1 - slide) * (cutIn.side === "p1" ? -260 : 260));
       ctx.textAlign = "center";
-      ctx.font = "900 18px sans-serif";
-      ctx.fillStyle = "#fef08a";
-      ctx.fillText(cutIn.fighterName, textX, bandY + 46);
+      ctx.font = '900 18px "Consolas", "Courier New", "Microsoft YaHei", monospace';
+      ctx.fillStyle = "#120918";
+      ctx.fillText(`★ ${cutIn.fighterName} ★`, textX + 2, bandY + 48);
+      ctx.fillStyle = "#ffe99e";
+      ctx.fillText(`★ ${cutIn.fighterName} ★`, textX, bandY + 46);
 
-      ctx.font = "italic 900 46px sans-serif";
+      ctx.font = 'italic 900 48px "Consolas", "Courier New", "Microsoft YaHei", monospace';
+      ctx.fillStyle = "#120918";
+      ctx.fillText(cutIn.title, textX + 5, bandY + 110);
       ctx.lineWidth = 6;
-      ctx.strokeStyle = "rgba(0,0,0,0.75)";
-      ctx.strokeText(cutIn.title, textX, bandY + 104);
-      ctx.fillStyle = "#ffffff";
-      ctx.fillText(cutIn.title, textX, bandY + 104);
+      ctx.strokeStyle = "#180d22";
+      ctx.strokeText(cutIn.title, textX, bandY + 105);
+      ctx.fillStyle = "#fff8e6";
+      ctx.fillText(cutIn.title, textX, bandY + 105);
       ctx.restore();
     }
 
@@ -1434,67 +1569,74 @@
         const num = Math.ceil(countdownTimer);
         const frac = countdownTimer - Math.floor(countdownTimer); // 1 -> 0
         const progress = 1 - frac; // 0 -> 1 within each second
-        const scale = 1.5 - Math.min(1, progress * 3.5) * 0.5;
+        const scale = 1.48 - Math.min(1, progress * 3.5) * 0.48;
 
-        // 柔和聚焦横幅条
-        ctx.fillStyle = "rgba(7, 10, 22, 0.42)";
+        // 复古暗紫聚焦横幅 + 金边像素镶条
+        ctx.fillStyle = "rgba(18, 10, 26, 0.56)";
         ctx.fillRect(0, cy - 82, this.width, 164);
+        ctx.fillStyle = "rgba(242, 193, 102, 0.65)";
+        ctx.fillRect(0, cy - 82, this.width, 3);
+        ctx.fillRect(0, cy + 79, this.width, 3);
 
-        // 扩散能量光环
-        ctx.strokeStyle = `rgba(251, 191, 36, ${Math.max(0, 0.85 - progress * 0.85)})`;
-        ctx.lineWidth = 5;
-        ctx.beginPath();
-        ctx.arc(cx, cy + 8, 46 + progress * 95, 0, Math.PI * 2);
-        ctx.stroke();
+        // 阶梯方框冲击波（更具古早像素味）
+        const boxR = Math.round(44 + progress * 88);
+        ctx.strokeStyle = `rgba(242, 193, 102, ${Math.max(0, 0.8 - progress * 0.8)})`;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(cx - boxR, cy + 6 - boxR * 0.72, boxR * 2, boxR * 1.44);
 
-        // 顶部提示文字
+        // 顶部街机提示文字
         ctx.textAlign = "center";
-        ctx.font = "900 18px sans-serif";
-        ctx.fillStyle = "#fde68a";
-        ctx.fillText("READY · 准备迎战", cx, cy - 48);
+        ctx.font = '900 18px "Consolas", "Courier New", "Microsoft YaHei", monospace';
+        ctx.fillStyle = "#120918";
+        ctx.fillText("ROUND 1 · READY", cx + 2, cy - 46);
+        ctx.fillStyle = "#ffe99e";
+        ctx.fillText("ROUND 1 · READY", cx, cy - 48);
 
-        // 巨型倒数数字 3 -> 2 -> 1
-        ctx.translate(cx, cy + 36);
+        // 巨型复古倒数数字 3 -> 2 -> 1
+        ctx.translate(cx, cy + 38);
         ctx.scale(scale, scale);
-        ctx.font = 'italic 900 108px "Segoe UI", sans-serif';
+        ctx.font = 'italic 900 108px "Consolas", "Courier New", monospace';
+        ctx.fillStyle = "#120918";
+        ctx.fillText(String(num), 6, 6);
         ctx.lineWidth = 10;
-        ctx.strokeStyle = "rgba(15, 23, 42, 0.92)";
+        ctx.strokeStyle = "#1b0e24";
         ctx.strokeText(String(num), 0, 0);
 
         const grad = ctx.createLinearGradient(0, -80, 0, 10);
-        grad.addColorStop(0, "#ffffff");
-        grad.addColorStop(0.5, "#fef08a");
-        grad.addColorStop(1, "#f97316");
+        grad.addColorStop(0, "#fff8e6");
+        grad.addColorStop(0.5, "#ffd875");
+        grad.addColorStop(1, "#d9532b");
         ctx.fillStyle = grad;
-        ctx.shadowColor = "rgba(249, 115, 22, 0.8)";
-        ctx.shadowBlur = 24;
         ctx.fillText(String(num), 0, 0);
       } else if (fightBannerTimer > 0) {
         const ratio = fightBannerTimer / 0.7; // 1 -> 0
         const alpha = Math.min(1, ratio * 2.2);
-        const scale = 1.35 - Math.min(1, (1 - ratio) * 4) * 0.35;
+        const scale = 1.32 - Math.min(1, (1 - ratio) * 4) * 0.32;
 
         ctx.globalAlpha = alpha;
         const bandGrad = ctx.createLinearGradient(0, cy - 58, this.width, cy + 58);
-        bandGrad.addColorStop(0, "rgba(15, 23, 42, 0)");
-        bandGrad.addColorStop(0.25, "rgba(234, 88, 12, 0.78)");
-        bandGrad.addColorStop(0.5, "rgba(245, 158, 11, 0.88)");
-        bandGrad.addColorStop(0.75, "rgba(234, 88, 12, 0.78)");
-        bandGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+        bandGrad.addColorStop(0, "rgba(22, 12, 32, 0)");
+        bandGrad.addColorStop(0.22, "rgba(184, 48, 38, 0.86)");
+        bandGrad.addColorStop(0.5, "rgba(232, 134, 42, 0.92)");
+        bandGrad.addColorStop(0.78, "rgba(184, 48, 38, 0.86)");
+        bandGrad.addColorStop(1, "rgba(22, 12, 32, 0)");
         ctx.fillStyle = bandGrad;
         ctx.fillRect(0, cy - 58, this.width, 116);
+        ctx.fillStyle = "#ffe99e";
+        ctx.fillRect(0, cy - 58, this.width, 3);
+        ctx.fillRect(0, cy + 55, this.width, 3);
 
         ctx.translate(cx, cy + 20);
         ctx.scale(scale, scale);
         ctx.textAlign = "center";
-        ctx.font = 'italic 900 68px "Segoe UI", sans-serif';
+        ctx.font = 'italic 900 66px "Consolas", "Courier New", "Microsoft YaHei", monospace';
+        ctx.fillStyle = "#120918";
+        ctx.fillText("FIGHT! 开战!", 5, 5);
         ctx.lineWidth = 8;
-        ctx.strokeStyle = "rgba(0, 0, 0, 0.85)";
-        ctx.strokeText("FIGHT! 决斗开始", 0, 0);
-        ctx.fillStyle = "#ffffff";
-        ctx.shadowColor = "rgba(254, 240, 138, 0.95)";
-        ctx.shadowBlur = 20;
-        ctx.fillText("FIGHT! 决斗开始", 0, 0);
+        ctx.strokeStyle = "#180c20";
+        ctx.strokeText("FIGHT! 开战!", 0, 0);
+        ctx.fillStyle = "#fff8e6";
+        ctx.fillText("FIGHT! 开战!", 0, 0);
       }
 
       ctx.restore();
