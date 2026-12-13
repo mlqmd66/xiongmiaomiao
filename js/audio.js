@@ -257,6 +257,64 @@
     }
 
     /**
+     * 挥拳 / 挥棒破风音效（带随机音调，区分轻击与重击）
+     */
+    playSwing(heavy = false) {
+      if (!this._ready()) return;
+      const t = this.ctx.currentTime;
+      const pitch = this._rand(0.88, 1.14);
+      const dur = heavy ? 0.13 : 0.075;
+      const bufSize = Math.floor(this.ctx.sampleRate * dur);
+      const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) {
+        const env = Math.sin((i / bufSize) * Math.PI);
+        data[i] = (Math.random() * 2 - 1) * env;
+      }
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buf;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime((heavy ? 950 : 1650) * pitch, t);
+      filter.frequency.exponentialRampToValueAtTime((heavy ? 320 : 680) * pitch, t + dur);
+      filter.Q.value = 1.6;
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(heavy ? 0.17 : 0.1, t);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain);
+      noise.start(t);
+    }
+
+    /**
+     * 技能前摇起手蓄力音效（利落霓虹充能切音）
+     */
+    playSkillCast() {
+      if (!this._ready()) return;
+      const t = this.ctx.currentTime;
+      const pitch = this._rand(0.92, 1.09);
+
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(280 * pitch, t);
+      osc.frequency.exponentialRampToValueAtTime(760 * pitch, t + 0.085);
+
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.14, t + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(t);
+      osc.stop(t + 0.12);
+    }
+
+    /**
      * 脱身烟雾 / 终极大招爆发音效
      */
     playPoof() {

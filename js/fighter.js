@@ -86,6 +86,8 @@
       // 受击、保护与无敌/增益状态
       this.invulnTimer = 0;
       this.hitFlashTimer = 0;
+      this.hitShakeTimer = 0;
+      this.landSquashTimer = 0;
       this.superArmorTimer = 0;
       this.speedBoostTimer = 0;
       this.comboDamageTaken = 0;
@@ -174,6 +176,8 @@
       if (this.petCd > 0) this.petCd = Math.max(0, this.petCd - dt);
       if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
       if (this.hitFlashTimer > 0) this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
+      if (this.hitShakeTimer > 0) this.hitShakeTimer = Math.max(0, this.hitShakeTimer - dt);
+      if (this.landSquashTimer > 0) this.landSquashTimer = Math.max(0, this.landSquashTimer - dt);
       if (this.superArmorTimer > 0) this.superArmorTimer = Math.max(0, this.superArmorTimer - dt);
       if (this.speedBoostTimer > 0) this.speedBoostTimer = Math.max(0, this.speedBoostTimer - dt);
 
@@ -280,7 +284,7 @@
       }
       if (cmd.attack) {
         cmd.consume("attack");
-        this._startNormalAttack(0, opponent, cmd);
+        this._startNormalAttack(0, opponent, cmd, game);
         return;
       }
 
@@ -313,7 +317,7 @@
       }
     }
 
-    _startNormalAttack(stepIndex, opponent, cmd) {
+    _startNormalAttack(stepIndex, opponent, cmd, game) {
       const step = this.config.normalCombo[stepIndex];
       // 按玩家当前推的方向转向（不推方向则保持角色原本朝向，不强制锁定对手）
       this._applyInputFacing(cmd);
@@ -325,6 +329,9 @@
       this.vfxPlayed = false;
       this.vx = this.facing * step.moveX;
       this.vy = 0;
+      if (game && game.audio && !game.onCover) {
+        game.audio.playSwing(stepIndex >= 2);
+      }
     }
 
     _updateNormalAttack(dt, cmd, opponent, game) {
@@ -389,7 +396,7 @@
         }
         if (cmd.attack && this.comboStep < this.config.normalCombo.length - 1) {
           cmd.consume("attack");
-          this._startNormalAttack(this.comboStep + 1, opponent, cmd);
+          this._startNormalAttack(this.comboStep + 1, opponent, cmd, game);
           return;
         }
       }
@@ -433,6 +440,13 @@
         this.skill1Cd = spec.cooldown;
       } else {
         this.skill2Cd = spec.cooldown;
+      }
+
+      // 技能前摇起手蓄力闪光 + 音效反馈（让起手更清晰有力量感）
+      const fxColor = (spec.vfx && spec.vfx.color) || (spec.projectile && spec.projectile.color) || this.config.colors.primary;
+      game.effects.spawnImpactFlash(this.x + this.facing * 14, this.y, this.z + 52, fxColor, false);
+      if (game.audio && !game.onCover) {
+        game.audio.playSkillCast();
       }
 
       game.effects.spawnFloatingText(
@@ -966,21 +980,31 @@
         return false;
       }
 
-      // 扣血
+      // 扣血与卡肉受击抖动
       this.hp = Math.max(0, this.hp - hitInfo.damage);
-      this.hitFlashTimer = 0.12;
+      this.hitFlashTimer = 0.14;
+      this.hitShakeTimer = Math.max(this.hitShakeTimer, (hitInfo.hitstop || 0.05) + 0.08);
       this.comboDamageTaken += hitInfo.damage;
 
       const hitDir = attacker.x <= this.x ? 1 : -1;
       this.facing = -hitDir;
+      const isHeavyHit = (hitInfo.damage || 0) >= 28 || (hitInfo.shake || 0) >= 8;
 
-      // 伤害飘字与火花
+      // 方向性受击火花 + 爆裂十字星 + 伤害飘字
+      game.effects.spawnImpactFlash(
+        this.x - hitDir * 8,
+        this.y,
+        this.z + 48,
+        hitInfo.sparkColor || "#fef08a",
+        isHeavyHit
+      );
       game.effects.spawnHitSparks(
         this.x,
         this.y,
         this.z + 46,
         hitInfo.sparkColor || "#fef08a",
-        12
+        isHeavyHit ? 18 : 12,
+        hitDir
       );
       game.effects.spawnFloatingText(
         this.x,
@@ -1109,6 +1133,7 @@
 
         if (this.z <= 0) {
           this.z = 0;
+          this.landSquashTimer = 0.14;
           if (
             (this.state === "airborne" || this.state === "dead") &&
             Math.abs(this.vz) > phys.bounceVelocityThreshold &&

@@ -115,6 +115,7 @@
         y: 0,
         zoom: StreetArena.CONFIG.camera.zoom,
       };
+      this.cameraZoomPunch = 0;
 
       this._cacheHudDom();
       this._buildCharSelectRoster();
@@ -1110,8 +1111,13 @@
       const arena = cfg.arena;
       const camCfg = cfg.camera;
       const isCoverDemo = this.onCover;
+      if (dt > 0 && this.cameraZoomPunch > 0) {
+        this.cameraZoomPunch *= Math.exp(-15 * dt);
+        if (this.cameraZoomPunch < 0.001) this.cameraZoomPunch = 0;
+      }
       const minFullZoom = this.canvas.width / arena.worldWidth + 0.04;
-      const zoom = isCoverDemo ? Math.max(1.18, minFullZoom) : camCfg.zoom;
+      const baseZoom = isCoverDemo ? Math.max(1.18, minFullZoom) : camCfg.zoom;
+      const zoom = baseZoom + (isCoverDemo ? 0 : this.cameraZoomPunch);
       const maskW = isCoverDemo ? 0 : camCfg.sideMaskWidth || 0;
       const activeScreenW = Math.max(320, this.canvas.width - maskW * 2);
       const viewW = activeScreenW / zoom;
@@ -1201,6 +1207,9 @@
         }
         this.hitstopTimer = Math.max(this.hitstopTimer, hitInfo.hitstop || 0);
         this.effects.addShake(hitInfo.shake || 4, 0.14);
+        if (!this.onCover && ((hitInfo.hitstop || 0) >= 0.07 || (hitInfo.shake || 0) >= 9)) {
+          this.cameraZoomPunch = Math.min(0.055, this.cameraZoomPunch + 0.032);
+        }
         if (this.audio && !this.onCover) {
           this.audio.playHit((hitInfo.damage || 0) >= 38 || (hitInfo.shake || 0) >= 8);
         }

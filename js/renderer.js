@@ -66,6 +66,7 @@
       const clampedCamY = Math.max(0, Math.min(Math.max(0, worldH - viewH), rawCamY));
 
       ctx.clearRect(0, 0, this.width, this.height);
+      ctx.imageSmoothingEnabled = false;
 
       // ===== 世界空间渲染（裁剪到左右黑边之间的有效视口）=====
       ctx.save();
@@ -110,9 +111,10 @@
         item.draw();
       }
 
-      // 5. 落雷、斩击弧光、粒子、实时飘落竹叶与伤害飘字
+      // 5. 落雷、斩击弧光、命中爆裂星光、粒子、微尘与伤害飘字
       this._drawLightningBolts(ctx, game.effects.bolts);
       this._drawSlashes(ctx, game.effects.slashes);
+      this._drawImpactFlashes(ctx, game.effects.impactFlashes);
       this._drawParticles(ctx, game.effects.particles);
       this._drawAmbientForeground(ctx, worldW, worldH);
       this._drawFloatingTexts(ctx, game.effects.floatingTexts);
@@ -445,9 +447,13 @@
       ctx.stroke();
       ctx.restore();
 
-      // 2. 角色本体（矢量街头斗士骨骼，后续可直接替换为像素精灵图 drawImage）
+      // 2. 角色本体（动态多段关键帧姿态 + 打击挤压拉伸 + 卡肉受击抖动）
       ctx.save();
-      ctx.translate(screenX, screenY);
+      const vibX =
+        fighter.hitShakeTimer > 0
+          ? Math.sin(this.envTime * 95) * (fighter.hitFlashTimer > 0 ? 4.5 : 2.5)
+          : 0;
+      ctx.translate(screenX + vibX, screenY);
 
       // 幻影闪袭隐身阶段淡化处理
       if (fighter.state === "skill1" && fighter.config.skill1.type === "shadow_blink" && fighter.stateTimer < fighter.config.skill1.blinkTime) {
@@ -465,25 +471,193 @@
         ctx.shadowBlur = fighter.superArmorTimer > 0 ? 22 : 18;
       }
 
-      // 倒地或死亡旋转
+      // 计算动作姿态关键帧参数
+      const dur = Math.max(0.05, fighter.stateDuration || 0.35);
+      const prog = Math.min(1, Math.max(0, fighter.stateTimer / dur));
+      let torsoLean = 0;
+      let bodyOffsetY = 0;
+      let scaleX = 1;
+      let scaleY = 1;
+      let frontLegX = 10;
+      let frontLegY = -4;
+      let backLegX = -10;
+      let backLegY = -4;
+      let frontArmX = 15;
+      let frontArmY = -48;
+      let backArmX = -10;
+      let backArmY = -46;
+      let weaponAngle = -0.55;
+      let isWindupGlint = false;
+
+      // 落地挤压回弹（Squash & Stretch）
+      if (fighter.landSquashTimer > 0) {
+        const sq = fighter.landSquashTimer / 0.14;
+        scaleX = 1 + 0.16 * sq;
+        scaleY = 1 - 0.15 * sq;
+      }
+
       if (fighter.state === "knockdown" || fighter.state === "dead") {
         ctx.translate(0, -14);
         ctx.rotate(-f * Math.PI * 0.46);
       } else if (fighter.state === "airborne") {
         ctx.translate(0, -40);
-        ctx.rotate(-f * 0.35);
+        ctx.rotate(-f * (0.35 + Math.sin(fighter.animTime * 10) * 0.18));
         ctx.translate(0, 40);
+        frontLegX = 12; frontLegY = -14;
+        backLegX = -14; backLegY = -10;
+        frontArmX = 16; frontArmY = -66;
+        backArmX = -18; backArmY = -62;
       } else if (fighter.state === "hitstun") {
-        ctx.translate(-f * 6, 0);
-        ctx.rotate(-f * 0.14);
+        torsoLean = -0.22;
+        bodyOffsetY = 2;
+        frontArmX = 8; frontArmY = -60;
+        backArmX = -16; backArmY = -58;
+        scaleX = 0.94; scaleY = 1.06;
+      } else if (fighter.state === "wakeup") {
+        bodyOffsetY = (1 - prog) * 14;
+        scaleY = 0.85 + prog * 0.15;
+        scaleX = 1.12 - prog * 0.12;
+      } else if (fighter.state === "idle") {
+        const bounce = Math.sin(fighter.animTime * 6.5);
+        bodyOffsetY = bounce * 2.4;
+        frontArmX = 16 + bounce * 2;
+        frontArmY = -48 + bounce * 2.5;
+        backArmX = -8 - bounce * 1.5;
+        backArmY = -46 - bounce * 2;
+        weaponAngle = -0.6 + bounce * 0.08;
+      } else if (fighter.state === "move") {
+        const wCycle = Math.sin(fighter.animTime * 18);
+        const wCos = Math.cos(fighter.animTime * 18);
+        torsoLean = 0.16;
+        bodyOffsetY = Math.abs(wCycle) * -4;
+        frontLegX = 10 + wCycle * 16;
+        frontLegY = -4 - Math.max(0, wCos) * 7;
+        backLegX = -10 - wCycle * 16;
+        backLegY = -4 - Math.max(0, -wCos) * 7;
+        frontArmX = 14 - wCycle * 12;
+        frontArmY = -46 + wCos * 4;
+        backArmX = -10 + wCycle * 12;
+        backArmY = -46 - wCos * 4;
+        weaponAngle = -0.35 + wCycle * 0.22;
+      } else if (fighter.state === "attack") {
+        const stepSpec = fighter.config.normalCombo[fighter.comboStep] || {};
+        const inWindup = fighter.stateTimer < (stepSpec.startup || 0.06);
+        const inActive = !inWindup && fighter.stateTimer <= (stepSpec.activeEnd || 0.16);
+
+        if (fighter.comboStep === 0) {
+          // 1A：迅捷直拳 / 前刺
+          torsoLean = inWindup ? -0.1 : inActive ? 0.18 : 0.06;
+          frontArmX = inWindup ? 4 : inActive ? 34 : 20;
+          frontArmY = -54;
+          backArmX = inActive ? -16 : -8;
+          backArmY = -46;
+          frontLegX = inActive ? 16 : 10;
+          weaponAngle = inWindup ? -1.1 : 0.05;
+        } else if (fighter.comboStep === 1) {
+          // 2A：旋身中段高踢 + 反手横扫
+          torsoLean = inWindup ? 0.08 : inActive ? -0.22 : -0.06;
+          frontLegX = inWindup ? 4 : inActive ? 32 : 16;
+          frontLegY = inWindup ? -8 : inActive ? -34 : -10;
+          backLegX = -10;
+          frontArmX = inActive ? 24 : 12;
+          frontArmY = -52;
+          backArmX = -18; backArmY = -42;
+          weaponAngle = inActive ? 0.25 : -0.8;
+        } else if (fighter.comboStep === 2) {
+          // 3A：下蹲蓄力 -> 爆发升龙上挑
+          torsoLean = inWindup ? 0.15 : inActive ? -0.14 : -0.04;
+          bodyOffsetY = inWindup ? 7 : inActive ? -8 : -2;
+          scaleX = inWindup ? 1.12 : inActive ? 0.9 : 1;
+          scaleY = inWindup ? 0.88 : inActive ? 1.14 : 1;
+          frontArmX = inWindup ? 6 : inActive ? 26 : 18;
+          frontArmY = inWindup ? -34 : inActive ? -84 : -68;
+          backArmX = -14; backArmY = -44;
+          weaponAngle = inWindup ? 0.8 : -1.45;
+        } else {
+          // 4A：大幅后拉蓄力 -> 全身压上重轰砸击
+          torsoLean = inWindup ? -0.26 : inActive ? 0.3 : 0.12;
+          bodyOffsetY = inWindup ? 4 : inActive ? -3 : 2;
+          scaleX = inActive ? 1.14 : 1;
+          scaleY = inActive ? 0.92 : 1;
+          frontArmX = inWindup ? -12 : inActive ? 38 : 26;
+          frontArmY = inWindup ? -78 : inActive ? -44 : -46;
+          backArmX = inWindup ? -18 : -12;
+          backArmY = -50;
+          frontLegX = inActive ? 20 : 12;
+          backLegX = inActive ? -18 : -10;
+          weaponAngle = inWindup ? -2.2 : inActive ? 0.45 : 0.2;
+        }
+      } else if (fighter.state === "skill1" || fighter.state === "skill2") {
+        const spec = fighter.config[fighter.state];
+        const startup = spec.startup || spec.fireTime || spec.hit1Start || 0.08;
+        const inWindup = fighter.stateTimer < startup;
+        isWindupGlint = inWindup;
+
+        if (spec.type === "multi_dash" || spec.type === "lightning_charge") {
+          const inPhase2 = spec.type === "multi_dash" && fighter.stateTimer >= spec.secondHitStart;
+          torsoLean = inWindup ? -0.2 : inPhase2 ? -0.18 : 0.36;
+          bodyOffsetY = inWindup ? 6 : 4;
+          scaleX = inWindup ? 0.92 : 1.15;
+          scaleY = inWindup ? 1.08 : 0.9;
+          frontArmX = inWindup ? -8 : inPhase2 ? -24 : 38;
+          frontArmY = inPhase2 ? -56 : -52;
+          backArmX = inPhase2 ? 28 : -20;
+          backArmY = -48;
+          frontLegX = 18; backLegX = -20;
+          weaponAngle = inWindup ? -1.8 : inPhase2 ? -2.6 : 0.12;
+        } else if (spec.type === "leap_slam") {
+          const inAir = fighter.stateTimer < spec.leapDuration;
+          torsoLean = inAir ? 0.22 : 0.34;
+          bodyOffsetY = inAir ? -4 : 6;
+          frontArmX = inAir ? 14 : 30;
+          frontArmY = inAir ? -84 : -26;
+          backArmX = inAir ? 8 : 22;
+          backArmY = inAir ? -80 : -28;
+          frontLegX = inAir ? 14 : 18;
+          frontLegY = inAir ? -16 : -4;
+          backLegX = -16;
+          weaponAngle = inAir ? -1.8 : 0.85;
+        } else if (spec.type === "uppercut_rush") {
+          const inHit2 = fighter.stateTimer >= spec.hit2Start;
+          torsoLean = inHit2 ? 0.28 : -0.14;
+          bodyOffsetY = inHit2 ? 4 : -10;
+          scaleY = inHit2 ? 0.9 : 1.15;
+          frontArmX = inHit2 ? 32 : 22;
+          frontArmY = inHit2 ? -34 : -88;
+          backArmX = -14; backArmY = -48;
+          frontLegY = inHit2 ? -4 : -18;
+          weaponAngle = inHit2 ? 0.7 : -1.55;
+        } else {
+          // 飞行道具 / 瞬身背刺：拉弓蓄力 -> 爆发推掌/双刃突刺
+          torsoLean = inWindup ? -0.18 : 0.22;
+          frontArmX = inWindup ? -6 : 34;
+          frontArmY = -54;
+          backArmX = inWindup ? -14 : 22;
+          backArmY = -48;
+          weaponAngle = inWindup ? -1.6 : 0.1;
+        }
+      } else if (fighter.state === "ultimate") {
+        const flurry = Math.sin(fighter.animTime * 36);
+        torsoLean = prog > 0.7 ? -0.16 : 0.14 + flurry * 0.12;
+        bodyOffsetY = -4 + Math.abs(flurry) * -4;
+        frontArmX = 28 + flurry * 10;
+        frontArmY = -58 + flurry * 16;
+        backArmX = prog > 0.7 ? -26 : -14 - flurry * 8;
+        backArmY = -54 - flurry * 12;
+        weaponAngle = flurry * 1.1;
+      } else if (fighter.state === "item" || fighter.state === "pet") {
+        torsoLean = -0.08;
+        frontArmX = 22;
+        frontArmY = -72;
+        backArmX = -14;
+        backArmY = -44;
+        weaponAngle = -1.2;
       }
 
-      ctx.scale(f, 1);
+      ctx.scale(f * scaleX, scaleY);
+      ctx.translate(0, bodyOffsetY);
+      ctx.rotate(torsoLean);
 
-      const walkCycle =
-        fighter.state === "move" ? Math.sin(fighter.animTime * 16) : 0;
-      const breath =
-        fighter.state === "idle" ? Math.sin(fighter.animTime * 5) * 2.2 : 0;
       const isAttacking =
         fighter.state === "attack" ||
         fighter.state === "skill1" ||
@@ -493,104 +667,133 @@
       const bodyColor = fighter.hitFlashTimer > 0 ? "#ffffff" : colors.secondary;
       const trimColor = fighter.hitFlashTimer > 0 ? "#ffffff" : colors.primary;
 
-      // 街头外套飘带 / 卫衣帽绳
-      const scarfWave = Math.sin(fighter.animTime * 14) * 6;
+      // 街头外套飘带 / 卫衣帽绳（随动作速度和朝向摆动）
+      const scarfWave = Math.sin(fighter.animTime * (isAttacking ? 24 : 14)) * (isAttacking ? 10 : 6);
       ctx.strokeStyle = colors.scarf;
       ctx.lineWidth = 5;
       ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(-8, -58 + breath);
-      ctx.quadraticCurveTo(-24, -54 + scarfWave, -36, -44 + scarfWave * 1.3);
+      ctx.moveTo(-8, -58);
+      ctx.quadraticCurveTo(-24, -54 + scarfWave, -38, -44 + scarfWave * 1.3);
       ctx.stroke();
 
-      // 双腿（工装运动裤）
+      // 后手臂（增强立体前后层次）
+      ctx.strokeStyle = bodyColor;
+      ctx.lineWidth = 7.5;
+      ctx.beginPath();
+      ctx.moveTo(-6, -55);
+      ctx.lineTo(backArmX, backArmY);
+      ctx.stroke();
+      ctx.fillStyle = trimColor;
+      ctx.beginPath();
+      ctx.arc(backArmX, backArmY, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 双腿（工装运动裤 + 膝盖动态屈伸）
       ctx.strokeStyle = "#181d2b";
       ctx.lineWidth = 10;
       ctx.beginPath();
-      ctx.moveTo(-6, -30);
-      ctx.lineTo(-10 - walkCycle * 14, -4);
-      ctx.moveTo(6, -30);
-      ctx.lineTo(10 + walkCycle * 14, -4);
+      ctx.moveTo(-5, -30);
+      ctx.lineTo(backLegX, backLegY);
+      ctx.moveTo(5, -30);
+      ctx.lineTo(frontLegX, frontLegY);
       ctx.stroke();
 
       // 街头高亮运动鞋
       ctx.fillStyle = trimColor;
-      ctx.fillRect(-15 - walkCycle * 14, -7, 13, 6);
-      ctx.fillRect(5 + walkCycle * 14, -7, 13, 6);
+      ctx.fillRect(backLegX - 6, backLegY - 3, 13, 6);
+      ctx.fillRect(frontLegX - 5, frontLegY - 3, 13, 6);
       ctx.fillStyle = "#f8fafc";
-      ctx.fillRect(-15 - walkCycle * 14, -2, 13, 2);
-      ctx.fillRect(5 + walkCycle * 14, -2, 13, 2);
+      ctx.fillRect(backLegX - 6, backLegY + 2, 13, 2);
+      ctx.fillRect(frontLegX - 5, frontLegY + 2, 13, 2);
 
       // 街头机能夹克 / 卫衣躯干
       ctx.fillStyle = bodyColor;
       ctx.beginPath();
-      ctx.roundRect(-15, -64 + breath, 30, 36, 9);
+      ctx.roundRect(-15, -64, 30, 36, 9);
       ctx.fill();
 
       // 夹克反光拉链条与街头斜纹徽带
       ctx.fillStyle = trimColor;
-      ctx.fillRect(-15, -42 + breath, 30, 6);
+      ctx.fillRect(-15, -42, 30, 6);
       ctx.fillStyle = colors.accent;
-      ctx.fillRect(2, -62 + breath, 4, 30);
+      ctx.fillRect(2, -62, 4, 30);
 
       // 头部
       ctx.fillStyle = fighter.hitFlashTimer > 0 ? "#ffffff" : "#fde2c4";
       ctx.beginPath();
-      ctx.arc(0, -76 + breath, 13, 0, Math.PI * 2);
+      ctx.arc(0, -76, 13, 0, Math.PI * 2);
       ctx.fill();
 
       // 街头棒球帽 / 潮流短发 + 霓虹运动护目镜
       ctx.fillStyle = "#0f172a";
       ctx.beginPath();
-      ctx.arc(-2, -80 + breath, 13, Math.PI, Math.PI * 2);
-      ctx.lineTo(11, -84 + breath);
-      ctx.lineTo(-14, -84 + breath);
+      ctx.arc(-2, -80, 13, Math.PI, Math.PI * 2);
+      ctx.lineTo(11, -84);
+      ctx.lineTo(-14, -84);
       ctx.fill();
 
       // 街头帽檐 / 潮流头带
       ctx.fillStyle = colors.headband;
-      ctx.fillRect(-13, -86 + breath, 28, 6);
-      ctx.fillRect(8, -83 + breath, 10, 3); // 帽檐
+      ctx.fillRect(-13, -86, 28, 6);
+      ctx.fillRect(8, -83, 10, 3);
 
       // 街头反光墨镜 / 锐利眼神
       ctx.fillStyle = colors.accent;
-      ctx.fillRect(3, -78 + breath, 9, 4);
+      ctx.fillRect(3, -78, 9, 4);
 
-      // 手臂与街头武器/拳套姿态
-      const armReach = isAttacking ? 26 : 12;
-      const armHeight = isAttacking ? -54 : -46 + breath;
+      // 前手臂与武器姿态
       ctx.strokeStyle = bodyColor;
-      ctx.lineWidth = 8;
+      ctx.lineWidth = 8.5;
       ctx.beginPath();
-      ctx.moveTo(6, -56 + breath);
-      ctx.lineTo(armReach, armHeight);
+      ctx.moveTo(6, -55);
+      ctx.lineTo(frontArmX, frontArmY);
       ctx.stroke();
 
-      // 武器绘制（霓虹球棒 / 爆裂拳套 / 双刃短棍 / 重装铁拳）
+      // 武器绘制（霓虹球棒 / 爆裂拳套 / 双刃短棍 / 重装铁拳，随 weaponAngle 真实挥动）
+      ctx.save();
+      ctx.translate(frontArmX, frontArmY);
+      ctx.rotate(weaponAngle);
       if (fighter.config.weapon === "bat") {
         ctx.strokeStyle = colors.accent;
-        ctx.lineWidth = isAttacking ? 6 : 4.5;
+        ctx.lineWidth = isAttacking ? 6.5 : 4.5;
         ctx.beginPath();
-        ctx.moveTo(armReach - 2, armHeight);
-        ctx.lineTo(armReach + (isAttacking ? 34 : 22), armHeight - (isAttacking ? 12 : 18));
+        ctx.moveTo(-2, 0);
+        ctx.lineTo(isAttacking ? 36 : 24, 0);
+        ctx.stroke();
+        ctx.strokeStyle = colors.primary;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(10, 0);
+        ctx.lineTo(isAttacking ? 34 : 22, 0);
         ctx.stroke();
       } else if (fighter.config.weapon === "glove" || fighter.config.weapon === "gauntlet") {
         ctx.fillStyle = trimColor;
         ctx.beginPath();
-        ctx.arc(armReach + 6, armHeight, isAttacking ? 10 : 7.5, 0, Math.PI * 2);
+        ctx.arc(5, 0, isAttacking ? 11.5 : 8, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = colors.accent;
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2.2;
         ctx.stroke();
       } else {
         ctx.fillStyle = colors.accent;
         ctx.beginPath();
-        ctx.moveTo(armReach + 18, armHeight - 2);
-        ctx.lineTo(armReach + 4, armHeight - 6);
-        ctx.lineTo(armReach + 4, armHeight + 4);
+        ctx.moveTo(22, 0);
+        ctx.lineTo(3, -6);
+        ctx.lineTo(3, 6);
         ctx.closePath();
         ctx.fill();
       }
+      // 技能前摇武器/拳头蓄力亮点（清晰提示技能出手）
+      if (isWindupGlint) {
+        ctx.fillStyle = "#ffffff";
+        ctx.shadowColor = colors.primary;
+        ctx.shadowBlur = 16;
+        ctx.beginPath();
+        ctx.arc(8, 0, 7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
 
       // 护盾药剂金色霸体光圈
       if (fighter.superArmorTimer > 0) {
@@ -1001,6 +1204,44 @@
           ctx.arc(-14, 0, s.radius, -Math.PI * 0.42, Math.PI * 0.42);
         }
         ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    _drawImpactFlashes(ctx, flashes) {
+      if (!flashes || !flashes.length) return;
+      for (const fl of flashes) {
+        const progress = 1 - fl.life / fl.maxLife;
+        const alpha = Math.max(0, 1 - progress);
+        const r = fl.radius * (0.45 + progress * 0.85);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(fl.x, fl.y - fl.z);
+        ctx.rotate(fl.rot);
+
+        // 扩散冲击外环
+        ctx.strokeStyle = fl.color;
+        ctx.lineWidth = (fl.heavy ? 4.5 : 2.5) * alpha;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.82, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // 四角街机爆裂十字星（白芯 + 霓虹边）
+        ctx.fillStyle = "#ffffff";
+        ctx.shadowColor = fl.color;
+        ctx.shadowBlur = fl.heavy ? 18 : 10;
+        const spikes = fl.heavy ? 6 : 4;
+        ctx.beginPath();
+        for (let i = 0; i < spikes * 2; i++) {
+          const ang = (i * Math.PI) / spikes;
+          const dist = i % 2 === 0 ? r * 1.15 : r * 0.22;
+          const px = Math.cos(ang) * dist;
+          const py = Math.sin(ang) * dist;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
         ctx.restore();
       }
     }

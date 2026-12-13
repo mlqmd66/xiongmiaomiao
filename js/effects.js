@@ -15,6 +15,7 @@
       this.bolts = []; // 道具·电磁雷塔电击柱
       this.pets = []; // 宠物实体出场特效
       this.pillars = []; // 裂地碎岩柱特效
+      this.impactFlashes = []; // 命中爆裂十字星与起手蓄力闪光
       this.cutIn = null;
       this.shakeTimer = 0;
       this.shakeIntensity = 0;
@@ -31,6 +32,7 @@
       this.bolts = [];
       this.pets = [];
       this.pillars = [];
+      this.impactFlashes = [];
       this.cutIn = null;
       this.shakeTimer = 0;
       this.shakeIntensity = 0;
@@ -59,6 +61,7 @@
         case "bolt": this.spawnLightningBolt(a[0], a[1], a[2], a[3]); break;
         case "pet": this.spawnPetAttack(a[0], a[1], a[2], a[3]); break;
         case "pillar": this.spawnRockPillar(a[0], a[1], a[2]); break;
+        case "impact": this.spawnImpactFlash(a[0], a[1], a[2], a[3], a[4]); break;
         case "cutIn":
           this.cutIn = {
             fighterName: a[0],
@@ -80,25 +83,43 @@
       this._emit("shake", [intensity, duration]);
     }
 
-    spawnHitSparks(x, y, z, color = "#fef08a", count = 12) {
+    spawnHitSparks(x, y, z, color = "#fef08a", count = 12, dirX = 0) {
       this._emit("sparks", [Math.round(x), Math.round(y), Math.round(z), color, count]);
       for (let i = 0; i < count; i++) {
-        const angle = Math.random() * Math.PI * 2;
-        const speed = 120 + Math.random() * 260;
+        const angle =
+          dirX !== 0 && i < count * 0.65
+            ? (dirX > 0 ? 0 : Math.PI) + (Math.random() - 0.5) * 1.15
+            : Math.random() * Math.PI * 2;
+        const speed = 150 + Math.random() * 290;
         this.particles.push({
           x,
           y,
           z,
           vx: Math.cos(angle) * speed,
           vy: (Math.random() - 0.5) * 80,
-          vz: Math.sin(angle) * speed + 90,
-          size: 3 + Math.random() * 4,
+          vz: Math.sin(angle) * speed + 95,
+          size: 3 + Math.random() * 4.5,
           color: i % 3 === 0 ? "#ffffff" : color,
-          life: 0.22 + Math.random() * 0.18,
-          maxLife: 0.4,
-          gravity: 800,
+          life: 0.2 + Math.random() * 0.18,
+          maxLife: 0.38,
+          gravity: 860,
         });
       }
+    }
+
+    spawnImpactFlash(x, y, z, color = "#fef08a", heavy = false) {
+      this._emit("impact", [Math.round(x), Math.round(y), Math.round(z), color, heavy ? 1 : 0]);
+      this.impactFlashes.push({
+        x,
+        y,
+        z,
+        color,
+        radius: heavy ? 46 : 28,
+        heavy: !!heavy,
+        rot: Math.random() * Math.PI,
+        life: heavy ? 0.16 : 0.11,
+        maxLife: heavy ? 0.16 : 0.11,
+      });
     }
 
     spawnSmoke(x, y, z, count = 16) {
@@ -358,6 +379,11 @@
       for (let i = this.pillars.length - 1; i >= 0; i--) {
         this.pillars[i].life -= dt;
         if (this.pillars[i].life <= 0) this.pillars.splice(i, 1);
+      }
+
+      for (let i = this.impactFlashes.length - 1; i >= 0; i--) {
+        this.impactFlashes[i].life -= dt;
+        if (this.impactFlashes[i].life <= 0) this.impactFlashes.splice(i, 1);
       }
     }
 
