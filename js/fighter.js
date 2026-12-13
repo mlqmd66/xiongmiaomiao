@@ -139,8 +139,10 @@
     }
 
     canSubstitute() {
+      const subCost = NinjaGame.CONFIG.combat.subChakraCost || 1;
       return (
         this.subCd <= 0 &&
+        this.chakra >= subCost &&
         (this.state === "hitstun" ||
           this.state === "airborne" ||
           this.state === "knockdown")
@@ -937,6 +939,8 @@
       this.vz = 0;
       this.facing = opponent.x >= this.x ? 1 : -1;
 
+      const subCost = combat.subChakraCost || 1;
+      this.chakra = Math.max(0, this.chakra - subCost);
       this.state = "idle";
       this.stateTimer = 0;
       this.subCd = combat.subCooldown;
@@ -946,7 +950,7 @@
       this.bounceCount = 0;
 
       game.effects.spawnSmoke(this.x, this.y, 0, 12);
-      game.effects.spawnFloatingText(this.x, this.y, 26, "替身术!", "#6ee7b7", 1.15);
+      game.effects.spawnFloatingText(this.x, this.y, 26, `替身术! -${subCost}豆`, "#6ee7b7", 1.15);
       if (game.audio && !game.onCover) {
         game.audio.playPoof();
       }

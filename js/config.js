@@ -42,6 +42,7 @@
       maxChakra: 4,
       initialChakra: 2,          // 开局 2 颗奥义点
       subCooldown: 15,           // 替身冷却 15 秒
+      subChakraCost: 1,          // 替身消耗 1 颗能量点（奥义点）
       subInvulnDuration: 0.8,    // 替身短暂无敌
       subTeleportOffsetX: 84,    // 替身闪现到对手身后距离（适配紧凑场地）
       scrollCooldown: 14,        // 密卷冷却 14 秒

@@ -256,9 +256,17 @@
         this.dom.summonName.textContent = nextSm ? nextSm.shortName : "已用完";
       }
 
+      const subCost = (NinjaGame.CONFIG && NinjaGame.CONFIG.combat.subChakraCost) || 1;
       this._setMask(this.dom.skill1Mask, fighter.skill1Cd);
       this._setMask(this.dom.skill2Mask, fighter.skill2Cd);
-      this._setMask(this.dom.subMask, fighter.subCd);
+      if (fighter.subCd > 0.05) {
+        this._setMask(this.dom.subMask, fighter.subCd);
+      } else if (fighter.chakra < subCost) {
+        this.dom.subMask.textContent = "缺豆";
+        this.dom.subMask.classList.add("visible");
+      } else {
+        this.dom.subMask.classList.remove("visible");
+      }
       this._setMask(this.dom.scrollMask, fighter.scrollCd);
       this._setMask(this.dom.summonMask, fighter.summonCd);
 

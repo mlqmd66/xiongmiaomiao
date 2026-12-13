@@ -1690,8 +1690,12 @@
 
       d.combo.textContent = fighter.comboCount >= 2 ? `${fighter.comboCount} HIT!` : "";
 
+      const subCost = NinjaGame.CONFIG.combat.subChakraCost || 1;
       if (fighter.subCd > 0) {
         d.subBadge.textContent = `替身 ${Math.ceil(fighter.subCd)}s`;
+        d.subBadge.classList.add("cooling");
+      } else if (fighter.chakra < subCost) {
+        d.subBadge.textContent = "替身 缺豆";
         d.subBadge.classList.add("cooling");
       } else {
         d.subBadge.textContent = "替身 就绪";
@@ -1700,7 +1704,14 @@
 
       this._setMask(d.skill1Mask, fighter.skill1Cd);
       this._setMask(d.skill2Mask, fighter.skill2Cd);
-      this._setMask(d.subMask, fighter.subCd);
+      if (fighter.subCd > 0.05) {
+        this._setMask(d.subMask, fighter.subCd);
+      } else if (fighter.chakra < subCost) {
+        d.subMask.textContent = "缺豆";
+        d.subMask.classList.add("visible");
+      } else {
+        d.subMask.classList.remove("visible");
+      }
       this._setMask(d.scrollMask, fighter.scrollCd);
       this._setMask(d.summonMask, fighter.summonCd);
       if (d.summonName) {
