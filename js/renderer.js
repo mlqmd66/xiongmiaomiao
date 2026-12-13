@@ -543,9 +543,9 @@
         const stepSpec = fighter.config.normalCombo[fighter.comboStep] || {};
         const inWindup = fighter.stateTimer < (stepSpec.startup || 0.06);
         const inActive = !inWindup && fighter.stateTimer <= (stepSpec.activeEnd || 0.16);
+        const pose = stepSpec.animPose || (fighter.comboStep === 0 ? "jab" : fighter.comboStep === 1 ? "kick" : fighter.comboStep === 2 ? "uppercut" : "heavySmash");
 
-        if (fighter.comboStep === 0) {
-          // 1A：迅捷直拳 / 前刺
+        if (pose === "jab") {
           torsoLean = inWindup ? -0.1 : inActive ? 0.18 : 0.06;
           frontArmX = inWindup ? 4 : inActive ? 34 : 20;
           frontArmY = -54;
@@ -553,8 +553,7 @@
           backArmY = -46;
           frontLegX = inActive ? 16 : 10;
           weaponAngle = inWindup ? -1.1 : 0.05;
-        } else if (fighter.comboStep === 1) {
-          // 2A：旋身中段高踢 + 反手横扫
+        } else if (pose === "kick") {
           torsoLean = inWindup ? 0.08 : inActive ? -0.22 : -0.06;
           frontLegX = inWindup ? 4 : inActive ? 32 : 16;
           frontLegY = inWindup ? -8 : inActive ? -34 : -10;
@@ -563,8 +562,7 @@
           frontArmY = -52;
           backArmX = -18; backArmY = -42;
           weaponAngle = inActive ? 0.25 : -0.8;
-        } else if (fighter.comboStep === 2) {
-          // 3A：下蹲蓄力 -> 爆发升龙上挑
+        } else if (pose === "uppercut") {
           torsoLean = inWindup ? 0.15 : inActive ? -0.14 : -0.04;
           bodyOffsetY = inWindup ? 7 : inActive ? -8 : -2;
           scaleX = inWindup ? 1.12 : inActive ? 0.9 : 1;
@@ -573,8 +571,77 @@
           frontArmY = inWindup ? -34 : inActive ? -84 : -68;
           backArmX = -14; backArmY = -44;
           weaponAngle = inWindup ? 0.8 : -1.45;
+        } else if (pose === "slide") {
+          // 苍岚 4A：低身高速滑步穿身铲
+          torsoLean = inWindup ? 0.15 : 0.42;
+          bodyOffsetY = 14;
+          scaleX = 1.16; scaleY = 0.86;
+          frontLegX = 34; frontLegY = -8;
+          backLegX = -18; backLegY = -4;
+          frontArmX = 28; frontArmY = -40;
+          backArmX = -22; backArmY = -48;
+          weaponAngle = -0.2;
+        } else if (pose === "spinFinish") {
+          // 苍岚 5A：360° 回身大旋棍终结
+          const spin = inActive ? Math.sin(prog * Math.PI * 3) : 0;
+          torsoLean = inWindup ? -0.24 : 0.22 * (spin >= 0 ? 1 : -1);
+          frontArmX = inWindup ? -14 : 36;
+          frontArmY = -52;
+          backArmX = -24; backArmY = -54;
+          weaponAngle = inWindup ? -2.2 : prog * Math.PI * 4;
+        } else if (pose === "palmPush" || pose === "firePunch") {
+          // 赤焰 3A/4A：双掌爆炎推击 & 发射短程火弹
+          torsoLean = inWindup ? -0.2 : inActive ? 0.28 : 0.1;
+          scaleX = inActive ? 1.12 : 1;
+          frontArmX = inWindup ? -6 : inActive ? 38 : 24;
+          frontArmY = -54;
+          backArmX = inWindup ? -12 : inActive ? 30 : 14;
+          backArmY = -46;
+          frontLegX = 18; backLegX = -16;
+          weaponAngle = 0.05;
+        } else if (pose === "backflipThrow") {
+          // 影牙 3A：后跳腾空甩出霓虹飞盘
+          torsoLean = inWindup ? 0.12 : -0.34;
+          bodyOffsetY = inActive ? -14 : -4;
+          frontArmX = inWindup ? -10 : 34;
+          frontArmY = -58;
+          backArmX = -20; backArmY = -42;
+          frontLegX = 14; frontLegY = -16;
+          backLegX = -12; backLegY = -12;
+          weaponAngle = 0.15;
+        } else if (pose === "blinkSlash") {
+          // 影牙 4A：瞬影切入双刃交叉斩
+          torsoLean = 0.34;
+          scaleX = 1.14; scaleY = 0.9;
+          frontArmX = 36; frontArmY = -50;
+          backArmX = 20; backArmY = -64;
+          frontLegX = 20; backLegX = -22;
+          weaponAngle = 0.3;
+        } else if (pose === "elbowRam") {
+          // 磐岳 2A：重装双臂铁肘冲撞挑飞
+          torsoLean = inWindup ? -0.18 : 0.26;
+          bodyOffsetY = inActive ? -5 : 2;
+          scaleX = 1.12; scaleY = 0.95;
+          frontArmX = inWindup ? 2 : 28;
+          frontArmY = inWindup ? -44 : -66;
+          backArmX = inActive ? 18 : -8;
+          backArmY = -56;
+          weaponAngle = -1.1;
+        } else if (pose === "groundSlam") {
+          // 磐岳 3A：霸体高举双拳 -> 裂地重锤砸地
+          isWindupGlint = inWindup;
+          torsoLean = inWindup ? -0.22 : inActive ? 0.36 : 0.18;
+          bodyOffsetY = inWindup ? -6 : inActive ? 8 : 3;
+          scaleX = inActive ? 1.2 : 0.94;
+          scaleY = inActive ? 0.84 : 1.08;
+          frontArmX = inWindup ? 6 : 34;
+          frontArmY = inWindup ? -92 : -22;
+          backArmX = inWindup ? -4 : 26;
+          backArmY = inWindup ? -88 : -24;
+          frontLegX = 20; backLegX = -18;
+          weaponAngle = inWindup ? -1.8 : 0.95;
         } else {
-          // 4A：大幅后拉蓄力 -> 全身压上重轰砸击
+          // 默认重击砸劈 (heavySmash)
           torsoLean = inWindup ? -0.26 : inActive ? 0.3 : 0.12;
           bodyOffsetY = inWindup ? 4 : inActive ? -3 : 2;
           scaleX = inActive ? 1.14 : 1;

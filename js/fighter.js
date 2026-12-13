@@ -327,17 +327,33 @@
       this.stateDuration = step.duration;
       this.currentHitTargets.clear();
       this.vfxPlayed = false;
+      this.afterimageTimer = 0;
       this.vx = this.facing * step.moveX;
       this.vy = 0;
+
+      // 角色差异化普攻特效：短暂霸体（如磐岳 3A）/ 瞬影切入（如影牙 4A）
+      if (game && step.armorDuration) {
+        this.superArmorTimer = Math.max(this.superArmorTimer, step.armorDuration);
+        game.effects.spawnRing(this.x, this.y, 14, 62, "#f59e0b", 0.42, 0.24);
+      }
+      if (game && step.blinkX) {
+        game.effects.spawnSmoke(this.x, this.y, 0, 10);
+        game.effects.spawnAfterimage(this, this.config.colors.primary);
+        this.x += this.facing * step.blinkX;
+        this.clampToArena();
+        game.effects.spawnSmoke(this.x, this.y, 0, 10);
+      }
+
       if (game && game.audio && !game.onCover) {
-        game.audio.playSwing(stepIndex >= 2);
+        const isLastOrHeavy = stepIndex >= this.config.normalCombo.length - 1 || step.damage >= 24;
+        game.audio.playSwing(isLastOrHeavy);
       }
     }
 
     _updateNormalAttack(dt, cmd, opponent, game) {
       const step = this.config.normalCombo[this.comboStep];
 
-      // 攻击判定帧开始时播放斩击弧光
+      // 攻击判定帧开始时播放斩击弧光 + 差异化冲击环 / 派生小飞行道具
       if (!this.vfxPlayed && this.stateTimer >= step.startup) {
         this.vfxPlayed = true;
         game.effects.spawnSlash(
@@ -349,6 +365,33 @@
           step.vfx.color,
           step.vfx.type
         );
+        if (step.ringVfx) {
+          game.effects.spawnRing(
+            this.x + this.facing * 32,
+            this.y,
+            10,
+            step.ringVfx.radius,
+            step.ringVfx.color,
+            0.42,
+            0.28
+          );
+          if (step.armorDuration) {
+            game.effects.addShake(step.shake * 0.5, 0.14);
+          }
+        }
+        if (step.projectile) {
+          const proj = new StreetArena.Projectile(this, step.projectile, 0);
+          game.projectiles.push(proj);
+        }
+      }
+
+      // 滑步/瞬袭普攻段生成速度残影
+      if (step.afterimage && this.stateTimer >= step.startup && this.stateTimer <= step.activeEnd) {
+        this.afterimageTimer -= dt;
+        if (this.afterimageTimer <= 0) {
+          this.afterimageTimer = 0.045;
+          game.effects.spawnAfterimage(this, this.config.colors.primary);
+        }
       }
 
       // 判定窗口：检测命中

@@ -904,6 +904,7 @@
       this.dom.csHeroStats.innerHTML = `
         <span class="cs-stat-pill">血量 ${ch.maxHp}</span>
         <span class="cs-stat-pill">移速 ${ch.speedX}</span>
+        <span class="cs-stat-pill">普攻 ${ch.normalCombo.length}A</span>
       `;
       this.dom.csHeroSkills.innerHTML = `
         <div class="cs-skill-chip"><span class="sk-type">一技能</span><span class="sk-name">${ch.skill1.shortName}</span></div>
