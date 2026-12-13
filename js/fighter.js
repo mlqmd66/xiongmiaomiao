@@ -132,6 +132,7 @@
     isInvulnerable() {
       return (
         this.invulnTimer > 0 ||
+        this.isProtected ||
         this.state === "ultimate" ||
         this.state === "wakeup" ||
         this.state === "dead"
@@ -1005,8 +1006,9 @@
         return true;
       }
 
-      // 连招黄保护判定（单套伤害达标时触发黄保护，防止无限连）
-      const threshold = NinjaGame.CONFIG.combat.protectionThreshold;
+      // 连招黄保护判定（单套连招累计伤害达到最大血量的 60% 时触发，并立即半空无敌）
+      const ratio = NinjaGame.CONFIG.combat.protectionHpRatio || 0.6;
+      const threshold = Math.round(this.maxHp * ratio);
       if (!hitInfo.ignoreProtection && this.comboDamageTaken >= threshold && !this.isProtected) {
         this.isProtected = true;
         this.state = "airborne";

@@ -50,7 +50,7 @@
       summonMaxCharges: 3,       // 每局宠物最多出战 3 只（按 1→2→3 顺序释放）
       wakeupDuration: 0.55,      // 倒地躺地时间
       wakeupInvulnDuration: 0.85,// 起身无敌时间
-      protectionThreshold: 240,  // 单套连招伤害保护阈值（适配 60 秒对局节奏，防一套秒杀）
+      protectionHpRatio: 0.6,    // 单套连招累计受到最大血量的 60% 伤害时触发黄保护
       comboTimeout: 1.5,         // 连击计数保持时间
       pushboxHalfWidth: 28,      // 实体碰撞体积 X 半宽（双人最小水平间距 56px）
       pushboxHalfDepthY: 16,     // 实体碰撞体积 Y 半厚（同身位贴身不可穿模，错开 1 身位可绕行）
