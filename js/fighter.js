@@ -803,11 +803,22 @@
 
     _updateUltimate(dt, opponent, game) {
       const ult = this.config.ultimate;
+      const arena = StreetArena.CONFIG.arena;
+
+      // 磐岳大招起手跃空蓄力抛物线
+      if (ult.style === "seismic_quake" && this.stateTimer < 0.24) {
+        const p = this.stateTimer / 0.24;
+        this.z = Math.sin(p * Math.PI) * 96;
+        this.vz = 0;
+      } else if (ult.style === "seismic_quake") {
+        this.z = 0;
+        this.vz = 0;
+      }
 
       // 终极大招演出残影与光环
       this.afterimageTimer -= dt;
-      if (this.afterimageTimer <= 0 && this.stateTimer < ult.duration * 0.82) {
-        this.afterimageTimer = 0.055;
+      if (this.afterimageTimer <= 0 && this.stateTimer < ult.duration * 0.84) {
+        this.afterimageTimer = ult.style === "dash_flurry" ? 0.032 : 0.055;
         game.effects.spawnAfterimage(this, ult.color);
       }
 
@@ -817,7 +828,59 @@
           this.ultTriggeredHits.add(i);
           this.currentHitTargets.clear();
 
+          // 1. 苍岚：高速折返穿梭斩（留下沿途密集残影轨迹）
+          if (ult.style === "dash_flurry" && hit.dashMoveX) {
+            const oldX = this.x;
+            const moveDir = this.facing;
+            if (hit.flipDash) this.facing = -this.facing;
+            const targetX = oldX + moveDir * hit.dashMoveX;
+            for (let s = 1; s <= 3; s++) {
+              const ghost = { x: oldX + (targetX - oldX) * (s / 4), y: this.y, z: this.z, facing: this.facing };
+              game.effects.spawnAfterimage(ghost, ult.color);
+            }
+            this.x = targetX;
+            this.clampToArena();
+            if (game.audio && !game.onCover) game.audio.playSwing(true);
+          }
+
+          // 2. 影牙：全图索敌瞬移背刺（跨半场闪烁至对手身侧）
+          if (ult.style === "shadow_ambush" && typeof hit.teleportBehind === "number") {
+            game.effects.spawnSmoke(this.x, this.y, this.z, 12);
+            game.effects.spawnAfterimage(this, ult.color);
+            this.x = opponent.x + hit.teleportBehind;
+            this.y = opponent.y;
+            this.z = 0;
+            this.clampToArena();
+            this.facing = opponent.x >= this.x ? 1 : -1;
+            game.effects.spawnSmoke(this.x, this.y, 0, 12);
+            if (game.audio && !game.onCover) game.audio.playSwing(true);
+          }
+
           const cx = this.x + this.facing * hit.hitbox.offsetX;
+
+          // 3. 赤焰：多道高压天雷轰击阵
+          if (ult.style === "lightning_barrage" && hit.bolts) {
+            for (const b of hit.bolts) {
+              const bx = Math.max(arena.xMin, Math.min(arena.xMax, this.x + this.facing * b.dx));
+              const by = Math.max(arena.yMin, Math.min(arena.yMax, this.y + b.dy));
+              game.effects.spawnLightningBolt(bx, by, 0, hit.isFinisher ? ult.accentColor : ult.color);
+            }
+          }
+
+          // 4. 磐岳：周身前后对称连环碎岩柱喷发
+          if (ult.style === "seismic_quake" && hit.pillars) {
+            for (const ox of hit.pillars) {
+              const px = Math.max(arena.xMin, Math.min(arena.xMax, this.x + ox));
+              game.effects.spawnRockPillar(px, this.y, hit.isFinisher ? ult.accentColor : ult.color);
+            }
+          }
+
+          // 5. 影牙终结：6 向紫影霓虹飞盘扩散环爆
+          if (hit.discBurst) {
+            game.effects.spawnRing(cx, this.y, 34, 175, ult.accentColor, 0.45, 0.4);
+            game.effects.spawnImpactFlash(cx, this.y, 58, ult.color, true);
+          }
+
           game.effects.spawnRing(
             cx,
             this.y,
@@ -827,17 +890,19 @@
             0.44,
             hit.isFinisher ? 0.42 : 0.25
           );
-          game.effects.spawnSlash(
-            cx + (Math.random() - 0.5) * 80,
-            this.y,
-            56 + (Math.random() - 0.5) * 30,
-            i % 2 === 0 ? this.facing : -this.facing,
-            hit.isFinisher ? 135 : 95,
-            hit.isFinisher ? ult.accentColor : ult.color,
-            "heavySlash"
-          );
-          game.effects.spawnHitSparks(cx, this.y, 52, ult.accentColor, hit.isFinisher ? 28 : 14);
-          game.effects.addShake(hit.shake, hit.isFinisher ? 0.28 : 0.14);
+          if (ult.style !== "seismic_quake" || hit.isFinisher) {
+            game.effects.spawnSlash(
+              cx + (Math.random() - 0.5) * 80,
+              this.y,
+              56 + (Math.random() - 0.5) * 30,
+              i % 2 === 0 ? this.facing : -this.facing,
+              hit.isFinisher ? 145 : 98,
+              hit.isFinisher ? ult.accentColor : ult.color,
+              "heavySlash"
+            );
+          }
+          game.effects.spawnHitSparks(cx, this.y, 52, ult.accentColor, hit.isFinisher ? 30 : 14);
+          game.effects.addShake(hit.shake, hit.isFinisher ? 0.3 : 0.15);
 
           const hitbox = this._buildWorldHitbox(hit.hitbox);
           const landed = game.checkMeleeHit(this, opponent, hitbox, {
@@ -854,7 +919,7 @@
           });
 
           // 轻微向大招中心吸附（吸附后立即做边界钳制，防穿出墙外）
-          if (landed && hit.pullTowardX) {
+          if (landed && typeof hit.pullTowardX === "number") {
             const targetX = this.x + this.facing * hit.pullTowardX;
             opponent.x += (targetX - opponent.x) * 0.42;
             opponent.y += (this.y - opponent.y) * 0.35;
@@ -866,6 +931,7 @@
       if (this.stateTimer >= this.stateDuration) {
         this.state = "idle";
         this.stateTimer = 0;
+        this.z = 0;
       }
     }
 
@@ -1164,11 +1230,14 @@
         this.vy *= damp;
       }
 
-      // Z 轴重力与弹地（磐岳跃空砸地期间由抛物线自主控制 Z 高度）
+      // Z 轴重力与弹地（磐岳跃空砸地及地震大招起跳期间由抛物线自主控制 Z 高度）
       const isLeapArc =
-        activeSkillSpec &&
-        activeSkillSpec.type === "leap_slam" &&
-        this.stateTimer < activeSkillSpec.leapDuration;
+        (activeSkillSpec &&
+          activeSkillSpec.type === "leap_slam" &&
+          this.stateTimer < activeSkillSpec.leapDuration) ||
+        (this.state === "ultimate" &&
+          this.config.ultimate.style === "seismic_quake" &&
+          this.stateTimer < 0.24);
       if (!isLeapArc && (this.z > 0 || this.vz > 0)) {
         const gravityMul = this.isProtected ? 1.45 : 1.0;
         this.z += this.vz * dt;

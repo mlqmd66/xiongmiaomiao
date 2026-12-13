@@ -704,14 +704,57 @@
           weaponAngle = inWindup ? -1.6 : 0.1;
         }
       } else if (fighter.state === "ultimate") {
+        const ultStyle = fighter.config.ultimate.style || "dash_flurry";
         const flurry = Math.sin(fighter.animTime * 36);
-        torsoLean = prog > 0.7 ? -0.16 : 0.14 + flurry * 0.12;
-        bodyOffsetY = -4 + Math.abs(flurry) * -4;
-        frontArmX = 28 + flurry * 10;
-        frontArmY = -58 + flurry * 16;
-        backArmX = prog > 0.7 ? -26 : -14 - flurry * 8;
-        backArmY = -54 - flurry * 12;
-        weaponAngle = flurry * 1.1;
+        if (ultStyle === "dash_flurry") {
+          // 苍岚：音速风暴高速前倾压低突刺姿态
+          torsoLean = prog > 0.72 ? -0.22 : 0.4;
+          bodyOffsetY = 5;
+          scaleX = 1.18; scaleY = 0.88;
+          frontArmX = 38; frontArmY = -50 + flurry * 10;
+          backArmX = -24; backArmY = -46;
+          frontLegX = 20; backLegX = -22;
+          weaponAngle = prog > 0.72 ? -1.4 : 0.1 + flurry * 0.35;
+        } else if (ultStyle === "lightning_barrage") {
+          // 赤焰：双臂高举引雷 -> 终结爆发轰地
+          const isFinish = prog > 0.7;
+          torsoLean = isFinish ? 0.32 : -0.14;
+          bodyOffsetY = isFinish ? 4 : -6 + flurry * 2;
+          frontArmX = isFinish ? 34 : 18;
+          frontArmY = isFinish ? -32 : -90;
+          backArmX = isFinish ? 24 : -18;
+          backArmY = isFinish ? -34 : -86;
+          weaponAngle = isFinish ? 0.7 : -1.5;
+        } else if (ultStyle === "shadow_ambush") {
+          // 影牙：鬼魅瞬移双刃交错背刺姿态
+          torsoLean = 0.32;
+          scaleX = 1.12; scaleY = 0.92;
+          frontArmX = 34 + flurry * 8; frontArmY = -52;
+          backArmX = 22 - flurry * 8; backArmY = -62;
+          frontLegX = 18; backLegX = -20;
+          weaponAngle = flurry * 0.8;
+        } else if (ultStyle === "seismic_quake") {
+          // 磐岳：高空蓄力跃起 -> 连续双拳砸地震碎路面
+          const inAir = fighter.stateTimer < 0.24;
+          torsoLean = inAir ? 0.18 : 0.38;
+          bodyOffsetY = inAir ? -8 : 8;
+          scaleX = inAir ? 0.92 : 1.22;
+          scaleY = inAir ? 1.12 : 0.82;
+          frontArmX = inAir ? 14 : 34;
+          frontArmY = inAir ? -90 : -20;
+          backArmX = inAir ? -8 : 24;
+          backArmY = inAir ? -88 : -22;
+          frontLegX = 22; backLegX = -20;
+          weaponAngle = inAir ? -1.7 : 0.95;
+        } else {
+          torsoLean = prog > 0.7 ? -0.16 : 0.14 + flurry * 0.12;
+          bodyOffsetY = -4 + Math.abs(flurry) * -4;
+          frontArmX = 28 + flurry * 10;
+          frontArmY = -58 + flurry * 16;
+          backArmX = prog > 0.7 ? -26 : -14 - flurry * 8;
+          backArmY = -54 - flurry * 12;
+          weaponAngle = flurry * 1.1;
+        }
       } else if (fighter.state === "item" || fighter.state === "pet") {
         torsoLean = -0.08;
         frontArmX = 22;
