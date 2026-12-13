@@ -831,12 +831,12 @@
           this.superArmorTimer = spec.buffDuration || 4.5;
           game.effects.spawnRing(this.x, this.y, 16, 78, "#f59e0b", 0.45, 0.32);
           game.effects.spawnHitSparks(this.x, this.y, 46, "#fef08a", 16);
-          game.effects.spawnFloatingText(this.x, this.y, this.z + 28, "密卷·霸体!", "#fde047", 1.15);
+          game.effects.spawnFloatingText(this.x, this.y, this.z + 28, "道具·护盾!", "#fde047", 1.15);
         } else {
           if (spec.speedBoostDuration) {
             this.speedBoostTimer = spec.speedBoostDuration;
           }
-          game.effects.spawnFloatingText(this.x, this.y, this.z + 24, `密卷·${spec.shortName}!`, spec.color, 1.05);
+          game.effects.spawnFloatingText(this.x, this.y, this.z + 24, `道具·${spec.shortName}!`, spec.color, 1.05);
         }
       } else {
         const orderNum = this.summonIndex + 1;
@@ -849,7 +849,7 @@
           this.x,
           this.y,
           this.z + 26,
-          `通灵${orderNum}·${spec.shortName}!`,
+          `宠物${orderNum}·${spec.shortName}!`,
           spec.color,
           1.12
         );

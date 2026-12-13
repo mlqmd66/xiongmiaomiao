@@ -166,76 +166,161 @@
       const floorTop = arena.yMin - 28;
       const bleed = 40;
 
-      // 黄昏/月夜忍界天空渐变
+      // 1. 霓虹都市夜空渐变（街头竞技场氛围）
       const skyGrad = ctx.createLinearGradient(0, -bleed, 0, floorTop);
-      skyGrad.addColorStop(0, "#171c36");
-      skyGrad.addColorStop(0.55, "#2d2a4a");
-      skyGrad.addColorStop(1, "#6b3a4d");
+      skyGrad.addColorStop(0, "#090b1a");
+      skyGrad.addColorStop(0.55, "#191334");
+      skyGrad.addColorStop(1, "#3b1b47");
       ctx.fillStyle = skyGrad;
       ctx.fillRect(-bleed, -bleed, w + bleed * 2, floorTop + bleed);
 
-      // 远景巨月
-      ctx.save();
-      const moonPulse = 1 + Math.sin(this.envTime * 0.9) * 0.03;
-      const moonGrad = ctx.createRadialGradient(w * 0.5, 165, 12, w * 0.5, 165, 86 * moonPulse);
-      moonGrad.addColorStop(0, "rgba(255, 245, 200, 0.95)");
-      moonGrad.addColorStop(0.55, "rgba(253, 186, 116, 0.45)");
-      moonGrad.addColorStop(1, "rgba(253, 186, 116, 0)");
-      ctx.fillStyle = moonGrad;
-      ctx.beginPath();
-      ctx.arc(w * 0.5, 165, 86 * moonPulse, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      // 2. 远处霓虹天际线与城市楼群
+      const buildings = [
+        { x: -10, bw: 92, bh: 170, neon: "#38bdf8" },
+        { x: 90, bw: 76, bh: 128, neon: null },
+        { x: 174, bw: 110, bh: 196, neon: "#f43f5e" },
+        { x: 294, bw: 84, bh: 145, neon: null },
+        { x: 386, bw: 126, bh: 215, neon: "#facc15" },
+        { x: 522, bw: 96, bh: 158, neon: "#22d3ee" },
+        { x: 626, bw: 118, bh: 204, neon: "#a855f7" },
+        { x: 754, bw: 86, bh: 142, neon: null },
+        { x: 848, bw: 122, bh: 188, neon: "#fb923c" },
+        { x: 978, bw: 110, bh: 156, neon: "#38bdf8" },
+      ];
+      for (let i = 0; i < buildings.length; i++) {
+        const b = buildings[i];
+        const by = floorTop - b.bh;
+        ctx.fillStyle = i % 2 === 0 ? "#12152b" : "#171a33";
+        ctx.fillRect(b.x, by, b.bw, b.bh);
 
-      // 远山剪影
-      ctx.fillStyle = "#1c2038";
-      ctx.beginPath();
-      ctx.moveTo(-bleed, floorTop);
-      ctx.lineTo(120, floorTop - 98);
-      ctx.lineTo(280, floorTop - 44);
-      ctx.lineTo(465, floorTop - 118);
-      ctx.lineTo(650, floorTop - 54);
-      ctx.lineTo(835, floorTop - 112);
-      ctx.lineTo(1020, floorTop - 62);
-      ctx.lineTo(w + bleed, floorTop - 92);
-      ctx.lineTo(w + bleed, floorTop);
-      ctx.closePath();
-      ctx.fill();
+        // 城市建筑稀疏灯窗
+        ctx.fillStyle = "rgba(253, 224, 71, 0.22)";
+        for (let wy = by + 16; wy < floorTop - 60; wy += 20) {
+          for (let wx = b.x + 12; wx < b.x + b.bw - 14; wx += 18) {
+            if ((wx + wy + i * 7) % 3 !== 0) {
+              ctx.fillRect(wx, wy, 7, 9);
+            }
+          }
+        }
 
-      // 决斗场后方围栏与灯笼柱（带轻微呼吸摇曳火光）
-      ctx.fillStyle = "#29222a";
-      ctx.fillRect(-bleed, floorTop - 28, w + bleed * 2, 28);
-      ctx.fillStyle = "#4b3838";
-      ctx.fillRect(-bleed, floorTop - 32, w + bleed * 2, 5);
-      for (let x = 70; x < w; x += 170) {
-        const flicker = 0.88 + Math.sin(this.envTime * 3.4 + x * 0.07) * 0.12;
-        ctx.fillStyle = "#3b2c2a";
-        ctx.fillRect(x - 6, floorTop - 64, 12, 64);
-        ctx.fillStyle = "#fb923c";
-        ctx.beginPath();
-        ctx.ellipse(x, floorTop - 72, 10, 13, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = `rgba(254, 240, 138, ${0.36 * flicker})`;
-        ctx.beginPath();
-        ctx.arc(x, floorTop - 72, 22 * flicker, 0, Math.PI * 2);
-        ctx.fill();
+        // 屋顶霓虹招牌灯条
+        if (b.neon) {
+          const pulse = 0.68 + Math.sin(this.envTime * 2.4 + i * 1.3) * 0.28;
+          ctx.save();
+          ctx.globalAlpha = pulse;
+          ctx.fillStyle = b.neon;
+          ctx.shadowColor = b.neon;
+          ctx.shadowBlur = 14;
+          ctx.fillRect(b.x + 12, by + 6, b.bw - 24, 4);
+          ctx.restore();
+        }
       }
 
-      // 2.5D 决斗场透视地板
+      // 3. 中央巨型街头霓虹灯牌「STREET ARENA」
+      ctx.save();
+      const signX = w * 0.5;
+      const signY = floorTop - 134;
+      const signPulse = 0.85 + Math.sin(this.envTime * 3.1) * 0.15;
+      ctx.fillStyle = "rgba(10, 12, 26, 0.84)";
+      ctx.strokeStyle = `rgba(56, 189, 248, ${0.75 * signPulse})`;
+      ctx.lineWidth = 2.5;
+      ctx.shadowColor = "#38bdf8";
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.roundRect(signX - 118, signY - 26, 236, 48, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = "900 20px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#fde047";
+      ctx.shadowColor = "#f97316";
+      ctx.shadowBlur = 12;
+      ctx.fillText("STREET ARENA", signX, signY - 2);
+      ctx.restore();
+
+      // 4. 街头铁丝网围栏 + 混凝土涂鸦矮墙 + 探照灯柱
+      ctx.save();
+      // 混凝土涂鸦墙基座
+      const wallGrad = ctx.createLinearGradient(0, floorTop - 44, 0, floorTop);
+      wallGrad.addColorStop(0, "#2b3042");
+      wallGrad.addColorStop(1, "#1e2230");
+      ctx.fillStyle = wallGrad;
+      ctx.fillRect(-bleed, floorTop - 42, w + bleed * 2, 42);
+
+      // 街头涂鸦色带与喷漆几何条
+      ctx.fillStyle = "rgba(244, 63, 94, 0.45)";
+      ctx.fillRect(110, floorTop - 32, 90, 10);
+      ctx.fillStyle = "rgba(56, 189, 248, 0.48)";
+      ctx.fillRect(185, floorTop - 22, 115, 8);
+      ctx.fillStyle = "rgba(250, 204, 21, 0.5)";
+      ctx.fillRect(w - 310, floorTop - 32, 120, 9);
+      ctx.fillStyle = "rgba(168, 85, 247, 0.45)";
+      ctx.fillRect(w - 220, floorTop - 20, 95, 8);
+
+      // 上层金属铁丝网（斜向菱形网格）
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.2)";
+      ctx.lineWidth = 1;
+      const fenceTop = floorTop - 102;
+      const fenceBot = floorTop - 42;
+      for (let fx = -bleed; fx < w + bleed + 80; fx += 18) {
+        ctx.beginPath();
+        ctx.moveTo(fx, fenceTop);
+        ctx.lineTo(fx - 46, fenceBot);
+        ctx.moveTo(fx - 46, fenceTop);
+        ctx.lineTo(fx, fenceBot);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-bleed, fenceTop);
+      ctx.lineTo(w + bleed, fenceTop);
+      ctx.moveTo(-bleed, fenceBot);
+      ctx.lineTo(w + bleed, fenceBot);
+      ctx.stroke();
+
+      // 高杆球场探照灯与体积光锥
+      for (let x = 95; x < w; x += 220) {
+        const flicker = 0.88 + Math.sin(this.envTime * 2.8 + x * 0.05) * 0.12;
+        ctx.fillStyle = "#334155";
+        ctx.fillRect(x - 4, fenceTop - 32, 8, floorTop - fenceTop + 32);
+        // 灯头
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(x - 14, fenceTop - 40, 28, 10);
+        ctx.fillStyle = "#fef08a";
+        ctx.fillRect(x - 11, fenceTop - 33, 22, 4);
+        // 向下柔和光束
+        const coneGrad = ctx.createLinearGradient(x, fenceTop - 28, x, floorTop + 80);
+        coneGrad.addColorStop(0, `rgba(254, 249, 195, ${0.2 * flicker})`);
+        coneGrad.addColorStop(1, "rgba(254, 249, 195, 0)");
+        ctx.fillStyle = coneGrad;
+        ctx.beginPath();
+        ctx.moveTo(x - 12, fenceTop - 29);
+        ctx.lineTo(x + 12, fenceTop - 29);
+        ctx.lineTo(x + 68, floorTop + 80);
+        ctx.lineTo(x - 68, floorTop + 80);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // 5. 2.5D 街头柏油球场地板（带深灰沥青质感 + 霓虹球场边线）
       const floorGrad = ctx.createLinearGradient(0, floorTop, 0, h + bleed);
-      floorGrad.addColorStop(0, "#4c433d");
-      floorGrad.addColorStop(0.55, "#3a3430");
-      floorGrad.addColorStop(1, "#24201f");
+      floorGrad.addColorStop(0, "#2f3545");
+      floorGrad.addColorStop(0.55, "#232836");
+      floorGrad.addColorStop(1, "#161924");
       ctx.fillStyle = floorGrad;
       ctx.fillRect(-bleed, floorTop, w + bleed * 2, h - floorTop + bleed);
 
-      // 3 身位 Y 轴清晰分层底色与透视地砖线
+      // 3 身位 Y 轴清晰球场跑道与标线
       ctx.save();
       const lanes = arena.laneCount || 3;
       const laneH = (arena.yMax - arena.yMin) / lanes;
       for (let i = 0; i < lanes; i++) {
         if (i % 2 === 1) {
-          ctx.fillStyle = "rgba(255, 245, 225, 0.035)";
+          ctx.fillStyle = "rgba(56, 189, 248, 0.04)";
           ctx.fillRect(
             arena.xMin - 24,
             arena.yMin + i * laneH,
@@ -245,10 +330,9 @@
         }
       }
 
-      ctx.strokeStyle = "rgba(255, 232, 200, 0.12)";
-      ctx.lineWidth = 1.5;
-
-      // 3 个身位的 Y 轴分隔线
+      // 球场漆面横线（3 身位清晰定位）
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.16)";
+      ctx.lineWidth = 1.6;
       for (let i = 0; i <= lanes; i++) {
         const y = arena.yMin + laneH * i;
         ctx.beginPath();
@@ -257,9 +341,10 @@
         ctx.stroke();
       }
 
-      // 透视纵向线
+      // 透视球场纵线
       const cols = 10;
       const vanishX = w * 0.5;
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.1)";
       for (let i = 0; i <= cols; i++) {
         const topX = arena.xMin + ((arena.xMax - arena.xMin) * i) / cols;
         const botX = vanishX + (topX - vanishX) * 1.16;
@@ -269,26 +354,41 @@
         ctx.stroke();
       }
 
-      // 决斗场中央忍界徽记圆环
+      // 中央街头竞技圆环与喷漆「K.O.」标志
       const centerY = (arena.yMin + arena.yMax) * 0.5;
-      ctx.strokeStyle = "rgba(251, 191, 36, 0.18)";
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.28)";
+      ctx.lineWidth = 3.5;
       ctx.beginPath();
-      ctx.ellipse(w * 0.5, centerY, 130, 42, 0, 0, Math.PI * 2);
+      ctx.ellipse(w * 0.5, centerY, 132, 42, 0, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.strokeStyle = "rgba(250, 204, 21, 0.25)";
+      ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.ellipse(w * 0.5, centerY, 92, 28, 0, 0, Math.PI * 2);
       ctx.stroke();
 
-      // 左右场地边界界桩与可战斗区域框（直观显示紧凑 X 轴与 3 身位 Y 轴边界）
+      ctx.font = "900 22px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "rgba(255, 255, 255, 0.11)";
+      ctx.fillText("KO", w * 0.5, centerY + 1);
+
+      // 左右街头黄黑警示边界柱与可战边线
       const leftBound = arena.xMin - 28;
       const rightBound = arena.xMax + 28;
-      ctx.fillStyle = "rgba(180, 83, 9, 0.55)";
-      ctx.fillRect(leftBound - 5, arena.yMin - 18, 8, arena.yMax - arena.yMin + 24);
-      ctx.fillRect(rightBound - 3, arena.yMin - 18, 8, arena.yMax - arena.yMin + 24);
+      const barH = arena.yMax - arena.yMin + 24;
+      for (const bx of [leftBound - 6, rightBound - 2]) {
+        ctx.fillStyle = "#facc15";
+        ctx.fillRect(bx, arena.yMin - 18, 8, barH);
+        ctx.fillStyle = "#0f172a";
+        for (let sy = arena.yMin - 14; sy < arena.yMin - 18 + barH; sy += 18) {
+          ctx.fillRect(bx, sy, 8, 8);
+        }
+      }
 
-      ctx.strokeStyle = "rgba(251, 191, 36, 0.25)";
-      ctx.setLineDash([8, 6]);
+      ctx.strokeStyle = "rgba(250, 204, 21, 0.34)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([10, 6]);
       ctx.strokeRect(
         leftBound,
         arena.yMin,
@@ -301,10 +401,10 @@
     _drawAmbientForeground(ctx) {
       ctx.save();
       for (const m of this.ambientMotes) {
-        const alpha = 0.28 + Math.sin(this.envTime * 2.4 + m.phase) * 0.18;
+        const alpha = 0.26 + Math.sin(this.envTime * 2.4 + m.phase) * 0.18;
         ctx.fillStyle = m.warm
-          ? `rgba(253, 186, 116, ${alpha})`
-          : `rgba(186, 230, 253, ${alpha * 0.9})`;
+          ? `rgba(250, 204, 21, ${alpha})`
+          : `rgba(56, 189, 248, ${alpha * 0.95})`;
         ctx.beginPath();
         ctx.arc(m.x, m.y, m.size, 0, Math.PI * 2);
         ctx.fill();
@@ -393,47 +493,45 @@
       const bodyColor = fighter.hitFlashTimer > 0 ? "#ffffff" : colors.secondary;
       const trimColor = fighter.hitFlashTimer > 0 ? "#ffffff" : colors.primary;
 
-      // 飘动围巾/披风尾巴
-      const scarfWave = Math.sin(fighter.animTime * 14) * 7;
+      // 街头外套飘带 / 卫衣帽绳
+      const scarfWave = Math.sin(fighter.animTime * 14) * 6;
       ctx.strokeStyle = colors.scarf;
-      ctx.lineWidth = 6;
+      ctx.lineWidth = 5;
       ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(-6, -58 + breath);
-      ctx.quadraticCurveTo(-28, -56 + scarfWave, -44, -46 + scarfWave * 1.4);
+      ctx.moveTo(-8, -58 + breath);
+      ctx.quadraticCurveTo(-24, -54 + scarfWave, -36, -44 + scarfWave * 1.3);
       ctx.stroke();
 
-      // 双腿
-      ctx.strokeStyle = "#111827";
+      // 双腿（工装运动裤）
+      ctx.strokeStyle = "#181d2b";
       ctx.lineWidth = 10;
       ctx.beginPath();
       ctx.moveTo(-6, -30);
-      ctx.lineTo(-10 - walkCycle * 14, -2);
+      ctx.lineTo(-10 - walkCycle * 14, -4);
       ctx.moveTo(6, -30);
-      ctx.lineTo(10 + walkCycle * 14, -2);
+      ctx.lineTo(10 + walkCycle * 14, -4);
       ctx.stroke();
 
-      // 护腿绷带
-      ctx.strokeStyle = trimColor;
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.moveTo(-9 - walkCycle * 10, -14);
-      ctx.lineTo(-10 - walkCycle * 14, -5);
-      ctx.moveTo(9 + walkCycle * 10, -14);
-      ctx.lineTo(10 + walkCycle * 14, -5);
-      ctx.stroke();
+      // 街头高亮运动鞋
+      ctx.fillStyle = trimColor;
+      ctx.fillRect(-15 - walkCycle * 14, -7, 13, 6);
+      ctx.fillRect(5 + walkCycle * 14, -7, 13, 6);
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillRect(-15 - walkCycle * 14, -2, 13, 2);
+      ctx.fillRect(5 + walkCycle * 14, -2, 13, 2);
 
-      // 躯干忍服
+      // 街头机能夹克 / 卫衣躯干
       ctx.fillStyle = bodyColor;
       ctx.beginPath();
-      ctx.roundRect(-14, -64 + breath, 28, 36, 8);
+      ctx.roundRect(-15, -64 + breath, 30, 36, 9);
       ctx.fill();
 
-      // 忍服护甲/腰带
+      // 夹克反光拉链条与街头斜纹徽带
       ctx.fillStyle = trimColor;
-      ctx.fillRect(-14, -42 + breath, 28, 7);
+      ctx.fillRect(-15, -42 + breath, 30, 6);
       ctx.fillStyle = colors.accent;
-      ctx.fillRect(-14, -62 + breath, 28, 4);
+      ctx.fillRect(2, -62 + breath, 4, 30);
 
       // 头部
       ctx.fillStyle = fighter.hitFlashTimer > 0 ? "#ffffff" : "#fde2c4";
@@ -441,25 +539,24 @@
       ctx.arc(0, -76 + breath, 13, 0, Math.PI * 2);
       ctx.fill();
 
-      // 忍者头发
+      // 街头棒球帽 / 潮流短发 + 霓虹运动护目镜
       ctx.fillStyle = "#0f172a";
       ctx.beginPath();
       ctx.arc(-2, -80 + breath, 13, Math.PI, Math.PI * 2);
-      ctx.lineTo(10, -86 + breath);
+      ctx.lineTo(11, -84 + breath);
       ctx.lineTo(-14, -84 + breath);
       ctx.fill();
 
-      // 护额
+      // 街头帽檐 / 潮流头带
       ctx.fillStyle = colors.headband;
-      ctx.fillRect(-13, -84 + breath, 26, 6);
-      ctx.fillStyle = "#e2e8f0";
-      ctx.fillRect(2, -83 + breath, 9, 4);
+      ctx.fillRect(-13, -86 + breath, 28, 6);
+      ctx.fillRect(8, -83 + breath, 10, 3); // 帽檐
 
-      // 锐利眼神
-      ctx.fillStyle = "#0f172a";
-      ctx.fillRect(5, -76 + breath, 5, 2.5);
+      // 街头反光墨镜 / 锐利眼神
+      ctx.fillStyle = colors.accent;
+      ctx.fillRect(3, -78 + breath, 9, 4);
 
-      // 手臂与武器姿态
+      // 手臂与街头武器/拳套姿态
       const armReach = isAttacking ? 26 : 12;
       const armHeight = isAttacking ? -54 : -46 + breath;
       ctx.strokeStyle = bodyColor;
@@ -469,16 +566,24 @@
       ctx.lineTo(armReach, armHeight);
       ctx.stroke();
 
-      // 武器绘制（太刀 / 苦无）
-      if (fighter.config.weapon === "katana") {
+      // 武器绘制（霓虹球棒 / 爆裂拳套 / 双刃短棍 / 重装铁拳）
+      if (fighter.config.weapon === "bat" || fighter.config.weapon === "katana") {
         ctx.strokeStyle = colors.accent;
-        ctx.lineWidth = isAttacking ? 4.5 : 3;
+        ctx.lineWidth = isAttacking ? 6 : 4.5;
         ctx.beginPath();
         ctx.moveTo(armReach - 2, armHeight);
         ctx.lineTo(armReach + (isAttacking ? 34 : 22), armHeight - (isAttacking ? 12 : 18));
         ctx.stroke();
+      } else if (fighter.config.weapon === "glove" || fighter.config.weapon === "gauntlet") {
+        ctx.fillStyle = trimColor;
+        ctx.beginPath();
+        ctx.arc(armReach + 6, armHeight, isAttacking ? 10 : 7.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = colors.accent;
+        ctx.lineWidth = 2;
+        ctx.stroke();
       } else {
-        ctx.fillStyle = "#e2e8f0";
+        ctx.fillStyle = colors.accent;
         ctx.beginPath();
         ctx.moveTo(armReach + 18, armHeight - 2);
         ctx.lineTo(armReach + 4, armHeight - 6);
@@ -588,31 +693,23 @@
           ctx.restore();
         }
       } else if (proj.spec.style === "shuriken") {
-        // 紫影旋转手里剑渲染
-        ctx.rotate(proj.age * 24 * proj.facing);
+        // 街头霓虹光环飞盘渲染
+        ctx.rotate(proj.age * 20 * proj.facing);
         ctx.shadowColor = proj.spec.color;
-        ctx.shadowBlur = 12;
-        ctx.fillStyle = proj.spec.accentColor;
+        ctx.shadowBlur = 14;
         ctx.strokeStyle = proj.spec.color;
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 5;
         ctx.beginPath();
-        for (let i = 0; i < 4; i++) {
-          const ang = (i * Math.PI) / 2;
-          const nextAng = ang + Math.PI / 4;
-          const x1 = Math.cos(ang) * 24;
-          const y1 = Math.sin(ang) * 24;
-          const x2 = Math.cos(nextAng) * 7;
-          const y2 = Math.sin(nextAng) * 7;
-          if (i === 0) ctx.moveTo(x1, y1);
-          else ctx.lineTo(x1, y1);
-          ctx.lineTo(x2, y2);
-        }
-        ctx.closePath();
-        ctx.fill();
+        ctx.arc(0, 0, 18, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.fillStyle = "#1e1036";
+        ctx.strokeStyle = proj.spec.accentColor;
+        ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+        ctx.arc(0, 0, 11, 0, Math.PI * 1.4);
+        ctx.stroke();
+        ctx.fillStyle = "#f8fafc";
+        ctx.beginPath();
+        ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
         ctx.fill();
       } else {
         // 风刃旋风渲染
@@ -643,27 +740,28 @@
 
     _drawLog(ctx, log) {
       const sx = log.x;
-      const sy = log.y - log.z - 12;
+      const sy = log.y - log.z - 14;
       ctx.save();
       ctx.fillStyle = "rgba(0,0,0,0.35)";
       ctx.beginPath();
       ctx.ellipse(log.x, log.y + 2, 18, 6, 0, 0, Math.PI * 2);
       ctx.fill();
 
+      // 街头竞技场替身道具：黄黑警示铁桶/训练桩
       ctx.globalAlpha = Math.min(1, log.life * 2);
       ctx.translate(sx, sy);
       ctx.rotate(log.rot);
-      ctx.fillStyle = "#854d0e";
-      ctx.strokeStyle = "#451a03";
+      ctx.fillStyle = "#f59e0b";
+      ctx.strokeStyle = "#0f172a";
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.roundRect(-16, -9, 32, 18, 5);
+      ctx.roundRect(-14, -12, 28, 24, 5);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = "#fde68a";
-      ctx.beginPath();
-      ctx.ellipse(15, 0, 4, 8, 0, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(-13, -3, 26, 6);
+      ctx.fillStyle = "#fef08a";
+      ctx.fillRect(-10, -8, 20, 3);
       ctx.restore();
     }
 

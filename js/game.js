@@ -894,7 +894,7 @@
       // 更新右侧人物情报卡
       const selfLabel = isOnline ? "我方" : viewingP1 ? "1P" : "2P";
       const selfClass = viewingP1 ? "p1" : "p2";
-      this.dom.csSelfPill.textContent = `${selfLabel} 出战忍者`;
+      this.dom.csSelfPill.textContent = `${selfLabel} 出战斗士`;
       this.dom.csSelfPill.classList.toggle("p2", !viewingP1);
 
       this.dom.csHeroBadge.textContent = ch.badge;
@@ -908,15 +908,15 @@
       this.dom.csHeroSkills.innerHTML = `
         <div class="cs-skill-chip"><span class="sk-type">一技能</span><span class="sk-name">${ch.skill1.shortName}</span></div>
         <div class="cs-skill-chip"><span class="sk-type">二技能</span><span class="sk-name">${ch.skill2.shortName}</span></div>
-        <div class="cs-skill-chip ult-chip"><span class="sk-type">奥义大招</span><span class="sk-name">${ch.ultimate.shortName}</span></div>
+        <div class="cs-skill-chip ult-chip"><span class="sk-type">终极大招</span><span class="sk-name">${ch.ultimate.shortName}</span></div>
       `;
 
-      // 当前密卷与 3 通灵快捷条（点击可直接跳对应页签）
+      // 当前道具与 3 宠物快捷条（点击可直接跳对应页签）
       const smSeq =
         activeQueue.map((id) => NinjaGame.CONFIG.summons[id].shortName).join("→") || "待选";
       this.dom.csLoadoutStrip.innerHTML = `
-        <button type="button" class="cs-loadout-pill sc" data-jump-tab="scroll">密卷：${sc.shortName} ✎</button>
-        <button type="button" class="cs-loadout-pill sm" data-jump-tab="summon">通灵：${smSeq} ✎</button>
+        <button type="button" class="cs-loadout-pill sc" data-jump-tab="scroll">道具：${sc.shortName} ✎</button>
+        <button type="button" class="cs-loadout-pill sm" data-jump-tab="summon">宠物：${smSeq} ✎</button>
       `;
       this.dom.csLoadoutStrip.querySelectorAll("[data-jump-tab]").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -1019,7 +1019,7 @@
           .map((id) => NinjaGame.CONFIG.summons[id].shortName)
           .join("→");
         this._setOnlineStatus(
-          `出战配置：${myChar.name} + ${mySc.shortName} + 通灵(${smSeq})。请建房、加房或快速匹配！`,
+          `出战配置：${myChar.name} + 道具(${mySc.shortName}) + 宠物(${smSeq})。请建房、加房或快速匹配！`,
           false
         );
         return;
@@ -1254,9 +1254,9 @@
         return;
       }
 
-      // 保持双人无限切磋，不触发奥义全屏遮挡菜单，血量低于阈值自动回满
-      this.p1.chakra = Math.min(3, this.p1.chakra);
-      this.p2.chakra = Math.min(3, this.p2.chakra);
+      // 保持双人无限切磋，不触发大招全屏遮挡菜单，血量低于阈值自动回满
+      this.p1.chakra = Math.min(2, this.p1.chakra);
+      this.p2.chakra = Math.min(2, this.p2.chakra);
       if (this.p1.hp < this.p1.maxHp * 0.45) this.p1.hp = this.p1.maxHp;
       if (this.p2.hp < this.p2.maxHp * 0.45) this.p2.hp = this.p2.maxHp;
       if (this.p1.summonIndex >= this.p1.summonQueue.length && this.p1.state !== "summon") {

@@ -36,18 +36,18 @@
       bounceDamping: 0.36,
     },
 
-    // 火影手游风格战斗规则
+    // 街头竞技场战斗规则
     combat: {
       roundDuration: 60,
-      maxChakra: 4,
-      initialChakra: 2,          // 开局 2 颗奥义点
+      maxChakra: 3,              // 能量豆上限 3 颗
+      initialChakra: 1,          // 开局 1 颗能量豆
       subCooldown: 15,           // 替身冷却 15 秒
-      subChakraCost: 1,          // 替身消耗 1 颗能量点（奥义点）
+      subChakraCost: 1,          // 替身消耗 1 颗能量豆
       subInvulnDuration: 0.8,    // 替身短暂无敌
       subTeleportOffsetX: 84,    // 替身闪现到对手身后距离（适配紧凑场地）
-      scrollCooldown: 14,        // 密卷冷却 14 秒
-      summonCooldown: 18,        // 通灵冷却 18 秒
-      summonMaxCharges: 3,       // 每局通灵最多 3 次（类火影手游 3 通灵槽）
+      scrollCooldown: 14,        // 道具冷却 14 秒
+      summonCooldown: 18,        // 宠物冷却 18 秒
+      summonMaxCharges: 3,       // 每局宠物最多出战 3 只（按 1→2→3 顺序释放）
       wakeupDuration: 0.55,      // 倒地躺地时间
       wakeupInvulnDuration: 0.85,// 起身无敌时间
       protectionThreshold: 240,  // 单套连招伤害保护阈值（适配 60 秒对局节奏，防一套秒杀）
@@ -92,15 +92,15 @@
       },
     },
 
-    // 可选密卷数据表（3 款不同流派实战密卷）
+    // 可选街头道具数据表（3 款不同流派实战道具）
     scrolls: {
       lightning_strike: {
         id: "lightning_strike",
-        name: "雷遁 · 雷电击",
-        shortName: "雷电",
-        badge: "雷",
+        name: "道具 · 电磁雷塔",
+        shortName: "雷塔",
+        badge: "电",
         tag: "先手打断 · 扫地挑飞",
-        desc: "前方召下天雷柱，可扫地并挑飞敌人接连招",
+        desc: "前方部署高压电击柱，可扫地并挑飞对手接连招",
         type: "lightning",
         cooldown: 14,
         duration: 0.28,
@@ -119,11 +119,11 @@
       },
       super_armor: {
         id: "super_armor",
-        name: "禁术 · 阴愈伤灭",
-        shortName: "霸体",
-        badge: "霸",
+        name: "道具 · 护盾药剂",
+        shortName: "护盾",
+        badge: "盾",
         tag: "4.5秒霸体 · 强顶反打",
-        desc: "开启金色霸体状态，受击免疫硬直与浮空，正面强打",
+        desc: "激活街头能量护盾，受击免疫硬直与浮空，正面强打",
         type: "super_armor",
         cooldown: 18,
         duration: 0.2,
@@ -133,11 +133,11 @@
       },
       wind_cyclone: {
         id: "wind_cyclone",
-        name: "风遁 · 气旋",
-        shortName: "气旋",
+        name: "道具 · 震荡气罐",
+        shortName: "气罐",
         badge: "风",
         tag: "周身反手 · 移速提升",
-        desc: "以自身为中心刮起宽范围旋风击飞，并获得 2.5 秒加速",
+        desc: "引爆压缩气罐刮起宽范围冲击波击飞，并获得 2.5 秒加速",
         type: "cyclone",
         cooldown: 15,
         duration: 0.32,
@@ -157,15 +157,15 @@
       },
     },
 
-    // 可选通灵兽数据表（每局 3 次，3 款不同机制通灵）
+    // 可选街头战斗宠物数据表（每局按 1→2→3 顺序召唤 3 只）
     summons: {
       gamakichi: {
         id: "gamakichi",
-        name: "通灵 · 蛤蟆吉",
-        shortName: "蛤蟆",
+        name: "宠物 · 街头斗蛙",
+        shortName: "斗蛙",
         badge: "蛙",
-        tag: "水铁炮 · 强浮空连招",
-        desc: "召唤蛤蟆吉喷射宽范围水铁炮，高浮空扫地稳接连招",
+        tag: "高压水炮 · 强浮空连招",
+        desc: "召唤街头斗蛙喷射宽范围高压水炮，高浮空扫地稳接连招",
         type: "burst",
         visual: "gamakichi",
         cooldown: 18,
@@ -185,11 +185,11 @@
       },
       ninja_hounds: {
         id: "ninja_hounds",
-        name: "通灵 · 忍犬群",
-        shortName: "忍犬",
+        name: "宠物 · 机械猎犬",
+        shortName: "猎犬",
         badge: "犬",
         tag: "高速冲锋 · 远距压场",
-        desc: "召唤忍犬群沿直线高速突袭全场，穿透压场起手极快",
+        desc: "召唤机械猎犬小队沿直线高速突袭全场，穿透压场起手极快",
         type: "projectile",
         visual: "hounds",
         cooldown: 16,
@@ -220,11 +220,11 @@
       },
       salamander: {
         id: "salamander",
-        name: "通灵 · 山椒鱼",
-        shortName: "椒鱼",
-        badge: "毒",
-        tag: "剧毒范围 · 封位反手",
-        desc: "召唤山椒鱼喷吐超大 Y 轴毒雾，覆盖双身位强力反打",
+        name: "宠物 · 毒雾蜥蜴",
+        shortName: "毒蜥",
+        badge: "蜥",
+        tag: "荧光毒雾 · 封位反手",
+        desc: "召唤毒雾蜥蜴喷吐超大 Y 轴荧光毒雾，覆盖双身位强力反打",
         type: "burst",
         visual: "salamander",
         cooldown: 19,
@@ -244,11 +244,11 @@
       },
       blue_snake: {
         id: "blue_snake",
-        name: "通灵 · 蓝蛇",
-        shortName: "蓝蛇",
-        badge: "蛇",
-        tag: "钻地突袭 · 高速斩杀",
-        desc: "召唤巨型蓝蛇破土猛扑，高速突进咬击并高高挑飞对手",
+        name: "宠物 · 霓虹巨蟒",
+        shortName: "巨蟒",
+        badge: "蟒",
+        tag: "破地突袭 · 高速斩杀",
+        desc: "召唤霓虹巨蟒破开路面猛扑，高速突进咬击并高高挑飞对手",
         type: "burst",
         visual: "blue_snake",
         cooldown: 17,

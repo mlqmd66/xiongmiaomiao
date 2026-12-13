@@ -8,10 +8,10 @@
   NinjaGame.CHARACTERS = {
     wind_blade: {
       id: "wind_blade",
-      name: "疾风剑客 · 苍岚",
-      badge: "苍",
+      name: "疾风滑手 · 苍岚",
+      badge: "风",
       portrait: "assets/char_wind_blade.jpg",
-      title: "高速突进 · 风刃连斩",
+      title: "街区速攻 · 音速二连斩",
       maxHp: 1000,
       speedX: 345,
       speedY: 220,
@@ -22,7 +22,7 @@
         headband: "#0284c7",
         scarf: "#7dd3fc",
       },
-      weapon: "katana",
+      weapon: "bat",
 
       // 4 段普攻连招（平推 -> 连踢 -> 上挑小浮空 -> 重斩击飞）
       normalCombo: [
@@ -96,10 +96,10 @@
         },
       ],
 
-      // 一技能：居合·疾风二段斩（高速穿刺 + 终点反身大圆斩）
+      // 一技能：音速滑斩（高速穿刺 + 终点反身大圆挥）
       skill1: {
-        name: "居合 · 疾风二段斩",
-        shortName: "疾风二斩",
+        name: "音速 · 街头二连斩",
+        shortName: "音速滑斩",
         type: "multi_dash",
         cooldown: 7,
         chakraGainOnHit: 1,
@@ -124,10 +124,10 @@
         vfx: { color: "#38bdf8", trailColor: "#bae6fd" },
       },
 
-      // 二技能：风遁·真空龙卷（慢速推进、多段吸附浮空大龙卷）
+      // 二技能：街头气旋（慢速推进、多段吸附浮空大龙卷）
       skill2: {
-        name: "风遁 · 真空龙卷",
-        shortName: "真空龙卷",
+        name: "街区 · 霓虹气旋",
+        shortName: "霓虹气旋",
         type: "projectile",
         cooldown: 9,
         chakraGainOnHit: 1,
@@ -158,12 +158,12 @@
         },
       },
 
-      // 大招/奥义：满 4 颗豆释放，全屏特写 + 多段高速斩击 + 终结爆裂
+      // 终极技/大招：满 3 颗能量豆释放，全屏特写 + 多段高速斩击 + 终结爆裂
       ultimate: {
-        name: "奥义·千风乱舞",
-        shortName: "千风乱舞",
-        cutInText: "奥义 · 千风乱舞！",
-        chakraCost: 4,
+        name: "终极·音速风暴",
+        shortName: "音速风暴",
+        cutInText: "终极技 · 音速风暴！",
+        chakraCost: 3,
         cutInDuration: 0.65,
         duration: 1.38,
         color: "#38bdf8",
@@ -223,10 +223,10 @@
 
     flame_thunder: {
       id: "flame_thunder",
-      name: "炎雷忍者 · 赤焰",
-      badge: "焰",
+      name: "爆裂拳手 · 赤焰",
+      badge: "烈",
       portrait: "assets/char_flame_thunder.jpg",
-      title: "远程压场 · 雷电反手",
+      title: "远程压场 · 高压反手",
       maxHp: 1000,
       speedX: 330,
       speedY: 210,
@@ -237,7 +237,7 @@
         headband: "#dc2626",
         scarf: "#facc15",
       },
-      weapon: "kunai",
+      weapon: "glove",
 
       normalCombo: [
         {
@@ -310,10 +310,10 @@
         },
       ],
 
-      // 一技能：火遁·豪火龙爆（远程火球，命中或终点触发超大二次烈焰爆燃）
+      // 一技能：爆燃火弹（远程火球，命中或终点触发超大二次烈焰爆燃）
       skill1: {
-        name: "火遁 · 豪火龙爆",
-        shortName: "豪火龙爆",
+        name: "燃弹 · 街头爆燃弹",
+        shortName: "爆燃火弹",
         type: "projectile",
         cooldown: 7.5,
         chakraGainOnHit: 1,
@@ -352,10 +352,10 @@
         },
       },
 
-      // 二技能：雷遁·雷切突袭（短暂霸体蓄电 + 闪电高速突进 + 命中落雷追击）
+      // 二技能：高压冲拳（短暂霸体蓄电 + 闪电高速突进 + 命中落雷追击）
       skill2: {
-        name: "雷遁 · 雷切突袭",
-        shortName: "雷切突袭",
+        name: "电击 · 高压冲拳",
+        shortName: "高压冲拳",
         type: "lightning_charge",
         cooldown: 9,
         chakraGainOnHit: 1,
@@ -374,12 +374,12 @@
         vfx: { color: "#facc15", trailColor: "#fef08a" },
       },
 
-      // 奥义：天雷炼狱
+      // 终极技：霓虹雷狱（满 3 颗能量豆释放）
       ultimate: {
-        name: "奥义·天雷炼狱",
-        shortName: "天雷炼狱",
-        cutInText: "奥义 · 天雷炼狱！",
-        chakraCost: 4,
+        name: "终极·霓虹雷狱",
+        shortName: "霓虹雷狱",
+        cutInText: "终极技 · 霓虹雷狱！",
+        chakraCost: 3,
         cutInDuration: 0.65,
         duration: 1.4,
         color: "#f97316",
@@ -439,10 +439,10 @@
 
     shadow_fang: {
       id: "shadow_fang",
-      name: "暗影刺客 · 影牙",
-      badge: "影",
+      name: "夜行跑酷 · 影牙",
+      badge: "夜",
       portrait: "assets/char_shadow_fang.svg",
-      title: "极速连击 · 忍具牵制",
+      title: "极速连击 · 飞盘牵制",
       maxHp: 940,
       speedX: 370,
       speedY: 235,
@@ -453,7 +453,7 @@
         headband: "#7e22ce",
         scarf: "#a855f7",
       },
-      weapon: "kunai",
+      weapon: "dagger",
 
       normalCombo: [
         {
@@ -526,10 +526,10 @@
         },
       ],
 
-      // 一技能：影遁·瞬身背刺（短帧无敌化雾瞬移 + 现身双刃背刺，可反向位移拉扯）
+      // 一技能：幻影闪袭（短帧无敌瞬移 + 现身双刃背刺，可反向位移拉扯）
       skill1: {
-        name: "影遁 · 瞬身背刺",
-        shortName: "瞬身背刺",
+        name: "跑酷 · 幻影闪袭",
+        shortName: "幻影闪袭",
         type: "shadow_blink",
         cooldown: 7,
         chakraGainOnHit: 1,
@@ -549,10 +549,10 @@
         vfx: { color: "#c084fc", trailColor: "#f3e8ff" },
       },
 
-      // 二技能：暗器·三身位手里剑雨（向 3 个 Y 轴方向扇形齐射 3 枚手里剑，专克 Y 轴错位）
+      // 二技能：三向飞盘雨（向 3 个 Y 轴方向扇形齐射 3 枚霓虹飞盘，专克 Y 轴错位）
       skill2: {
-        name: "暗器 · 手里剑雨",
-        shortName: "手里剑雨",
+        name: "街具 · 霓虹飞盘雨",
+        shortName: "霓虹飞盘",
         type: "fan_projectiles",
         cooldown: 8,
         chakraGainOnHit: 1,
@@ -582,10 +582,10 @@
       },
 
       ultimate: {
-        name: "奥义·暗夜千影杀",
-        shortName: "暗夜千影",
-        cutInText: "奥义 · 暗夜千影杀！",
-        chakraCost: 4,
+        name: "终极·午夜连影",
+        shortName: "午夜连影",
+        cutInText: "终极技 · 午夜连影！",
+        chakraCost: 3,
         cutInDuration: 0.65,
         duration: 1.36,
         color: "#a855f7",
@@ -645,10 +645,10 @@
 
     iron_titan: {
       id: "iron_titan",
-      name: "岩拳武僧 · 磐岳",
-      badge: "磐",
+      name: "重装街霸 · 磐岳",
+      badge: "铁",
       portrait: "assets/char_iron_titan.svg",
-      title: "高血重击 · 范围震地",
+      title: "高血重击 · 裂地重砸",
       maxHp: 1120,
       speedX: 305,
       speedY: 198,
@@ -659,7 +659,7 @@
         headband: "#15803d",
         scarf: "#facc15",
       },
-      weapon: "katana",
+      weapon: "gauntlet",
 
       normalCombo: [
         {
@@ -732,9 +732,9 @@
         },
       ],
 
-      // 一技能：土遁·霸体裂地砸（霸体腾空前跃 + 落地三连岩柱冲击波）
+      // 一技能：重装·霸体裂地砸（霸体腾空前跃 + 落地三连路面碎岩冲击波）
       skill1: {
-        name: "土遁 · 霸体裂地砸",
+        name: "重装 · 霸体裂地砸",
         shortName: "裂地重砸",
         type: "leap_slam",
         cooldown: 8,
@@ -755,10 +755,10 @@
         vfx: { color: "#4ade80", trailColor: "#fef08a" },
       },
 
-      // 二技能：刚拳·磐石升龙破（极速升龙上勾挑飞 + 空中重劈砸地弹起）
+      // 二技能：街霸·钢铁升龙破（极速升龙上勾挑飞 + 空中重劈砸地弹起）
       skill2: {
-        name: "刚拳 · 磐石升龙破",
-        shortName: "磐石升龙",
+        name: "街霸 · 钢铁升龙破",
+        shortName: "钢铁升龙",
         type: "uppercut_rush",
         cooldown: 9,
         chakraGainOnHit: 1,
@@ -784,10 +784,10 @@
       },
 
       ultimate: {
-        name: "奥义·崩山裂地破",
-        shortName: "崩山裂地",
-        cutInText: "奥义 · 崩山裂地破！",
-        chakraCost: 4,
+        name: "终极·崩街震破",
+        shortName: "崩街震破",
+        cutInText: "终极技 · 崩街震破！",
+        chakraCost: 3,
         cutInDuration: 0.65,
         duration: 1.42,
         color: "#22c55e",

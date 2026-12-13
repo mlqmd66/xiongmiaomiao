@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>忍界决斗场 - 1v1 2.5D 格斗游戏模板</title>
+  <title>街头竞技场 - 1v1 2.5D 格斗对战</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
@@ -23,10 +23,10 @@
         <div class="hud-top">
           <!-- 1P 状态 -->
           <div class="fighter-hud p1">
-            <div class="portrait-box" id="p1Portrait">苍</div>
+            <div class="portrait-box" id="p1Portrait">风</div>
             <div class="bars-box">
               <div class="name-row">
-                <span class="fighter-name" id="p1Name">疾风剑客 · 苍岚</span>
+                <span class="fighter-name" id="p1Name">疾风滑手 · 苍岚</span>
                 <span class="sub-cd-badge" id="p1SubBadge">替身 就绪</span>
               </div>
               <div class="hp-bar-bg">
@@ -35,9 +35,8 @@
                 <span class="hp-text" id="p1HpText">1000 / 1000</span>
               </div>
               <div class="chakra-row">
-                <span class="chakra-label">奥义点</span>
+                <span class="chakra-label">能量豆</span>
                 <div class="chakra-orbs" id="p1ChakraOrbs">
-                  <span class="orb"></span>
                   <span class="orb"></span>
                   <span class="orb"></span>
                   <span class="orb"></span>
@@ -58,7 +57,7 @@
             <div class="bars-box">
               <div class="name-row">
                 <span class="sub-cd-badge" id="p2SubBadge">替身 就绪</span>
-                <span class="fighter-name" id="p2Name">炎雷忍者 · 赤焰</span>
+                <span class="fighter-name" id="p2Name">爆裂拳手 · 赤焰</span>
               </div>
               <div class="hp-bar-bg">
                 <div class="hp-bar-trail" id="p2HpTrail"></div>
@@ -71,12 +70,11 @@
                   <span class="orb"></span>
                   <span class="orb"></span>
                   <span class="orb"></span>
-                  <span class="orb"></span>
                 </div>
-                <span class="chakra-label">奥义点</span>
+                <span class="chakra-label">能量豆</span>
               </div>
             </div>
-            <div class="portrait-box" id="p2Portrait">焰</div>
+            <div class="portrait-box" id="p2Portrait">烈</div>
           </div>
         </div>
 
@@ -91,12 +89,12 @@
             </div>
             <div class="skill-slot scroll" id="p1ScrollSlot">
               <div class="skill-key">L</div>
-              <div class="skill-name" id="p1ScrollName">雷电</div>
+              <div class="skill-name" id="p1ScrollName">雷塔</div>
               <div class="skill-cd-mask" id="p1ScrollMask"></div>
             </div>
             <div class="skill-slot summon" id="p1SummonSlot">
               <div class="skill-key">Space</div>
-              <div class="skill-name"><span class="sm-title" id="p1SummonName">蛤蟆</span><span id="p1SummonCharges">3</span></div>
+              <div class="skill-name"><span class="sm-title" id="p1SummonName">斗蛙</span><span id="p1SummonCharges">3</span></div>
               <div class="skill-cd-mask" id="p1SummonMask"></div>
             </div>
             <div class="skill-slot" id="p1Skill1Slot">
@@ -111,7 +109,7 @@
             </div>
             <div class="skill-slot ult" id="p1UltSlot">
               <div class="skill-key">O</div>
-              <div class="skill-name" id="p1UltName">奥义</div>
+              <div class="skill-name" id="p1UltName">大招</div>
               <div class="skill-cd-mask" id="p1UltMask"></div>
             </div>
           </div>
@@ -120,7 +118,7 @@
           <div class="skill-dock p2">
             <div class="skill-slot ult" id="p2UltSlot">
               <div class="skill-key">.</div>
-              <div class="skill-name" id="p2UltName">奥义</div>
+              <div class="skill-name" id="p2UltName">大招</div>
               <div class="skill-cd-mask" id="p2UltMask"></div>
             </div>
             <div class="skill-slot" id="p2Skill2Slot">
@@ -135,12 +133,12 @@
             </div>
             <div class="skill-slot summon" id="p2SummonSlot">
               <div class="skill-key">Num0</div>
-              <div class="skill-name"><span class="sm-title" id="p2SummonName">蛤蟆</span><span id="p2SummonCharges">3</span></div>
+              <div class="skill-name"><span class="sm-title" id="p2SummonName">斗蛙</span><span id="p2SummonCharges">3</span></div>
               <div class="skill-cd-mask" id="p2SummonMask"></div>
             </div>
             <div class="skill-slot scroll" id="p2ScrollSlot">
               <div class="skill-key">Num3</div>
-              <div class="skill-name" id="p2ScrollName">雷电</div>
+              <div class="skill-name" id="p2ScrollName">雷塔</div>
               <div class="skill-cd-mask" id="p2ScrollMask"></div>
             </div>
             <div class="skill-slot sub" id="p2SubSlot">
@@ -156,24 +154,24 @@
           <div class="cover-vignette"></div>
 
           <div class="cover-top-strip">
-            <span class="cover-pill"><span class="live-dot"></span>LIVE ARENA · 月夜决斗场实景</span>
+            <span class="cover-pill"><span class="live-dot"></span>LIVE ARENA · 霓虹街头竞技场</span>
             <div class="cover-versus-tags">
-              <span class="vs-chip p1">实时演示对战</span>
+              <span class="vs-chip p1">实时街头对决</span>
             </div>
           </div>
 
           <div class="cover-console-layout">
             <div class="cover-title-block">
-              <div class="cover-kicker">SHINOBI 1V1 DUEL ARENA</div>
+              <div class="cover-kicker">STREET ARENA · 1V1 BRAWL</div>
               <div class="cover-title-wrap">
-                <span class="cover-seal">忍</span>
-                <h2 class="cover-title" data-text="忍界决斗场">忍界决斗场</h2>
+                <span class="cover-seal">斗</span>
+                <h2 class="cover-title" data-text="街头竞技场">街头竞技场</h2>
               </div>
               <div class="cover-features">
                 <span>2.5D 三身位博弈</span>
-                <span>4 忍者 8 差异技能</span>
-                <span>密卷 + 3 顺序通灵</span>
-                <span>跨设备 1v1 联机</span>
+                <span>4 斗士 8 差异技能</span>
+                <span>道具 + 3 顺序宠物</span>
+                <span>3 能量豆极限反打</span>
               </div>
             </div>
 
@@ -235,9 +233,9 @@
             </div>
 
             <div class="cs-prep-tabs" id="csPrepTabs">
-              <button type="button" class="prep-tab active" data-prep-tab="char">1. 选忍者</button>
-              <button type="button" class="prep-tab" data-prep-tab="scroll">2. 选密卷</button>
-              <button type="button" class="prep-tab" data-prep-tab="summon">3. 选通灵 ×3</button>
+              <button type="button" class="prep-tab active" data-prep-tab="char">1. 选斗士</button>
+              <button type="button" class="prep-tab" data-prep-tab="scroll">2. 选道具</button>
+              <button type="button" class="prep-tab" data-prep-tab="summon">3. 选宠物 ×3</button>
             </div>
           </div>
 
@@ -246,14 +244,14 @@
             <div class="cs-hero-spacer"></div>
             <div class="cs-hero-info">
               <div class="cs-hero-badge-row">
-                <span class="cs-self-pill" id="csSelfPill">1P 出战忍者</span>
+                <span class="cs-self-pill" id="csSelfPill">1P 出战斗士</span>
                 <span class="cs-vs-mystery">VS 神秘对手 (?)</span>
               </div>
               <div class="cs-hero-name-row">
-                <div class="cs-emblem" id="csHeroBadge">苍</div>
+                <div class="cs-emblem" id="csHeroBadge">风</div>
                 <div>
-                  <h3 class="cs-hero-name" id="csHeroName">疾风剑客 · 苍岚</h3>
-                  <div class="cs-tagline" id="csHeroTag">高速突进 · 风刃连斩</div>
+                  <h3 class="cs-hero-name" id="csHeroName">疾风滑手 · 苍岚</h3>
+                  <div class="cs-tagline" id="csHeroTag">街区速攻 · 音速二连斩</div>
                 </div>
               </div>
               <div class="cs-stats" id="csHeroStats"></div>
@@ -309,19 +307,19 @@
               <span class="t-mask" id="touchSubMask"></span>
             </button>
             <button type="button" class="touch-btn scroll" id="touchBtnScroll">
-              <span class="t-label">密卷</span>
-              <span class="t-subtag" id="touchScrollName">雷电</span>
+              <span class="t-label">道具</span>
+              <span class="t-subtag" id="touchScrollName">雷塔</span>
               <span class="t-mask" id="touchScrollMask"></span>
             </button>
             <button type="button" class="touch-btn summon" id="touchBtnSummon">
-              <span class="t-label" id="touchSummonName">蛤蟆</span>
+              <span class="t-label" id="touchSummonName">斗蛙</span>
               <span class="t-charges" id="touchSummonCharges">×3</span>
               <span class="t-mask" id="touchSummonMask"></span>
             </button>
 
-            <!-- 内弧：一技能 -> 二技能 -> 奥义 + 右下普攻大键 -->
+            <!-- 内弧：一技能 -> 二技能 -> 大招 + 右下普攻大键 -->
             <button type="button" class="touch-btn ult" id="touchBtnUlt">
-              <span class="t-label" id="touchUltName">奥义</span>
+              <span class="t-label" id="touchUltName">大招</span>
               <span class="t-mask" id="touchUltMask"></span>
             </button>
             <button type="button" class="touch-btn skill2" id="touchBtnSkill2">
@@ -403,7 +401,7 @@
               <div class="settings-label">对局与备战</div>
               <div class="settings-grid-2">
                 <button id="btnOnlineLobby" class="btn-tool online-btn settings-btn">联机对战大厅</button>
-                <button id="btnCharSelect" class="btn-tool settings-btn">换角色 / 密卷 / 通灵</button>
+                <button id="btnCharSelect" class="btn-tool settings-btn">换斗士 / 道具 / 宠物</button>
                 <button id="btnRestart" class="btn-tool settings-btn">重新开局 (R)</button>
                 <button id="btnPause" class="btn-tool settings-btn">暂停 (P)</button>
                 <button id="btnBackToCover" class="btn-tool settings-btn settings-span-2">返回主菜单</button>
@@ -411,8 +409,8 @@
             </div>
 
             <div class="settings-keyguide">
-              <div><strong>1P</strong>：<kbd>WASD</kbd> 移 · <kbd>J</kbd> 普攻 · <kbd>U</kbd>/<kbd>I</kbd> 技能 · <kbd>O</kbd> 奥义 · <kbd>K</kbd> 替身 · <kbd>L</kbd> 密卷 · <kbd>Space</kbd> 通灵</div>
-              <div><strong>2P</strong>：<kbd>↑↓←→</kbd> 移 · <kbd>N</kbd> 普攻 · <kbd>M</kbd>/<kbd>,</kbd> 技能 · <kbd>.</kbd> 奥义 · <kbd>/</kbd> 替身 · <kbd>'</kbd> 密卷 · <kbd>RShift</kbd> 通灵</div>
+              <div><strong>1P</strong>：<kbd>WASD</kbd> 移 · <kbd>J</kbd> 普攻 · <kbd>U</kbd>/<kbd>I</kbd> 技能 · <kbd>O</kbd> 大招 · <kbd>K</kbd> 替身 · <kbd>L</kbd> 道具 · <kbd>Space</kbd> 宠物</div>
+              <div><strong>2P</strong>：<kbd>↑↓←→</kbd> 移 · <kbd>N</kbd> 普攻 · <kbd>M</kbd>/<kbd>,</kbd> 技能 · <kbd>.</kbd> 大招 · <kbd>/</kbd> 替身 · <kbd>'</kbd> 道具 · <kbd>RShift</kbd> 宠物</div>
             </div>
 
             <div class="overlay-actions">
@@ -424,9 +422,9 @@
         <!-- 胜负/暂停覆盖层 -->
         <div class="overlay hidden" id="gameOverlay">
           <div class="overlay-card">
-            <div class="overlay-subtitle" id="overlaySubtitle">DUEL RESULT</div>
+            <div class="overlay-subtitle" id="overlaySubtitle">ARENA RESULT</div>
             <h2 id="overlayTitle">K.O.</h2>
-            <p id="overlayDesc">疾风剑客 · 苍岚 获胜！</p>
+            <p id="overlayDesc">疾风滑手 · 苍岚 获胜！</p>
             <div class="overlay-actions">
               <button id="btnOverlayResume" class="btn-overlay hidden">继续战斗</button>
               <button id="btnOverlayRestart" class="btn-overlay primary">再来一局 (R)</button>
