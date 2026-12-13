@@ -16,15 +16,7 @@
       this.height = canvas.height;
       this.envTime = 0;
 
-      // 古早 16-bit 街机真像素离屏缓冲（400×207 渲染后 3× 硬边放大，彻底消除矢量平滑感）
-      this.pixelScale = 3;
-      this.pixelCanvas = document.createElement("canvas");
-      this.pixelCanvas.width = Math.round(this.width / this.pixelScale);
-      this.pixelCanvas.height = Math.round(this.height / this.pixelScale);
-      this.pctx = this.pixelCanvas.getContext("2d");
-      this.pctx.imageSmoothingEnabled = false;
-
-      // 实时飘动的黄昏尘埃与街灯暖光微粒
+      // 实时飘动的黄昏尘埃与街灯暖光微粒（全分辨率锐利渲染，绝不降分辨率糊屏）
       this.ambientMotes = [];
       for (let i = 0; i < 24; i++) {
         this.ambientMotes.push({
@@ -74,71 +66,8 @@
       const clampedCamY = Math.max(0, Math.min(Math.max(0, worldH - viewH), rawCamY));
 
       ctx.clearRect(0, 0, this.width, this.height);
-      ctx.imageSmoothingEnabled = false;
 
-      // ===== 1. 在低分辨率 16-bit 离屏像素画布中绘制整个 2.5D 战斗世界 =====
-      const pctx = this.pctx;
-      const pw = this.pixelCanvas.width;
-      const ph = this.pixelCanvas.height;
-      const invScale = 1 / this.pixelScale;
-
-      pctx.clearRect(0, 0, pw, ph);
-      pctx.imageSmoothingEnabled = false;
-      pctx.save();
-      pctx.scale(invScale, invScale);
-      if (maskW > 0) {
-        pctx.beginPath();
-        pctx.rect(maskW, 0, activeW, this.height);
-        pctx.clip();
-      }
-      pctx.translate(maskW, 0);
-      pctx.scale(cam.zoom, cam.zoom);
-      pctx.translate(-clampedCamX, -clampedCamY);
-
-      // 背景与古早 90s 街机老街地板（3 身位 Y 轴）
-      this._drawArenaBackground(pctx, game, worldW, worldH);
-
-      // 地面光环与残影
-      this._drawGroundRings(pctx, game.effects.rings);
-      this._drawAfterimages(pctx, game.effects.afterimages);
-
-      // 收集并按 Y 纵深排序渲染实体（斗士 + 飞行道具 + 脱身警示桶 + 宠物 + 岩柱）
-      const drawables = [];
-      for (const f of game.fighters) {
-        drawables.push({ y: f.y, draw: () => this._drawFighter(pctx, f, game.showHitboxes) });
-      }
-      for (const p of game.projectiles) {
-        drawables.push({ y: p.y, draw: () => this._drawProjectile(pctx, p, game.showHitboxes) });
-      }
-      for (const decoy of game.effects.decoys) {
-        drawables.push({ y: decoy.y, draw: () => this._drawDecoy(pctx, decoy) });
-      }
-      for (const pet of game.effects.pets) {
-        drawables.push({ y: pet.y - 1, draw: () => this._drawPetAttack(pctx, pet) });
-      }
-      for (const pl of game.effects.pillars) {
-        drawables.push({ y: pl.y, draw: () => this._drawRockPillar(pctx, pl) });
-      }
-
-      drawables.sort((a, b) => a.y - b.y);
-      for (const item of drawables) {
-        item.draw();
-      }
-
-      // 落雷、斩击弧光、命中爆裂星光、粒子与暖光微尘
-      this._drawLightningBolts(pctx, game.effects.bolts);
-      this._drawSlashes(pctx, game.effects.slashes);
-      this._drawImpactFlashes(pctx, game.effects.impactFlashes);
-      this._drawParticles(pctx, game.effects.particles);
-      this._drawAmbientForeground(pctx, worldW, worldH);
-
-      pctx.restore();
-
-      // 将 16-bit 离屏像素缓冲硬边 3× 放大贴回主画布（零模糊纯像素颗粒！）
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(this.pixelCanvas, 0, 0, this.width, this.height);
-
-      // 伤害飘字在主画布清晰绘制（保证中文与数字锐利可读，带古早硬阴影）
+      // ===== 1. 原生高清 1200×620 锐利渲染整个 2.5D 古早像素世界（无低分缩放大糊）=====
       ctx.save();
       if (maskW > 0) {
         ctx.beginPath();
@@ -147,8 +76,46 @@
       }
       ctx.translate(maskW, 0);
       ctx.scale(cam.zoom, cam.zoom);
-      ctx.translate(-clampedCamX, -clampedCamY);
+      ctx.translate(-Math.round(clampedCamX), -Math.round(clampedCamY));
+
+      // 背景与古早 90s 街机老街地板（3 身位 Y 轴）
+      this._drawArenaBackground(ctx, game, worldW, worldH);
+
+      // 地面光环与残影
+      this._drawGroundRings(ctx, game.effects.rings);
+      this._drawAfterimages(ctx, game.effects.afterimages);
+
+      // 收集并按 Y 纵深排序渲染实体（斗士 + 飞行道具 + 脱身警示桶 + 宠物 + 岩柱）
+      const drawables = [];
+      for (const f of game.fighters) {
+        drawables.push({ y: f.y, draw: () => this._drawFighter(ctx, f, game.showHitboxes) });
+      }
+      for (const p of game.projectiles) {
+        drawables.push({ y: p.y, draw: () => this._drawProjectile(ctx, p, game.showHitboxes) });
+      }
+      for (const decoy of game.effects.decoys) {
+        drawables.push({ y: decoy.y, draw: () => this._drawDecoy(ctx, decoy) });
+      }
+      for (const pet of game.effects.pets) {
+        drawables.push({ y: pet.y - 1, draw: () => this._drawPetAttack(ctx, pet) });
+      }
+      for (const pl of game.effects.pillars) {
+        drawables.push({ y: pl.y, draw: () => this._drawRockPillar(ctx, pl) });
+      }
+
+      drawables.sort((a, b) => a.y - b.y);
+      for (const item of drawables) {
+        item.draw();
+      }
+
+      // 落雷、斩击弧光、命中爆裂星光、粒子、暖光微尘与伤害飘字
+      this._drawLightningBolts(ctx, game.effects.bolts);
+      this._drawSlashes(ctx, game.effects.slashes);
+      this._drawImpactFlashes(ctx, game.effects.impactFlashes);
+      this._drawParticles(ctx, game.effects.particles);
+      this._drawAmbientForeground(ctx, worldW, worldH);
       this._drawFloatingTexts(ctx, game.effects.floatingTexts);
+
       ctx.restore();
 
       // ===== 左右黑边遮罩（古早街机框感，硬边暗色双线框）=====
@@ -166,9 +133,9 @@
         ctx.restore();
       }
 
-      // 极轻复古 CRT 街机扫描线纹理（保留高清晰度同时拉满古早怀旧感）
+      // 超轻细腻复古扫线（保持画面通透明亮、不发灰不发糊）
       ctx.save();
-      ctx.fillStyle = "rgba(12, 6, 18, 0.09)";
+      ctx.fillStyle = "rgba(12, 6, 18, 0.045)";
       for (let sy = 0; sy < this.height; sy += 4) {
         ctx.fillRect(0, sy, this.width, 1);
       }
@@ -891,138 +858,207 @@
 
       const bodyColor = fighter.hitFlashTimer > 0 ? "#ffffff" : colors.secondary;
       const trimColor = fighter.hitFlashTimer > 0 ? "#ffffff" : colors.primary;
+      const ink = "#160d1f";
+      const charId = fighter.config.id;
 
-      // 街头外套飘带 / 卫衣帽绳（随动作速度和朝向摆动）
+      // 街头外套飘带 / 卫衣帽绳（带复古深色像素描边，轮廓锐利）
       const scarfWave = Math.sin(fighter.animTime * (isAttacking ? 24 : 14)) * (isAttacking ? 10 : 6);
-      ctx.strokeStyle = colors.scarf;
-      ctx.lineWidth = 5;
-      ctx.lineCap = "round";
+      ctx.lineCap = "square";
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 8;
       ctx.beginPath();
       ctx.moveTo(-8, -58);
       ctx.quadraticCurveTo(-24, -54 + scarfWave, -38, -44 + scarfWave * 1.3);
       ctx.stroke();
+      ctx.strokeStyle = colors.scarf;
+      ctx.lineWidth = 4;
+      ctx.stroke();
 
-      // 后手臂（增强立体前后层次）
-      ctx.strokeStyle = bodyColor;
-      ctx.lineWidth = 7.5;
+      // 后手臂（深色硬描边 + 夹克袖 + 护腕拳头）
+      ctx.lineCap = "round";
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 11.5;
       ctx.beginPath();
       ctx.moveTo(-6, -55);
       ctx.lineTo(backArmX, backArmY);
       ctx.stroke();
+      ctx.strokeStyle = bodyColor;
+      ctx.lineWidth = 7;
+      ctx.stroke();
       ctx.fillStyle = trimColor;
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(backArmX, backArmY, 5, 0, Math.PI * 2);
+      ctx.arc(backArmX, backArmY, 5.5, 0, Math.PI * 2);
       ctx.fill();
+      ctx.stroke();
 
-      // 双腿（工装运动裤 + 膝盖动态屈伸）
-      ctx.strokeStyle = "#181d2b";
-      ctx.lineWidth = 10;
+      // 双腿（工装运动裤 + 锐利描边）
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 14;
       ctx.beginPath();
       ctx.moveTo(-5, -30);
       ctx.lineTo(backLegX, backLegY);
       ctx.moveTo(5, -30);
       ctx.lineTo(frontLegX, frontLegY);
       ctx.stroke();
+      ctx.strokeStyle = "#242236";
+      ctx.lineWidth = 9.5;
+      ctx.stroke();
 
-      // 街头高亮运动鞋
-      ctx.fillStyle = trimColor;
-      ctx.fillRect(backLegX - 6, backLegY - 3, 13, 6);
-      ctx.fillRect(frontLegX - 5, frontLegY - 3, 13, 6);
-      ctx.fillStyle = "#f8fafc";
-      ctx.fillRect(backLegX - 6, backLegY + 2, 13, 2);
-      ctx.fillRect(frontLegX - 5, frontLegY + 2, 13, 2);
+      // 复古高帮球鞋（深色描边 + 主色鞋面 + 米白鞋底）
+      const drawShoe = (lx, ly) => {
+        ctx.fillStyle = ink;
+        ctx.fillRect(lx - 7, ly - 5, 16, 10);
+        ctx.fillStyle = trimColor;
+        ctx.fillRect(lx - 5, ly - 3, 12, 5);
+        ctx.fillStyle = "#fff5dc";
+        ctx.fillRect(lx - 5, ly + 2, 12, 2);
+      };
+      drawShoe(backLegX, backLegY);
+      drawShoe(frontLegX + 1, frontLegY);
 
-      // 街头机能夹克 / 卫衣躯干
+      // 街头夹克 / 卫衣躯干（硬边像素方肩 + 深色描边 + 高光色块）
+      ctx.fillStyle = ink;
+      ctx.fillRect(-17, -66, 34, 40);
       ctx.fillStyle = bodyColor;
-      ctx.beginPath();
-      ctx.roundRect(-15, -64, 30, 36, 9);
-      ctx.fill();
-
-      // 夹克反光拉链条与街头斜纹徽带
+      ctx.fillRect(-15, -64, 30, 36);
+      // 左肩高光块（复古 2-tone 阶梯受光）
+      ctx.fillStyle = "rgba(255, 245, 220, 0.16)";
+      ctx.fillRect(-15, -64, 12, 16);
+      // 夹克腰带与拉链高光条
       ctx.fillStyle = trimColor;
       ctx.fillRect(-15, -42, 30, 6);
       ctx.fillStyle = colors.accent;
       ctx.fillRect(2, -62, 4, 30);
+      ctx.fillStyle = "#fff8e6";
+      ctx.fillRect(3, -62, 2, 14);
 
-      // 头部
-      ctx.fillStyle = fighter.hitFlashTimer > 0 ? "#ffffff" : "#fde2c4";
-      ctx.beginPath();
-      ctx.arc(0, -76, 13, 0, Math.PI * 2);
-      ctx.fill();
+      // 头部（硬描边 + 暖色街机肤色 + 下颌阴影）
+      ctx.fillStyle = ink;
+      ctx.fillRect(-14, -90, 28, 26);
+      ctx.fillStyle = fighter.hitFlashTimer > 0 ? "#ffffff" : "#f7d4ae";
+      ctx.fillRect(-12, -88, 24, 22);
+      ctx.fillStyle = fighter.hitFlashTimer > 0 ? "#ffffff" : "#d99f77";
+      ctx.fillRect(-12, -72, 10, 6);
 
-      // 街头棒球帽 / 潮流短发 + 霓虹运动护目镜
-      ctx.fillStyle = "#0f172a";
-      ctx.beginPath();
-      ctx.arc(-2, -80, 13, Math.PI, Math.PI * 2);
-      ctx.lineTo(11, -84);
-      ctx.lineTo(-14, -84);
-      ctx.fill();
+      // 四角色专属古早街机发型 / 头饰（一眼区分四位斗士！）
+      if (charId === "flame_thunder") {
+        // 赤焰：KOF 经典烈焰刺猬头 + 锐利金瞳
+        ctx.fillStyle = ink;
+        ctx.fillRect(-15, -96, 30, 12);
+        ctx.fillStyle = "#c9382b";
+        ctx.fillRect(-13, -94, 26, 9);
+        ctx.fillStyle = "#f2be49";
+        ctx.fillRect(-7, -97, 8, 5);
+        ctx.fillRect(3, -95, 7, 4);
+        ctx.fillStyle = ink;
+        ctx.fillRect(2, -81, 10, 5);
+        ctx.fillStyle = "#fff0a8";
+        ctx.fillRect(4, -80, 6, 3);
+      } else if (charId === "shadow_fang") {
+        // 影牙：街头兜帽 + 面罩 + 玫瑰紫眼瞳
+        ctx.fillStyle = ink;
+        ctx.fillRect(-16, -93, 32, 28);
+        ctx.fillStyle = "#522570";
+        ctx.fillRect(-14, -91, 28, 24);
+        ctx.fillStyle = "#160d1f";
+        ctx.fillRect(-6, -86, 18, 16);
+        ctx.fillStyle = "#d8a484";
+        ctx.fillRect(-2, -83, 14, 7);
+        ctx.fillStyle = "#fff7e8";
+        ctx.fillRect(4, -81, 6, 3);
+        ctx.fillStyle = "#f0a6d4";
+        ctx.fillRect(2, -74, 10, 3);
+      } else if (charId === "iron_titan") {
+        // 磐岳：重装平头绿莫西干 + 黄铜墨镜 + 山羊胡
+        ctx.fillStyle = ink;
+        ctx.fillRect(-14, -96, 28, 11);
+        ctx.fillStyle = "#4aa353";
+        ctx.fillRect(-10, -94, 20, 6);
+        ctx.fillStyle = ink;
+        ctx.fillRect(1, -82, 13, 6);
+        ctx.fillStyle = "#f2be49";
+        ctx.fillRect(3, -81, 9, 4);
+        ctx.fillStyle = "#fff0a8";
+        ctx.fillRect(4, -81, 4, 2);
+        ctx.fillStyle = ink;
+        ctx.fillRect(3, -71, 8, 5);
+      } else {
+        // 苍岚：反戴复古棒球帽 + 霓虹青墨镜
+        ctx.fillStyle = ink;
+        ctx.fillRect(-20, -93, 34, 12);
+        ctx.fillStyle = colors.headband;
+        ctx.fillRect(-12, -91, 24, 8);
+        ctx.fillStyle = "#cceef0";
+        ctx.fillRect(-8, -90, 14, 3);
+        ctx.fillStyle = "#f2c155";
+        ctx.fillRect(-19, -86, 9, 3);
+        ctx.fillStyle = ink;
+        ctx.fillRect(1, -81, 13, 6);
+        ctx.fillStyle = colors.accent;
+        ctx.fillRect(3, -80, 9, 4);
+        ctx.fillStyle = "#fff8e6";
+        ctx.fillRect(4, -80, 4, 2);
+      }
 
-      // 街头帽檐 / 潮流头带
-      ctx.fillStyle = colors.headband;
-      ctx.fillRect(-13, -86, 28, 6);
-      ctx.fillRect(8, -83, 10, 3);
-
-      // 街头反光墨镜 / 锐利眼神
-      ctx.fillStyle = colors.accent;
-      ctx.fillRect(3, -78, 9, 4);
-
-      // 前手臂与武器姿态
-      ctx.strokeStyle = bodyColor;
-      ctx.lineWidth = 8.5;
+      // 前手臂（深色描边 + 夹克袖）
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 12.5;
       ctx.beginPath();
       ctx.moveTo(6, -55);
       ctx.lineTo(frontArmX, frontArmY);
       ctx.stroke();
+      ctx.strokeStyle = bodyColor;
+      ctx.lineWidth = 8;
+      ctx.stroke();
 
-      // 武器绘制（霓虹球棒 / 爆裂拳套 / 双刃短棍 / 重装铁拳，随 weaponAngle 真实挥动）
+      // 武器绘制（复古描边球棒 / 拳套 / 双刃 / 重装铁拳，随 weaponAngle 真实挥动）
       ctx.save();
       ctx.translate(frontArmX, frontArmY);
       ctx.rotate(weaponAngle);
       if (fighter.config.weapon === "bat") {
-        ctx.strokeStyle = colors.accent;
-        ctx.lineWidth = isAttacking ? 6.5 : 4.5;
-        ctx.beginPath();
-        ctx.moveTo(-2, 0);
-        ctx.lineTo(isAttacking ? 36 : 24, 0);
-        ctx.stroke();
-        ctx.strokeStyle = colors.primary;
+        const len = isAttacking ? 36 : 24;
+        ctx.fillStyle = ink;
+        ctx.fillRect(-4, -5, len + 6, 10);
+        ctx.fillStyle = colors.accent;
+        ctx.fillRect(-2, -3, len + 2, 6);
+        ctx.fillStyle = "#fff8e6";
+        ctx.fillRect(4, -2, len - 6, 2);
+      } else if (fighter.config.weapon === "glove" || fighter.config.weapon === "gauntlet") {
+        const rad = isAttacking ? 12 : 8.5;
+        ctx.fillStyle = trimColor;
+        ctx.strokeStyle = ink;
         ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.moveTo(10, 0);
-        ctx.lineTo(isAttacking ? 34 : 22, 0);
-        ctx.stroke();
-      } else if (fighter.config.weapon === "glove" || fighter.config.weapon === "gauntlet") {
-        ctx.fillStyle = trimColor;
-        ctx.beginPath();
-        ctx.arc(5, 0, isAttacking ? 11.5 : 8, 0, Math.PI * 2);
+        ctx.arc(5, 0, rad, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = colors.accent;
-        ctx.lineWidth = 2.2;
         ctx.stroke();
+        ctx.fillStyle = colors.accent;
+        ctx.fillRect(4, -rad * 0.55, rad * 0.7, rad * 0.45);
       } else {
         ctx.fillStyle = colors.accent;
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.moveTo(22, 0);
-        ctx.lineTo(3, -6);
-        ctx.lineTo(3, 6);
+        ctx.moveTo(24, 0);
+        ctx.lineTo(3, -7);
+        ctx.lineTo(3, 7);
         ctx.closePath();
         ctx.fill();
+        ctx.stroke();
       }
-      // 技能前摇武器/拳头蓄力亮点（清晰提示技能出手）
+      // 技能前摇武器/拳头蓄力亮点（十字像素星芒）
       if (isWindupGlint) {
-        ctx.fillStyle = "#ffffff";
-        ctx.shadowColor = colors.primary;
-        ctx.shadowBlur = 16;
-        ctx.beginPath();
-        ctx.arc(8, 0, 7, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillStyle = "#fff8e6";
+        ctx.fillRect(2, -2, 14, 4);
+        ctx.fillRect(7, -7, 4, 14);
       }
       ctx.restore();
 
       // 护盾药剂金色霸体光圈
       if (fighter.superArmorTimer > 0) {
-        ctx.strokeStyle = "rgba(251, 191, 36, 0.9)";
+        ctx.strokeStyle = "rgba(255, 224, 125, 0.92)";
         ctx.lineWidth = 3.5;
         ctx.beginPath();
         ctx.ellipse(0, -44, 34, 48, 0, 0, Math.PI * 2);
@@ -1040,12 +1076,14 @@
 
       ctx.restore();
 
-      // 头顶简短状态标签（P1 / P2）
+      // 头顶复古像素标牌（P1 / P2，硬阴影）
       ctx.save();
-      ctx.font = "bold 11px sans-serif";
+      ctx.font = '900 12px "Consolas", "Courier New", monospace';
       ctx.textAlign = "center";
-      ctx.fillStyle = fighter.slot === "p1" ? "#7dd3fc" : "#fdba74";
-      ctx.fillText(fighter.slot.toUpperCase(), screenX, screenY - 98);
+      ctx.fillStyle = "#120918";
+      ctx.fillText(fighter.slot.toUpperCase(), Math.round(screenX) + 2, Math.round(screenY - 100) + 2);
+      ctx.fillStyle = fighter.slot === "p1" ? "#8be3f5" : "#ffd27d";
+      ctx.fillText(fighter.slot.toUpperCase(), Math.round(screenX), Math.round(screenY - 100));
       ctx.restore();
 
       // 调试判定框层（按 H 开启：绿=受击框、红=攻击判定框）
@@ -1476,10 +1514,16 @@
         const alpha = Math.max(0, p.life / p.maxLife);
         ctx.save();
         ctx.globalAlpha = p.isSmoke ? alpha * 0.65 : alpha;
+        const sz = Math.max(2, Math.round(p.size * 2 * (p.isSmoke ? 1.4 - alpha * 0.4 : alpha)));
+        const px = Math.round(p.x - sz * 0.5);
+        const py = Math.round(p.y - p.z - sz * 0.5);
+        // 复古锐利方块像素火花（带深色边，清晰不糊）
+        if (!p.isSmoke && sz >= 4) {
+          ctx.fillStyle = "#160d1f";
+          ctx.fillRect(px - 1, py - 1, sz + 2, sz + 2);
+        }
         ctx.fillStyle = p.color;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y - p.z, p.size * (p.isSmoke ? 1.4 - alpha * 0.4 : alpha), 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillRect(px, py, sz, sz);
         ctx.restore();
       }
     }
