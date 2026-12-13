@@ -49,7 +49,7 @@
       summonMaxCharges: 3,       // 每局通灵最多 3 次（类火影手游 3 通灵槽）
       wakeupDuration: 0.55,      // 倒地躺地时间
       wakeupInvulnDuration: 0.85,// 起身无敌时间
-      protectionThreshold: 360,  // 单套连招伤害保护阈值（防止无限连）
+      protectionThreshold: 240,  // 单套连招伤害保护阈值（适配 60 秒对局节奏，防一套秒杀）
       comboTimeout: 1.5,         // 连击计数保持时间
       pushboxHalfWidth: 28,      // 实体碰撞体积 X 半宽（双人最小水平间距 56px）
       pushboxHalfDepthY: 16,     // 实体碰撞体积 Y 半厚（同身位贴身不可穿模，错开 1 身位可绕行）
@@ -105,7 +105,7 @@
         duration: 0.28,
         startup: 0.08,
         activeEnd: 0.2,
-        damage: 70,
+        damage: 45,
         hitstun: 0.46,
         knockbackX: 120,
         launchZ: 380,
@@ -143,7 +143,7 @@
         startup: 0.06,
         activeEnd: 0.24,
         speedBoostDuration: 2.5,
-        damage: 64,
+        damage: 42,
         hitstun: 0.44,
         knockbackX: 185,
         launchZ: 340,
@@ -171,7 +171,7 @@
         duration: 0.34,
         startup: 0.1,
         activeEnd: 0.28,
-        damage: 106,
+        damage: 68,
         hitstun: 0.52,
         knockbackX: 280,
         launchZ: 510,
@@ -203,7 +203,7 @@
           depthY: 62,
           minZ: -10,
           maxZ: 140,
-          damage: 96,
+          damage: 62,
           hitstun: 0.48,
           knockbackX: 220,
           launchZ: 420,
@@ -230,7 +230,7 @@
         duration: 0.36,
         startup: 0.1,
         activeEnd: 0.3,
-        damage: 112,
+        damage: 72,
         hitstun: 0.54,
         knockbackX: 200,
         launchZ: 390,
@@ -254,7 +254,7 @@
         duration: 0.34,
         startup: 0.08,
         activeEnd: 0.26,
-        damage: 116,
+        damage: 75,
         hitstun: 0.52,
         knockbackX: 250,
         launchZ: 480,

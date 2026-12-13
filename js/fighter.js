@@ -982,8 +982,8 @@
         this.y,
         this.z,
         `-${hitInfo.damage}`,
-        hitInfo.damage >= 100 ? "#fb7185" : "#fef08a",
-        hitInfo.damage >= 100 ? 1.25 : 1.0
+        hitInfo.damage >= 65 ? "#fb7185" : "#fef08a",
+        hitInfo.damage >= 65 ? 1.25 : 1.0
       );
 
       // 击杀判定

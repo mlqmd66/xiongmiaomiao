@@ -39,7 +39,7 @@
       // 受击时延时判断是否交替身反打
       if (self.canSubstitute()) {
         this.subDelayTimer += dt;
-        if (this.subDelayTimer > 0.45 && (self.comboDamageTaken >= 110 || Math.random() < 0.03)) {
+        if (this.subDelayTimer > 0.45 && (self.comboDamageTaken >= 75 || Math.random() < 0.03)) {
           cmd.sub = true;
           this.subDelayTimer = 0;
           return cmd;

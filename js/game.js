@@ -1203,7 +1203,7 @@
         this.hitstopTimer = Math.max(this.hitstopTimer, hitInfo.hitstop || 0);
         this.effects.addShake(hitInfo.shake || 4, 0.14);
         if (this.audio && !this.onCover) {
-          this.audio.playHit((hitInfo.damage || 0) >= 55 || (hitInfo.shake || 0) >= 8);
+          this.audio.playHit((hitInfo.damage || 0) >= 38 || (hitInfo.shake || 0) >= 8);
         }
       }
       return landed;
@@ -1508,7 +1508,7 @@
             this.hitstopTimer = Math.max(this.hitstopTimer, proj.spec.hitstop || 0.05);
             this.effects.addShake(proj.spec.shake || 7, 0.16);
             if (this.audio && !this.onCover) {
-              this.audio.playHit((proj.spec.damage || 0) >= 55 || (proj.spec.shake || 0) >= 8);
+              this.audio.playHit((proj.spec.damage || 0) >= 38 || (proj.spec.shake || 0) >= 8);
             }
             if (!proj.spec.pierce) {
               proj.explode(this.effects, this);
