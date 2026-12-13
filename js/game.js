@@ -1692,13 +1692,13 @@
 
       const subCost = NinjaGame.CONFIG.combat.subChakraCost || 1;
       if (fighter.subCd > 0) {
-        d.subBadge.textContent = `替身 ${Math.ceil(fighter.subCd)}s`;
+        d.subBadge.textContent = `脱身 ${Math.ceil(fighter.subCd)}s`;
         d.subBadge.classList.add("cooling");
       } else if (fighter.chakra < subCost) {
-        d.subBadge.textContent = "替身 缺豆";
+        d.subBadge.textContent = "脱身 缺豆";
         d.subBadge.classList.add("cooling");
       } else {
-        d.subBadge.textContent = "替身 就绪";
+        d.subBadge.textContent = "脱身 就绪";
         d.subBadge.classList.remove("cooling");
       }
 

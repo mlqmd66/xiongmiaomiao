@@ -951,7 +951,7 @@
       this.bounceCount = 0;
 
       game.effects.spawnSmoke(this.x, this.y, 0, 12);
-      game.effects.spawnFloatingText(this.x, this.y, 26, `替身术! -${subCost}豆`, "#6ee7b7", 1.15);
+      game.effects.spawnFloatingText(this.x, this.y, 26, `脱身! -${subCost}豆`, "#6ee7b7", 1.15);
       if (game.audio && !game.onCover) {
         game.audio.playPoof();
       }
