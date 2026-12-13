@@ -19,7 +19,7 @@
           <button id="btnSettings" class="console-icon-btn" title="游戏设置 (Esc)">⚙</button>
         </div>
 
-        <!-- 顶部战斗 HUD（血条、奥义点、倒计时、替身冷却） -->
+        <!-- 顶部战斗 HUD（血条、能量豆、倒计时、脱身冷却） -->
         <div class="hud-top">
           <!-- 1P 状态 -->
           <div class="fighter-hud p1">
@@ -27,16 +27,16 @@
             <div class="bars-box">
               <div class="name-row">
                 <span class="fighter-name" id="p1Name">疾风滑手 · 苍岚</span>
-                <span class="sub-cd-badge" id="p1SubBadge">脱身 就绪</span>
+                <span class="escape-cd-badge" id="p1EscapeBadge">脱身 就绪</span>
               </div>
               <div class="hp-bar-bg">
                 <div class="hp-bar-trail" id="p1HpTrail"></div>
                 <div class="hp-bar-fill" id="p1HpFill"></div>
                 <span class="hp-text" id="p1HpText">1000 / 1000</span>
               </div>
-              <div class="chakra-row">
-                <span class="chakra-label">能量豆</span>
-                <div class="chakra-orbs" id="p1ChakraOrbs">
+              <div class="energy-row">
+                <span class="energy-label">能量豆</span>
+                <div class="energy-orbs" id="p1EnergyOrbs">
                   <span class="orb"></span>
                   <span class="orb"></span>
                   <span class="orb"></span>
@@ -56,7 +56,7 @@
           <div class="fighter-hud p2">
             <div class="bars-box">
               <div class="name-row">
-                <span class="sub-cd-badge" id="p2SubBadge">脱身 就绪</span>
+                <span class="escape-cd-badge" id="p2EscapeBadge">脱身 就绪</span>
                 <span class="fighter-name" id="p2Name">爆裂拳手 · 赤焰</span>
               </div>
               <div class="hp-bar-bg">
@@ -64,38 +64,38 @@
                 <div class="hp-bar-fill" id="p2HpFill"></div>
                 <span class="hp-text" id="p2HpText">1000 / 1000</span>
               </div>
-              <div class="chakra-row">
+              <div class="energy-row">
                 <div class="combo-tag" id="p2Combo"></div>
-                <div class="chakra-orbs" id="p2ChakraOrbs">
+                <div class="energy-orbs" id="p2EnergyOrbs">
                   <span class="orb"></span>
                   <span class="orb"></span>
                   <span class="orb"></span>
                 </div>
-                <span class="chakra-label">能量豆</span>
+                <span class="energy-label">能量豆</span>
               </div>
             </div>
             <div class="portrait-box" id="p2Portrait">烈</div>
           </div>
         </div>
 
-        <!-- 底部技能盘 HUD（类火影手游右下/左下技能槽） -->
+        <!-- 底部技能盘 HUD（左右对称街机技能槽） -->
         <div class="hud-bottom">
           <!-- 1P 技能槽 -->
           <div class="skill-dock p1">
-            <div class="skill-slot sub" id="p1SubSlot">
+            <div class="skill-slot escape" id="p1EscapeSlot">
               <div class="skill-key">K</div>
               <div class="skill-name">脱身</div>
-              <div class="skill-cd-mask" id="p1SubMask"></div>
+              <div class="skill-cd-mask" id="p1EscapeMask"></div>
             </div>
-            <div class="skill-slot scroll" id="p1ScrollSlot">
+            <div class="skill-slot item" id="p1ItemSlot">
               <div class="skill-key">L</div>
-              <div class="skill-name" id="p1ScrollName">雷塔</div>
-              <div class="skill-cd-mask" id="p1ScrollMask"></div>
+              <div class="skill-name" id="p1ItemName">雷塔</div>
+              <div class="skill-cd-mask" id="p1ItemMask"></div>
             </div>
-            <div class="skill-slot summon" id="p1SummonSlot">
+            <div class="skill-slot pet" id="p1PetSlot">
               <div class="skill-key">Space</div>
-              <div class="skill-name"><span class="sm-title" id="p1SummonName">斗蛙</span><span id="p1SummonCharges">3</span></div>
-              <div class="skill-cd-mask" id="p1SummonMask"></div>
+              <div class="skill-name"><span class="sm-title" id="p1PetName">斗蛙</span><span id="p1PetCharges">3</span></div>
+              <div class="skill-cd-mask" id="p1PetMask"></div>
             </div>
             <div class="skill-slot" id="p1Skill1Slot">
               <div class="skill-key">U</div>
@@ -131,25 +131,25 @@
               <div class="skill-name" id="p2Skill1Name">一技能</div>
               <div class="skill-cd-mask" id="p2Skill1Mask"></div>
             </div>
-            <div class="skill-slot summon" id="p2SummonSlot">
+            <div class="skill-slot pet" id="p2PetSlot">
               <div class="skill-key">Num0</div>
-              <div class="skill-name"><span class="sm-title" id="p2SummonName">斗蛙</span><span id="p2SummonCharges">3</span></div>
-              <div class="skill-cd-mask" id="p2SummonMask"></div>
+              <div class="skill-name"><span class="sm-title" id="p2PetName">斗蛙</span><span id="p2PetCharges">3</span></div>
+              <div class="skill-cd-mask" id="p2PetMask"></div>
             </div>
-            <div class="skill-slot scroll" id="p2ScrollSlot">
+            <div class="skill-slot item" id="p2ItemSlot">
               <div class="skill-key">Num3</div>
-              <div class="skill-name" id="p2ScrollName">雷塔</div>
-              <div class="skill-cd-mask" id="p2ScrollMask"></div>
+              <div class="skill-name" id="p2ItemName">雷塔</div>
+              <div class="skill-cd-mask" id="p2ItemMask"></div>
             </div>
-            <div class="skill-slot sub" id="p2SubSlot">
+            <div class="skill-slot escape" id="p2EscapeSlot">
               <div class="skill-key">/</div>
               <div class="skill-name">脱身</div>
-              <div class="skill-cd-mask" id="p2SubMask"></div>
+              <div class="skill-cd-mask" id="p2EscapeMask"></div>
             </div>
           </div>
         </div>
 
-        <!-- 主机风格实时动态封面菜单（直接透出底层 60FPS 竹林庭院实时 AI 演示对战） -->
+        <!-- 主机风格实时动态封面菜单（直接透出底层 60FPS 街头竞技场实时 AI 演示对战） -->
         <div class="cover-screen" id="coverScreen">
           <div class="cover-vignette"></div>
 
@@ -213,16 +213,16 @@
           </div>
         </div>
 
-        <!-- 统一备战界面：人物高清特写 + 选忍者 / 选密卷 / 选通灵 同屏切换 -->
+        <!-- 统一备战界面：人物高清特写 + 选斗士 / 选道具 / 选宠物 同屏切换 -->
         <div class="char-select-screen hidden" id="charSelectScreen">
           <!-- 全屏人物大特写背景层 -->
           <div class="cs-hero-backdrop">
             <img id="csHeroPortrait" class="cs-hero-img" src="assets/char_wind_blade.jpg" alt="角色特写" />
             <div class="cs-hero-vignette"></div>
-            <div class="cs-hero-watermark" id="csHeroWatermark">苍</div>
+            <div class="cs-hero-watermark" id="csHeroWatermark">风</div>
           </div>
 
-          <!-- 顶部栏：模式 + 双人盲选切槽 + 三大备战页签（选忍者 / 选密卷 / 选通灵） -->
+          <!-- 顶部栏：模式 + 双人盲选切槽 + 三大备战页签（选斗士 / 选道具 / 选宠物） -->
           <div class="cs-header">
             <div class="cs-title-group">
               <span class="cs-mode-pill" id="csModePill">1P VS AI · 备战</span>
@@ -234,8 +234,8 @@
 
             <div class="cs-prep-tabs" id="csPrepTabs">
               <button type="button" class="prep-tab active" data-prep-tab="char">1. 选斗士</button>
-              <button type="button" class="prep-tab" data-prep-tab="scroll">2. 选道具</button>
-              <button type="button" class="prep-tab" data-prep-tab="summon">3. 选宠物 ×3</button>
+              <button type="button" class="prep-tab" data-prep-tab="item">2. 选道具</button>
+              <button type="button" class="prep-tab" data-prep-tab="pet">3. 选宠物 ×3</button>
             </div>
           </div>
 
@@ -260,22 +260,22 @@
             </div>
           </div>
 
-          <!-- 底部同屏切换选区（忍者 / 密卷 / 顺序通灵） -->
+          <!-- 底部同屏切换选区（斗士 / 道具 / 顺序宠物） -->
           <div class="cs-bottom-dock">
             <div class="prep-pane" id="prepPaneChar">
               <div class="cs-roster-grid" id="charRosterGrid"></div>
             </div>
 
-            <div class="prep-pane hidden" id="prepPaneScroll">
-              <div class="lo-card-grid" id="scrollOptionGrid"></div>
+            <div class="prep-pane hidden" id="prepPaneItem">
+              <div class="lo-card-grid" id="itemOptionGrid"></div>
             </div>
 
-            <div class="prep-pane hidden" id="prepPaneSummon">
-              <div class="lo-summon-bar">
-                <span class="lo-badge summon-b">释放顺序</span>
-                <div class="lo-order-slots" id="summonOrderSlots"></div>
+            <div class="prep-pane hidden" id="prepPanePet">
+              <div class="lo-pet-bar">
+                <span class="lo-badge pet-b">出战顺序</span>
+                <div class="lo-order-slots" id="petOrderSlots"></div>
               </div>
-              <div class="lo-card-grid four-cols" id="summonOptionGrid"></div>
+              <div class="lo-card-grid four-cols" id="petOptionGrid"></div>
             </div>
 
             <div class="cs-footer">
@@ -286,7 +286,7 @@
           </div>
         </div>
 
-        <!-- 移动端虚拟摇杆 + 火影手游风格扇形技能轮盘 -->
+        <!-- 移动端虚拟摇杆 + 街机扇形技能轮盘 -->
         <div class="mobile-controls" id="mobileControls">
           <div class="touch-joy-zone" id="touchJoyZone">
             <div class="touch-joy-base" id="touchJoyBase">
@@ -301,20 +301,20 @@
           </div>
 
           <div class="touch-skill-pad">
-            <!-- 外弧：替身(最下方技能左侧) -> 密卷 -> 通灵 -->
-            <button type="button" class="touch-btn sub" id="touchBtnSub">
+            <!-- 外弧：脱身(一技能左侧) -> 道具 -> 宠物 -->
+            <button type="button" class="touch-btn escape" id="touchBtnEscape">
               <span class="t-label">脱身</span>
-              <span class="t-mask" id="touchSubMask"></span>
+              <span class="t-mask" id="touchEscapeMask"></span>
             </button>
-            <button type="button" class="touch-btn scroll" id="touchBtnScroll">
+            <button type="button" class="touch-btn item" id="touchBtnItem">
               <span class="t-label">道具</span>
-              <span class="t-subtag" id="touchScrollName">雷塔</span>
-              <span class="t-mask" id="touchScrollMask"></span>
+              <span class="t-subtag" id="touchItemName">雷塔</span>
+              <span class="t-mask" id="touchItemMask"></span>
             </button>
-            <button type="button" class="touch-btn summon" id="touchBtnSummon">
-              <span class="t-label" id="touchSummonName">斗蛙</span>
-              <span class="t-charges" id="touchSummonCharges">×3</span>
-              <span class="t-mask" id="touchSummonMask"></span>
+            <button type="button" class="touch-btn pet" id="touchBtnPet">
+              <span class="t-label" id="touchPetName">斗蛙</span>
+              <span class="t-charges" id="touchPetCharges">×3</span>
+              <span class="t-mask" id="touchPetMask"></span>
             </button>
 
             <!-- 内弧：一技能 -> 二技能 -> 大招 + 右下普攻大键 -->

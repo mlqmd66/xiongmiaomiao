@@ -1,5 +1,5 @@
 (function (global) {
-  const NinjaGame = (global.NinjaGame = global.NinjaGame || {});
+  const StreetArena = (global.StreetArena = global.StreetArena || {});
 
   /**
    * WebSocket 联机对战客户端管理器
@@ -18,15 +18,15 @@
       this._pingTimer = null;
       this._pendingAction = null;
 
-      // 客机发出的事件递增计数（确保点按攻击/技能/替身/密卷/通灵绝不漏帧）
+      // 客机发出的事件递增计数（确保点按攻击/技能/脱身/道具/宠物绝不漏帧）
       this.localCounters = {
         attack: 0,
         skill1: 0,
         skill2: 0,
         ultimate: 0,
-        sub: 0,
-        scroll: 0,
-        summon: 0,
+        escape: 0,
+        item: 0,
+        pet: 0,
       };
       this._lastGuestInputSentAt = 0;
       this._lastGuestMoveX = 0;
@@ -36,26 +36,26 @@
       this.remoteInputState = {
         moveX: 0,
         moveY: 0,
-        counters: { attack: 0, skill1: 0, skill2: 0, ultimate: 0, sub: 0, scroll: 0, summon: 0 },
+        counters: { attack: 0, skill1: 0, skill2: 0, ultimate: 0, escape: 0, item: 0, pet: 0 },
       };
       this.consumedRemoteCounters = {
         attack: 0,
         skill1: 0,
         skill2: 0,
         ultimate: 0,
-        sub: 0,
-        scroll: 0,
-        summon: 0,
+        escape: 0,
+        item: 0,
+        pet: 0,
       };
       this.remoteBuffers = {
         attack: 0,
         skill1: 0,
         skill2: 0,
         ultimate: 0,
-        scroll: 0,
-        summon: 0,
+        item: 0,
+        pet: 0,
       };
-      this.remoteSubTriggered = false;
+      this.remoteEscapeTriggered = false;
     }
 
     getDefaultServerUrl() {
@@ -77,7 +77,7 @@
       }
       this.remoteInputState.moveX = 0;
       this.remoteInputState.moveY = 0;
-      this.remoteSubTriggered = false;
+      this.remoteEscapeTriggered = false;
     }
 
     connectAndRun(url, afterConnectFn) {
@@ -227,18 +227,18 @@
         cmd.consume("ultimate");
         triggered = true;
       }
-      if (cmd.sub) {
-        this.localCounters.sub += 1;
+      if (cmd.escape) {
+        this.localCounters.escape += 1;
         triggered = true;
       }
-      if (cmd.scroll) {
-        this.localCounters.scroll += 1;
-        cmd.consume("scroll");
+      if (cmd.item) {
+        this.localCounters.item += 1;
+        cmd.consume("item");
         triggered = true;
       }
-      if (cmd.summon) {
-        this.localCounters.summon += 1;
-        cmd.consume("summon");
+      if (cmd.pet) {
+        this.localCounters.pet += 1;
+        cmd.consume("pet");
         triggered = true;
       }
 
@@ -273,8 +273,8 @@
     }
 
     getRemoteGuestCommands() {
-      const subFlag = this.remoteSubTriggered;
-      this.remoteSubTriggered = false;
+      const escapeFlag = this.remoteEscapeTriggered;
+      this.remoteEscapeTriggered = false;
       return {
         moveX: this.remoteInputState.moveX,
         moveY: this.remoteInputState.moveY,
@@ -282,9 +282,9 @@
         skill1: this.remoteBuffers.skill1 > 0,
         skill2: this.remoteBuffers.skill2 > 0,
         ultimate: this.remoteBuffers.ultimate > 0,
-        sub: subFlag,
-        scroll: this.remoteBuffers.scroll > 0,
-        summon: this.remoteBuffers.summon > 0,
+        escape: escapeFlag,
+        item: this.remoteBuffers.item > 0,
+        pet: this.remoteBuffers.pet > 0,
         consume: (action) => {
           if (action in this.remoteBuffers) {
             this.remoteBuffers[action] = 0;
@@ -355,16 +355,16 @@
       this.remoteInputState.moveX = msg.mx || 0;
       this.remoteInputState.moveY = msg.my || 0;
       const c = msg.c || {};
-      const actions = ["attack", "skill1", "skill2", "ultimate", "scroll", "summon"];
+      const actions = ["attack", "skill1", "skill2", "ultimate", "item", "pet"];
       for (const act of actions) {
         if ((c[act] || 0) > this.consumedRemoteCounters[act]) {
           this.consumedRemoteCounters[act] = c[act];
           this.remoteBuffers[act] = 0.16;
         }
       }
-      if ((c.sub || 0) > this.consumedRemoteCounters.sub) {
-        this.consumedRemoteCounters.sub = c.sub;
-        this.remoteSubTriggered = true;
+      if ((c.escape || 0) > this.consumedRemoteCounters.escape) {
+        this.consumedRemoteCounters.escape = c.escape;
+        this.remoteEscapeTriggered = true;
       }
     }
 
@@ -393,5 +393,5 @@
     }
   }
 
-  NinjaGame.NetworkManager = NetworkManager;
+  StreetArena.NetworkManager = NetworkManager;
 })(window);

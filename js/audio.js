@@ -1,5 +1,5 @@
 (function (global) {
-  const NinjaGame = (global.NinjaGame = global.NinjaGame || {});
+  const StreetArena = (global.StreetArena = global.StreetArena || {});
 
   /**
    * 零依赖主机级 Web Audio 音效引擎
@@ -153,7 +153,7 @@
     }
 
     /**
-     * 切换忍者 / 页签音效（利落拔刀轻滑声）
+     * 切换斗士 / 页签音效（利落轻滑声）
      */
     playSwitch() {
       if (!this._ready()) return;
@@ -257,7 +257,7 @@
     }
 
     /**
-     * 替身烟雾 / 奥义爆发音效
+     * 脱身烟雾 / 终极大招爆发音效
      */
     playPoof() {
       if (!this._ready()) return;
@@ -339,5 +339,5 @@
     }
   }
 
-  NinjaGame.AudioEngine = AudioEngine;
+  StreetArena.AudioEngine = AudioEngine;
 })(window);

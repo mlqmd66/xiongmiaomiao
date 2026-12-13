@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: ninja-duel-arena
+    name: street-arena-brawl
     runtime: node
     plan: free
     buildCommand: ""

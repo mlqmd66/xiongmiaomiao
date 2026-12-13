@@ -1,7 +1,7 @@
 (function (global) {
-  const NinjaGame = (global.NinjaGame = global.NinjaGame || {});
+  const StreetArena = (global.StreetArena = global.StreetArena || {});
 
-  NinjaGame.CONFIG = {
+  StreetArena.CONFIG = {
     canvasWidth: 1200,
     canvasHeight: 620,
 
@@ -39,22 +39,22 @@
     // 街头竞技场战斗规则
     combat: {
       roundDuration: 60,
-      maxChakra: 3,              // 能量豆上限 3 颗
-      initialChakra: 1,          // 开局 1 颗能量豆
-      subCooldown: 15,           // 替身冷却 15 秒
-      subChakraCost: 1,          // 替身消耗 1 颗能量豆
-      subInvulnDuration: 0.8,    // 替身短暂无敌
-      subTeleportOffsetX: 84,    // 替身闪现到对手身后距离（适配紧凑场地）
-      scrollCooldown: 14,        // 道具冷却 14 秒
-      summonCooldown: 18,        // 宠物冷却 18 秒
-      summonMaxCharges: 3,       // 每局宠物最多出战 3 只（按 1→2→3 顺序释放）
+      maxEnergy: 3,              // 能量豆上限 3 颗
+      initialEnergy: 1,          // 开局 1 颗能量豆
+      escapeCooldown: 15,        // 脱身冷却 15 秒
+      escapeEnergyCost: 1,       // 脱身消耗 1 颗能量豆
+      escapeInvulnDuration: 0.8, // 脱身短暂无敌
+      escapeTeleportOffsetX: 84, // 脱身闪现到对手身后距离（适配紧凑场地）
+      itemCooldown: 14,          // 道具冷却 14 秒
+      petCooldown: 18,           // 宠物冷却 18 秒
+      petMaxCharges: 3,          // 每局宠物最多出战 3 只（按 1→2→3 顺序释放）
       wakeupDuration: 0.55,      // 倒地躺地时间
       wakeupInvulnDuration: 0.85,// 起身无敌时间
       protectionHpRatio: 0.6,    // 单套连招累计受到最大血量的 60% 伤害时触发黄保护
       comboTimeout: 1.5,         // 连击计数保持时间
-      pushboxHalfWidth: 28,      // 实体碰撞体积 X 半宽（双人最小水平间距 56px）
-      pushboxHalfDepthY: 16,     // 实体碰撞体积 Y 半厚（同身位贴身不可穿模，错开 1 身位可绕行）
-      pushboxHeightZ: 82,        // 实体碰撞体积 Z 高度（浮空过高时可从头顶越过）
+      pushboxHalfWidth: 28,
+      pushboxHalfDepthY: 16,
+      pushboxHeightZ: 82,
       defaultHurtbox: {
         halfWidth: 26,
         depthY: 20,              // 配合 52px 身位：错开 1 个完整身位即可躲避平A
@@ -73,9 +73,9 @@
         skill1: ["KeyU"],
         skill2: ["KeyI"],
         ultimate: ["KeyO"],
-        sub: ["KeyK"],
-        scroll: ["KeyL"],
-        summon: ["Space"],
+        escape: ["KeyK"],
+        item: ["KeyL"],
+        pet: ["Space"],
       },
       p2: {
         up: ["ArrowUp"],
@@ -86,16 +86,16 @@
         skill1: ["Numpad4", "KeyM"],
         skill2: ["Numpad5", "Comma"],
         ultimate: ["Numpad6", "Period"],
-        sub: ["Numpad2", "Slash"],
-        scroll: ["Numpad3", "Quote"],
-        summon: ["Numpad0", "ShiftRight"],
+        escape: ["Numpad2", "Slash"],
+        item: ["Numpad3", "Quote"],
+        pet: ["Numpad0", "ShiftRight"],
       },
     },
 
     // 可选街头道具数据表（3 款不同流派实战道具）
-    scrolls: {
-      lightning_strike: {
-        id: "lightning_strike",
+    items: {
+      emp_tower: {
+        id: "emp_tower",
         name: "道具 · 电磁雷塔",
         shortName: "雷塔",
         badge: "电",
@@ -117,8 +117,8 @@
         color: "#fde047",
         secondary: "#a16207",
       },
-      super_armor: {
-        id: "super_armor",
+      shield_serum: {
+        id: "shield_serum",
         name: "道具 · 护盾药剂",
         shortName: "护盾",
         badge: "盾",
@@ -131,8 +131,8 @@
         color: "#f59e0b",
         secondary: "#9a3412",
       },
-      wind_cyclone: {
-        id: "wind_cyclone",
+      air_canister: {
+        id: "air_canister",
         name: "道具 · 震荡气罐",
         shortName: "气罐",
         badge: "风",
@@ -157,17 +157,17 @@
       },
     },
 
-    // 可选街头战斗宠物数据表（每局按 1→2→3 顺序召唤 3 只）
-    summons: {
-      gamakichi: {
-        id: "gamakichi",
+    // 可选街头战斗宠物数据表（每局按 1→2→3 顺序出战 3 只）
+    pets: {
+      street_frog: {
+        id: "street_frog",
         name: "宠物 · 街头斗蛙",
         shortName: "斗蛙",
         badge: "蛙",
         tag: "高压水炮 · 强浮空连招",
         desc: "召唤街头斗蛙喷射宽范围高压水炮，高浮空扫地稳接连招",
         type: "burst",
-        visual: "gamakichi",
+        visual: "street_frog",
         cooldown: 18,
         duration: 0.34,
         startup: 0.1,
@@ -183,8 +183,8 @@
         color: "#38bdf8",
         secondary: "#0369a1",
       },
-      ninja_hounds: {
-        id: "ninja_hounds",
+      cyber_hounds: {
+        id: "cyber_hounds",
         name: "宠物 · 机械猎犬",
         shortName: "猎犬",
         badge: "犬",
@@ -218,15 +218,15 @@
         color: "#fb923c",
         secondary: "#9a3412",
       },
-      salamander: {
-        id: "salamander",
+      toxic_lizard: {
+        id: "toxic_lizard",
         name: "宠物 · 毒雾蜥蜴",
         shortName: "毒蜥",
         badge: "蜥",
         tag: "荧光毒雾 · 封位反手",
         desc: "召唤毒雾蜥蜴喷吐超大 Y 轴荧光毒雾，覆盖双身位强力反打",
         type: "burst",
-        visual: "salamander",
+        visual: "toxic_lizard",
         cooldown: 19,
         duration: 0.36,
         startup: 0.1,
@@ -242,15 +242,15 @@
         color: "#c084fc",
         secondary: "#6b21a8",
       },
-      blue_snake: {
-        id: "blue_snake",
+      neon_python: {
+        id: "neon_python",
         name: "宠物 · 霓虹巨蟒",
         shortName: "巨蟒",
         badge: "蟒",
         tag: "破地突袭 · 高速斩杀",
         desc: "召唤霓虹巨蟒破开路面猛扑，高速突进咬击并高高挑飞对手",
         type: "burst",
-        visual: "blue_snake",
+        visual: "neon_python",
         cooldown: 17,
         duration: 0.34,
         startup: 0.08,
@@ -269,6 +269,6 @@
     },
   };
 
-  NinjaGame.SCROLL_LIST = Object.values(NinjaGame.CONFIG.scrolls);
-  NinjaGame.SUMMON_LIST = Object.values(NinjaGame.CONFIG.summons);
+  StreetArena.ITEM_LIST = Object.values(StreetArena.CONFIG.items);
+  StreetArena.PET_LIST = Object.values(StreetArena.CONFIG.pets);
 })(window);

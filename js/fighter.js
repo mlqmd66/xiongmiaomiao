@@ -1,5 +1,5 @@
 (function (global) {
-  const NinjaGame = (global.NinjaGame = global.NinjaGame || {});
+  const StreetArena = (global.StreetArena = global.StreetArena || {});
 
   class Fighter {
     constructor(
@@ -8,45 +8,45 @@
       startX,
       startY,
       startFacing,
-      scrollId = "lightning_strike",
-      summonIds = ["gamakichi", "ninja_hounds", "blue_snake"]
+      itemId = "emp_tower",
+      petIds = ["street_frog", "cyber_hounds", "neon_python"]
     ) {
       this.slot = slot; // "p1" | "p2"
       this.config = charConfig;
       this.startX = startX;
       this.startY = startY;
       this.startFacing = startFacing;
-      this.setLoadout(scrollId, summonIds);
+      this.setLoadout(itemId, petIds);
       this.reset();
     }
 
-    setLoadout(scrollId, summonIds) {
-      const cfg = NinjaGame.CONFIG;
-      this.scrollId = cfg.scrolls[scrollId] ? scrollId : "lightning_strike";
-      this.scrollSpec = cfg.scrolls[this.scrollId];
+    setLoadout(itemId, petIds) {
+      const cfg = StreetArena.CONFIG;
+      this.itemId = cfg.items[itemId] ? itemId : "emp_tower";
+      this.itemSpec = cfg.items[this.itemId];
 
-      const defaultOrder = ["gamakichi", "ninja_hounds", "blue_snake"];
-      const rawList = Array.isArray(summonIds)
-        ? summonIds
-        : typeof summonIds === "string"
-        ? [summonIds]
+      const defaultOrder = ["street_frog", "cyber_hounds", "neon_python"];
+      const rawList = Array.isArray(petIds)
+        ? petIds
+        : typeof petIds === "string"
+        ? [petIds]
         : defaultOrder;
-      const validIds = rawList.filter((id) => !!cfg.summons[id]).slice(0, 3);
+      const validIds = rawList.filter((id) => !!cfg.pets[id]).slice(0, 3);
       for (const fallback of defaultOrder) {
         if (validIds.length >= 3) break;
         if (!validIds.includes(fallback)) validIds.push(fallback);
       }
-      this.summonIds = validIds;
-      this.summonQueue = validIds.map((id) => cfg.summons[id]);
-      this.summonSpec = this.summonQueue[0];
+      this.petIds = validIds;
+      this.petQueue = validIds.map((id) => cfg.pets[id]);
+      this.petSpec = this.petQueue[0];
     }
 
-    getNextSummonSpec() {
-      return this.summonQueue[this.summonIndex] || null;
+    getNextPetSpec() {
+      return this.petQueue[this.petIndex] || null;
     }
 
     reset() {
-      const combat = NinjaGame.CONFIG.combat;
+      const combat = StreetArena.CONFIG.combat;
       this.x = this.startX;
       this.y = this.startY;
       this.z = 0;
@@ -57,18 +57,18 @@
 
       this.maxHp = this.config.maxHp;
       this.hp = this.maxHp;
-      this.chakra = combat.initialChakra;
+      this.energy = combat.initialEnergy;
 
       this.skill1Cd = 0;
       this.skill2Cd = 0;
-      this.subCd = 0;
-      this.scrollCd = 0;
-      this.summonCd = 0;
-      this.summonIndex = 0;
-      this.activeSummonSpec = null;
-      this.summonCharges = this.summonQueue ? this.summonQueue.length : 3;
+      this.escapeCd = 0;
+      this.itemCd = 0;
+      this.petCd = 0;
+      this.petIndex = 0;
+      this.activePetSpec = null;
+      this.petCharges = this.petQueue ? this.petQueue.length : 3;
 
-      this.state = "idle"; // idle | move | attack | skill1 | skill2 | ultimate | hitstun | airborne | knockdown | wakeup | dead
+      this.state = "idle"; // idle | move | attack | skill1 | skill2 | ultimate | item | pet | hitstun | airborne | knockdown | wakeup | dead
       this.stateTimer = 0;
       this.stateDuration = 0;
 
@@ -101,7 +101,7 @@
     }
 
     getHurtbox() {
-      const hb = NinjaGame.CONFIG.combat.defaultHurtbox;
+      const hb = StreetArena.CONFIG.combat.defaultHurtbox;
       const isDown = this.state === "knockdown" || this.state === "dead";
       return {
         x1: this.x - hb.halfWidth,
@@ -114,10 +114,10 @@
     }
 
     /**
-     * 角色实体碰撞体积（用于防穿模、物理阻挡）
+     * 角色实体碰撞体积参数
      */
     getPushbox() {
-      const combat = NinjaGame.CONFIG.combat;
+      const combat = StreetArena.CONFIG.combat;
       const isDown = this.state === "knockdown" || this.state === "dead";
       return {
         x1: this.x - combat.pushboxHalfWidth,
@@ -139,25 +139,25 @@
       );
     }
 
-    canSubstitute() {
-      const subCost = NinjaGame.CONFIG.combat.subChakraCost || 1;
+    canEscape() {
+      const escapeCost = StreetArena.CONFIG.combat.escapeEnergyCost || 1;
       return (
-        this.subCd <= 0 &&
-        this.chakra >= subCost &&
+        this.escapeCd <= 0 &&
+        this.energy >= escapeCost &&
         (this.state === "hitstun" ||
           this.state === "airborne" ||
           this.state === "knockdown")
       );
     }
 
-    gainChakra(amount) {
-      const maxChakra = NinjaGame.CONFIG.combat.maxChakra;
-      this.chakra = Math.min(maxChakra, this.chakra + amount);
+    gainEnergy(amount) {
+      const maxEnergy = StreetArena.CONFIG.combat.maxEnergy;
+      this.energy = Math.min(maxEnergy, this.energy + amount);
     }
 
     registerComboHit() {
       this.comboCount += 1;
-      this.comboDisplayTimer = NinjaGame.CONFIG.combat.comboTimeout;
+      this.comboDisplayTimer = StreetArena.CONFIG.combat.comboTimeout;
     }
 
     /**
@@ -169,9 +169,9 @@
       // 冷却与计时器递减
       if (this.skill1Cd > 0) this.skill1Cd = Math.max(0, this.skill1Cd - dt);
       if (this.skill2Cd > 0) this.skill2Cd = Math.max(0, this.skill2Cd - dt);
-      if (this.subCd > 0) this.subCd = Math.max(0, this.subCd - dt);
-      if (this.scrollCd > 0) this.scrollCd = Math.max(0, this.scrollCd - dt);
-      if (this.summonCd > 0) this.summonCd = Math.max(0, this.summonCd - dt);
+      if (this.escapeCd > 0) this.escapeCd = Math.max(0, this.escapeCd - dt);
+      if (this.itemCd > 0) this.itemCd = Math.max(0, this.itemCd - dt);
+      if (this.petCd > 0) this.petCd = Math.max(0, this.petCd - dt);
       if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
       if (this.hitFlashTimer > 0) this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
       if (this.superArmorTimer > 0) this.superArmorTimer = Math.max(0, this.superArmorTimer - dt);
@@ -184,17 +184,17 @@
         }
       }
 
-      // 训练场模式：自动回满奥义点与快速缩减CD
+      // 训练场模式：自动回满能量豆与快速缩减CD
       if (game.mode === "training" && this.slot === "p1") {
-        this.chakra = NinjaGame.CONFIG.combat.maxChakra;
+        this.energy = StreetArena.CONFIG.combat.maxEnergy;
         this.skill1Cd = Math.min(this.skill1Cd, 1.2);
         this.skill2Cd = Math.min(this.skill2Cd, 1.2);
-        this.subCd = Math.min(this.subCd, 2.0);
-        this.scrollCd = Math.min(this.scrollCd, 1.5);
-        this.summonCd = Math.min(this.summonCd, 1.5);
-        if (this.summonIndex >= this.summonQueue.length && this.state !== "summon") {
-          this.summonIndex = 0;
-          this.summonCharges = this.summonQueue.length;
+        this.escapeCd = Math.min(this.escapeCd, 2.0);
+        this.itemCd = Math.min(this.itemCd, 1.5);
+        this.petCd = Math.min(this.petCd, 1.5);
+        if (this.petIndex >= this.petQueue.length && this.state !== "pet") {
+          this.petIndex = 0;
+          this.petCharges = this.petQueue.length;
         }
       }
 
@@ -203,9 +203,9 @@
         return;
       }
 
-      // 优先检查替身术（受击时按下替身脱身反打）
-      if (cmd.sub && this.canSubstitute()) {
-        this._performSubstitution(opponent, game);
+      // 优先检查脱身（受击时消耗 1 颗能量豆瞬间脱身反打）
+      if (cmd.escape && this.canEscape()) {
+        this._performEscape(opponent, game);
         return;
       }
 
@@ -228,11 +228,11 @@
         case "ultimate":
           this._updateUltimate(dt, opponent, game);
           break;
-        case "scroll":
-          this._updateSpecialCast(dt, this.scrollSpec, "scroll", opponent, game);
+        case "item":
+          this._updateSpecialCast(dt, this.itemSpec, "item", opponent, game);
           break;
-        case "summon":
-          this._updateSpecialCast(dt, this.activeSummonSpec || this.summonQueue[0], "summon", opponent, game);
+        case "pet":
+          this._updateSpecialCast(dt, this.activePetSpec || this.petQueue[0], "pet", opponent, game);
           break;
         case "hitstun":
           this._updateHitstun();
@@ -252,20 +252,20 @@
     }
 
     _updateFreeState(dt, cmd, opponent, game) {
-      // 技能与奥义输入判定（高优先级，完全按玩家摇杆/按键方向施放，不强制锁敌转向）
-      if (cmd.ultimate && this.chakra >= this.config.ultimate.chakraCost) {
+      // 技能与终极大招输入判定（高优先级，完全按玩家摇杆/按键方向施放，不强制锁敌转向）
+      if (cmd.ultimate && this.energy >= this.config.ultimate.energyCost) {
         cmd.consume("ultimate");
         this._startUltimate(opponent, game, cmd);
         return;
       }
-      if (cmd.summon && this.summonCd <= 0 && this.summonCharges > 0) {
-        cmd.consume("summon");
-        this._startSpecialCast("summon", game, cmd);
+      if (cmd.pet && this.petCd <= 0 && this.petCharges > 0) {
+        cmd.consume("pet");
+        this._startSpecialCast("pet", game, cmd);
         return;
       }
-      if (cmd.scroll && this.scrollCd <= 0) {
-        cmd.consume("scroll");
-        this._startSpecialCast("scroll", game, cmd);
+      if (cmd.item && this.itemCd <= 0) {
+        cmd.consume("item");
+        this._startSpecialCast("item", game, cmd);
         return;
       }
       if (cmd.skill1 && this.skill1Cd <= 0) {
@@ -355,26 +355,26 @@
           hitstop: step.hitstop,
           shake: step.shake,
           sweepGround: step.sweepGround,
-          chakraGain: 0,
+          energyGain: 0,
           sparkColor: step.vfx.color,
         });
       }
 
-      // 可取消窗口：接下一段普攻，或者用技能/奥义取消普攻后摇（支持拉方向反向出招/拉扯）
+      // 可取消窗口：接下一段普攻，或者用技能/大招取消普攻后摇（支持拉方向反向出招/拉扯）
       if (this.stateTimer >= step.cancelFrom) {
-        if (cmd.ultimate && this.chakra >= this.config.ultimate.chakraCost) {
+        if (cmd.ultimate && this.energy >= this.config.ultimate.energyCost) {
           cmd.consume("ultimate");
           this._startUltimate(opponent, game, cmd);
           return;
         }
-        if (cmd.summon && this.summonCd <= 0 && this.summonCharges > 0) {
-          cmd.consume("summon");
-          this._startSpecialCast("summon", game, cmd);
+        if (cmd.pet && this.petCd <= 0 && this.petCharges > 0) {
+          cmd.consume("pet");
+          this._startSpecialCast("pet", game, cmd);
           return;
         }
-        if (cmd.scroll && this.scrollCd <= 0) {
-          cmd.consume("scroll");
-          this._startSpecialCast("scroll", game, cmd);
+        if (cmd.item && this.itemCd <= 0) {
+          cmd.consume("item");
+          this._startSpecialCast("item", game, cmd);
           return;
         }
         if (cmd.skill1 && this.skill1Cd <= 0) {
@@ -467,14 +467,14 @@
             hitstop: spec.hitstop,
             shake: spec.shake,
             sweepGround: spec.sweepGround,
-            chakraGain: spec.chakraGainOnHit,
+            energyGain: spec.energyGainOnHit,
             sparkColor: spec.vfx.color,
           });
         } else {
           this.vx *= 0.8;
         }
       } else if (spec.type === "multi_dash") {
-        // 苍岚一技能：居合·疾风二段斩（1段穿刺突进 + 2段终点反身大圆斩）
+        // 苍岚一技能：音速滑斩（1段穿刺突进 + 2段终点反身大圆挥）
         if (this.stateTimer >= spec.startup && this.stateTimer <= spec.dashEnd) {
           this.vx = this.facing * spec.dashSpeedX;
           this.afterimageTimer -= dt;
@@ -495,10 +495,10 @@
             hitstop: 0.04,
             shake: 5,
             sweepGround: spec.sweepGround,
-            chakraGain: this.skillHitSteps.has("chakra") ? 0 : spec.chakraGainOnHit,
+            energyGain: this.skillHitSteps.has("energy") ? 0 : spec.energyGainOnHit,
             sparkColor: spec.vfx.color,
           });
-          if (hit1) this.skillHitSteps.add("chakra");
+          if (hit1) this.skillHitSteps.add("energy");
         } else if (this.stateTimer >= spec.secondHitStart && this.stateTimer <= spec.secondHitEnd) {
           this.vx *= 0.72;
           if (!this.skillPhase2Done) {
@@ -516,15 +516,15 @@
             hitstop: spec.hitstop,
             shake: spec.shake,
             sweepGround: spec.sweepGround,
-            chakraGain: this.skillHitSteps.has("chakra") ? 0 : spec.chakraGainOnHit,
+            energyGain: this.skillHitSteps.has("energy") ? 0 : spec.energyGainOnHit,
             sparkColor: spec.vfx.trailColor,
           });
-          if (hit2) this.skillHitSteps.add("chakra");
+          if (hit2) this.skillHitSteps.add("energy");
         } else {
           this.vx *= 0.75;
         }
       } else if (spec.type === "lightning_charge") {
-        // 赤焰二技能：雷遁·雷切突袭（蓄电霸体 + 闪电突刺 + 命中追击落雷）
+        // 赤焰二技能：高压冲拳（蓄电霸体 + 闪电突进 + 命中追击落雷）
         if (this.stateTimer >= spec.startup && this.stateTimer <= spec.activeEnd) {
           this.vx = this.facing * spec.dashSpeedX;
           this.afterimageTimer -= dt;
@@ -546,7 +546,7 @@
             hitstop: spec.hitstop,
             shake: spec.shake,
             sweepGround: spec.sweepGround,
-            chakraGain: spec.chakraGainOnHit,
+            energyGain: spec.energyGainOnHit,
             sparkColor: spec.vfx.color,
           });
           if (landed) {
@@ -556,7 +556,7 @@
           this.vx *= 0.75;
         }
       } else if (spec.type === "shadow_blink") {
-        // 影牙一技能：影遁·瞬身背刺（化雾瞬移 + 现身双刃背刺）
+        // 影牙一技能：幻影闪袭（化雾瞬移 + 现身双刃突袭）
         if (!this.skillFired && this.stateTimer >= spec.blinkTime) {
           this.skillFired = true;
           this.x += this.facing * spec.blinkDistX;
@@ -579,27 +579,27 @@
             hitstop: spec.hitstop,
             shake: spec.shake,
             sweepGround: spec.sweepGround,
-            chakraGain: spec.chakraGainOnHit,
+            energyGain: spec.energyGainOnHit,
             sparkColor: spec.vfx.color,
           });
         }
       } else if (spec.type === "fan_projectiles") {
-        // 影牙二技能：暗器·三身位手里剑雨（3 枚 Y 轴扇形手里剑）
+        // 影牙二技能：三向霓虹飞盘雨（3 枚 Y 轴扇形霓虹飞盘）
         if (!this.skillFired && this.stateTimer >= spec.fireTime) {
           this.skillFired = true;
           const sharedGroup = { granted: false };
           const vys = spec.fanVyList || [-150, 0, 150];
           for (const vy of vys) {
-            const proj = new NinjaGame.Projectile(this, spec.projectile, spec.chakraGainOnHit, {
+            const proj = new StreetArena.Projectile(this, spec.projectile, spec.energyGainOnHit, {
               vy,
-              chakraGroup: sharedGroup,
+              energyGroup: sharedGroup,
             });
             game.projectiles.push(proj);
           }
           game.effects.spawnRing(this.x + this.facing * 36, this.y, this.z + 44, 48, spec.projectile.color, 0.55, 0.18);
         }
       } else if (spec.type === "leap_slam") {
-        // 磐岳一技能：土遁·霸体裂地砸（腾空前跃 + 落地三连岩柱冲击波）
+        // 磐岳一技能：重装霸体裂地砸（腾空前跃 + 落地三连路面碎岩冲击波）
         if (this.stateTimer < spec.leapDuration) {
           const p = this.stateTimer / spec.leapDuration;
           this.vx = this.facing * spec.leapSpeedX;
@@ -638,15 +638,15 @@
                 hitstop: spec.hitstop,
                 shake: spec.shake,
                 sweepGround: spec.sweepGround,
-                chakraGain: this.skillHitSteps.has("chakra") ? 0 : spec.chakraGainOnHit,
+                energyGain: this.skillHitSteps.has("energy") ? 0 : spec.energyGainOnHit,
                 sparkColor: spec.vfx.color,
               });
-              if (hit) this.skillHitSteps.add("chakra");
+              if (hit) this.skillHitSteps.add("energy");
             }
           }
         }
       } else if (spec.type === "uppercut_rush") {
-        // 磐岳二技能：刚拳·磐石升龙破（1段极速升龙挑飞 + 2段空中重劈砸地）
+        // 磐岳二技能：钢铁升龙破（1段极速升龙挑飞 + 2段空中重劈砸地）
         if (this.stateTimer >= spec.hit1Start && this.stateTimer <= spec.hit1End) {
           this.vx = this.facing * spec.moveX1;
           if (!this.vfxPlayed) {
@@ -663,10 +663,10 @@
             hitstop: 0.05,
             shake: 7,
             sweepGround: spec.sweepGround,
-            chakraGain: this.skillHitSteps.has("chakra") ? 0 : spec.chakraGainOnHit,
+            energyGain: this.skillHitSteps.has("energy") ? 0 : spec.energyGainOnHit,
             sparkColor: spec.vfx.color,
           });
-          if (hit1) this.skillHitSteps.add("chakra");
+          if (hit1) this.skillHitSteps.add("energy");
         } else if (this.stateTimer >= spec.hit2Start && this.stateTimer <= spec.hit2End) {
           this.vx *= 0.72;
           if (!this.skillPhase2Done) {
@@ -685,17 +685,17 @@
             hitstop: spec.hitstop,
             shake: spec.shake,
             sweepGround: spec.sweepGround,
-            chakraGain: this.skillHitSteps.has("chakra") ? 0 : spec.chakraGainOnHit,
+            energyGain: this.skillHitSteps.has("energy") ? 0 : spec.energyGainOnHit,
             sparkColor: spec.vfx.trailColor,
           });
-          if (hit2) this.skillHitSteps.add("chakra");
+          if (hit2) this.skillHitSteps.add("energy");
         } else {
           this.vx *= 0.75;
         }
       } else if (spec.type === "projectile") {
         if (!this.skillFired && this.stateTimer >= spec.fireTime) {
           this.skillFired = true;
-          const proj = new NinjaGame.Projectile(this, spec.projectile, spec.chakraGainOnHit);
+          const proj = new StreetArena.Projectile(this, spec.projectile, spec.energyGainOnHit);
           game.projectiles.push(proj);
           game.effects.spawnRing(this.x + this.facing * 38, this.y, this.z + 44, 46, spec.projectile.color, 0.55, 0.18);
         }
@@ -716,7 +716,7 @@
             hitstop: spec.hitstop,
             shake: spec.shake,
             sweepGround: spec.sweepGround,
-            chakraGain: spec.chakraGainOnHit,
+            energyGain: spec.energyGainOnHit,
             sparkColor: spec.vfx.color,
           });
         }
@@ -731,8 +731,8 @@
 
     _startUltimate(opponent, game, cmd) {
       const ult = this.config.ultimate;
-      this.chakra = Math.max(0, this.chakra - ult.chakraCost);
-      // 奥义同样不强制锁敌，完全跟随玩家当前朝向或方向输入
+      this.energy = Math.max(0, this.energy - ult.energyCost);
+      // 终极大招同样不强制锁敌，完全跟随玩家当前朝向或方向输入
       this._applyInputFacing(cmd);
       this.state = "ultimate";
       this.stateTimer = 0;
@@ -747,7 +747,7 @@
     _updateUltimate(dt, opponent, game) {
       const ult = this.config.ultimate;
 
-      // 奥义演出残影与光环
+      // 终极大招演出残影与光环
       this.afterimageTimer -= dt;
       if (this.afterimageTimer <= 0 && this.stateTimer < ult.duration * 0.82) {
         this.afterimageTimer = 0.055;
@@ -791,12 +791,12 @@
             hitstop: hit.hitstop,
             shake: hit.shake,
             sweepGround: hit.sweepGround,
-            chakraGain: 0,
+            energyGain: 0,
             sparkColor: ult.accentColor,
-            ignoreProtection: !hit.isFinisher, // 奥义中途不提前触发保护脱落
+            ignoreProtection: !hit.isFinisher, // 大招中途不提前触发保护脱落
           });
 
-          // 轻微向奥义中心吸附（吸附后立即做边界钳制，防穿出墙外）
+          // 轻微向大招中心吸附（吸附后立即做边界钳制，防穿出墙外）
           if (landed && hit.pullTowardX) {
             const targetX = this.x + this.facing * hit.pullTowardX;
             opponent.x += (targetX - opponent.x) * 0.42;
@@ -813,7 +813,7 @@
     }
 
     _startSpecialCast(kind, game, cmd) {
-      const spec = kind === "scroll" ? this.scrollSpec : this.getNextSummonSpec();
+      const spec = kind === "item" ? this.itemSpec : this.getNextPetSpec();
       if (!spec) return;
       this._applyInputFacing(cmd);
 
@@ -826,8 +826,8 @@
       this.vx = 0;
       this.vy = 0;
 
-      if (kind === "scroll") {
-        this.scrollCd = spec.cooldown;
+      if (kind === "item") {
+        this.itemCd = spec.cooldown;
         if (spec.type === "super_armor") {
           this.superArmorTimer = spec.buffDuration || 4.5;
           game.effects.spawnRing(this.x, this.y, 16, 78, "#f59e0b", 0.45, 0.32);
@@ -840,12 +840,12 @@
           game.effects.spawnFloatingText(this.x, this.y, this.z + 24, `道具·${spec.shortName}!`, spec.color, 1.05);
         }
       } else {
-        const orderNum = this.summonIndex + 1;
-        this.activeSummonSpec = spec;
-        this.summonCd = spec.cooldown;
-        this.summonIndex = Math.min(this.summonQueue.length, this.summonIndex + 1);
-        this.summonCharges = Math.max(0, this.summonQueue.length - this.summonIndex);
-        this.summonSpec = this.getNextSummonSpec() || spec;
+        const orderNum = this.petIndex + 1;
+        this.activePetSpec = spec;
+        this.petCd = spec.cooldown;
+        this.petIndex = Math.min(this.petQueue.length, this.petIndex + 1);
+        this.petCharges = Math.max(0, this.petQueue.length - this.petIndex);
+        this.petSpec = this.getNextPetSpec() || spec;
         game.effects.spawnFloatingText(
           this.x,
           this.y,
@@ -858,7 +858,7 @@
     }
 
     _updateSpecialCast(dt, spec, kind, opponent, game) {
-      if (kind === "scroll" && spec.type === "super_armor") {
+      if (kind === "item" && spec.type === "super_armor") {
         if (this.stateTimer >= this.stateDuration) {
           this.state = "idle";
           this.stateTimer = 0;
@@ -866,19 +866,19 @@
         return;
       }
 
-      // 飞行道具型通灵（如忍犬群）
+      // 飞行道具型宠物（如机械猎犬小队）
       if (spec.type === "projectile") {
         if (!this.skillFired && this.stateTimer >= spec.fireTime) {
           this.skillFired = true;
           game.effects.spawnSmoke(this.x + this.facing * 24, this.y, 0, 18);
           game.effects.spawnRing(this.x, this.y, 2, 85, "#f8fafc", 0.36, 0.32);
-          const proj = new NinjaGame.Projectile(this, spec.projectile, 0);
+          const proj = new StreetArena.Projectile(this, spec.projectile, 0);
           game.projectiles.push(proj);
         }
       } else if (this.stateTimer >= spec.startup && this.stateTimer <= spec.activeEnd) {
         if (!this.vfxPlayed) {
           this.vfxPlayed = true;
-          if (kind === "scroll") {
+          if (kind === "item") {
             if (spec.type === "lightning") {
               game.effects.spawnLightningBolt(
                 this.x + this.facing * spec.hitbox.offsetX,
@@ -887,14 +887,14 @@
                 spec.color
               );
             } else {
-              // 气旋周身旋风特效
+              // 震荡气罐周身气浪特效
               game.effects.spawnRing(this.x, this.y, 16, spec.hitbox.width * 0.54, spec.color, 0.42, 0.34);
               game.effects.spawnRing(this.x, this.y, 38, spec.hitbox.width * 0.44, "#e0f2fe", 0.42, 0.28);
               game.effects.spawnHitSparks(this.x, this.y, 44, "#e0f2fe", 18);
             }
             game.effects.addShake(spec.shake, 0.16);
           } else {
-            game.effects.spawnSummonBeast(this.x, this.y, this.facing, spec.visual || "gamakichi");
+            game.effects.spawnPetAttack(this.x, this.y, this.facing, spec.visual || "street_frog");
             game.effects.addShake(spec.shake, 0.22);
           }
         }
@@ -908,7 +908,7 @@
           hitstop: spec.hitstop,
           shake: spec.shake,
           sweepGround: spec.sweepGround,
-          chakraGain: 0,
+          energyGain: 0,
           sparkColor: spec.color,
         });
       }
@@ -919,16 +919,16 @@
       }
     }
 
-    _performSubstitution(opponent, game) {
-      const combat = NinjaGame.CONFIG.combat;
-      const arena = NinjaGame.CONFIG.arena;
+    _performEscape(opponent, game) {
+      const combat = StreetArena.CONFIG.combat;
+      const arena = StreetArena.CONFIG.arena;
 
-      game.effects.spawnSubstitutionLog(this.x, this.y, this.z);
+      game.effects.spawnEscapeDecoy(this.x, this.y, this.z);
 
       // 闪现至对手身后（若靠近墙边则闪现至对手前方，避免穿墙卡边）
-      let targetX = opponent.x - opponent.facing * combat.subTeleportOffsetX;
+      let targetX = opponent.x - opponent.facing * combat.escapeTeleportOffsetX;
       if (targetX < arena.xMin + 12 || targetX > arena.xMax - 12) {
-        targetX = opponent.x + opponent.facing * combat.subTeleportOffsetX;
+        targetX = opponent.x + opponent.facing * combat.escapeTeleportOffsetX;
       }
 
       this.x = targetX;
@@ -940,18 +940,18 @@
       this.vz = 0;
       this.facing = opponent.x >= this.x ? 1 : -1;
 
-      const subCost = combat.subChakraCost || 1;
-      this.chakra = Math.max(0, this.chakra - subCost);
+      const escapeCost = combat.escapeEnergyCost || 1;
+      this.energy = Math.max(0, this.energy - escapeCost);
       this.state = "idle";
       this.stateTimer = 0;
-      this.subCd = combat.subCooldown;
-      this.invulnTimer = combat.subInvulnDuration;
+      this.escapeCd = combat.escapeCooldown;
+      this.invulnTimer = combat.escapeInvulnDuration;
       this.comboDamageTaken = 0;
       this.isProtected = false;
       this.bounceCount = 0;
 
       game.effects.spawnSmoke(this.x, this.y, 0, 12);
-      game.effects.spawnFloatingText(this.x, this.y, 26, `脱身! -${subCost}豆`, "#6ee7b7", 1.15);
+      game.effects.spawnFloatingText(this.x, this.y, 26, `脱身! -${escapeCost}豆`, "#6ee7b7", 1.15);
       if (game.audio && !game.onCover) {
         game.audio.playPoof();
       }
@@ -1001,13 +1001,13 @@
         return true;
       }
 
-      // 霸体状态（密卷·阴愈伤灭）：扣血但免疫硬直、击退与浮空
+      // 霸体状态（道具·护盾药剂）：扣血但免疫硬直、击退与浮空
       if (this.superArmorTimer > 0) {
         return true;
       }
 
       // 连招黄保护判定（单套连招累计伤害达到最大血量的 60% 时触发，并立即半空无敌）
-      const ratio = NinjaGame.CONFIG.combat.protectionHpRatio || 0.6;
+      const ratio = StreetArena.CONFIG.combat.protectionHpRatio || 0.6;
       const threshold = Math.round(this.maxHp * ratio);
       if (!hitInfo.ignoreProtection && this.comboDamageTaken >= threshold && !this.isProtected) {
         this.isProtected = true;
@@ -1052,11 +1052,11 @@
     }
 
     _updateKnockdown() {
-      if (this.stateTimer >= NinjaGame.CONFIG.combat.wakeupDuration) {
+      if (this.stateTimer >= StreetArena.CONFIG.combat.wakeupDuration) {
         this.state = "wakeup";
         this.stateTimer = 0;
         this.stateDuration = 0.25;
-        this.invulnTimer = NinjaGame.CONFIG.combat.wakeupInvulnDuration;
+        this.invulnTimer = StreetArena.CONFIG.combat.wakeupInvulnDuration;
         this.comboDamageTaken = 0;
         this.isProtected = false;
         this.bounceCount = 0;
@@ -1071,8 +1071,8 @@
     }
 
     _updatePhysics(dt, game) {
-      const phys = NinjaGame.CONFIG.physics;
-      const arena = NinjaGame.CONFIG.arena;
+      const phys = StreetArena.CONFIG.physics;
+      const arena = StreetArena.CONFIG.arena;
 
       // 水平与纵深位移
       this.x += this.vx * dt;
@@ -1123,7 +1123,7 @@
               this.state = "knockdown";
               this.stateTimer = 0;
               if (this.isProtected) {
-                this.invulnTimer = NinjaGame.CONFIG.combat.wakeupInvulnDuration;
+                this.invulnTimer = StreetArena.CONFIG.combat.wakeupInvulnDuration;
               }
             }
           }
@@ -1157,7 +1157,7 @@
     }
 
     clampToArena() {
-      const arena = NinjaGame.CONFIG.arena;
+      const arena = StreetArena.CONFIG.arena;
       if (this.x < arena.xMin) this.x = arena.xMin;
       if (this.x > arena.xMax) this.x = arena.xMax;
       if (this.y < arena.yMin) this.y = arena.yMin;
@@ -1195,8 +1195,8 @@
         ) {
           return this._buildWorldHitbox(spec.hitbox);
         }
-      } else if (this.state === "scroll" || this.state === "summon") {
-        const spec = this.state === "scroll" ? this.scrollSpec : this.activeSummonSpec;
+      } else if (this.state === "item" || this.state === "pet") {
+        const spec = this.state === "item" ? this.itemSpec : this.activePetSpec;
         if (spec && spec.hitbox && this.stateTimer >= spec.startup && this.stateTimer <= spec.activeEnd) {
           return this._buildWorldHitbox(spec.hitbox);
         }
@@ -1214,14 +1214,14 @@
         z: Math.round(this.z * 10) / 10,
         f: this.facing,
         hp: Math.ceil(this.hp),
-        ck: this.chakra,
+        en: this.energy,
         s1: Math.round(this.skill1Cd * 10) / 10,
         s2: Math.round(this.skill2Cd * 10) / 10,
-        sb: Math.round(this.subCd * 10) / 10,
-        sc: Math.round(this.scrollCd * 10) / 10,
-        sm: Math.round(this.summonCd * 10) / 10,
-        smi: this.summonIndex,
-        smc: this.summonCharges,
+        es: Math.round(this.escapeCd * 10) / 10,
+        it: Math.round(this.itemCd * 10) / 10,
+        pt: Math.round(this.petCd * 10) / 10,
+        pti: this.petIndex,
+        ptc: this.petCharges,
         sa: Math.round(this.superArmorTimer * 10) / 10,
         st: this.state,
         stT: Math.round(this.stateTimer * 100) / 100,
@@ -1238,7 +1238,7 @@
      */
     applyNetState(s) {
       if (!s) return;
-      // 距离突变（如替身瞬移/重置）直接对齐，否则平滑插值减少网络抖动感
+      // 距离突变（如脱身瞬移/重置）直接对齐，否则平滑插值减少网络抖动感
       const jumpDist = Math.hypot(s.x - this.x, s.y - this.y);
       if (jumpDist > 120) {
         this.x = s.x;
@@ -1251,14 +1251,14 @@
       }
       this.facing = s.f;
       this.hp = s.hp;
-      this.chakra = s.ck;
+      this.energy = s.en;
       this.skill1Cd = s.s1;
       this.skill2Cd = s.s2;
-      this.subCd = s.sb;
-      this.scrollCd = s.sc || 0;
-      this.summonCd = s.sm || 0;
-      if (typeof s.smi === "number") this.summonIndex = s.smi;
-      this.summonCharges = typeof s.smc === "number" ? s.smc : this.summonCharges;
+      this.escapeCd = s.es;
+      this.itemCd = s.it || 0;
+      this.petCd = s.pt || 0;
+      if (typeof s.pti === "number") this.petIndex = s.pti;
+      this.petCharges = typeof s.ptc === "number" ? s.ptc : this.petCharges;
       this.superArmorTimer = s.sa || 0;
       this.state = s.st;
       this.stateTimer = s.stT;
@@ -1270,5 +1270,5 @@
     }
   }
 
-  NinjaGame.Fighter = Fighter;
+  StreetArena.Fighter = Fighter;
 })(window);

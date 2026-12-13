@@ -1,11 +1,11 @@
 (function (global) {
-  const NinjaGame = (global.NinjaGame = global.NinjaGame || {});
+  const StreetArena = (global.StreetArena = global.StreetArena || {});
 
   /**
-   * 角色与技能配置表（模板核心扩展点）
-   * 想要新增忍者角色时，直接复制一个对象并修改属性、普攻段数与技能配置即可。
+   * 街头斗士与技能配置表（核心扩展点）
+   * 想要新增斗士角色时，直接复制一个对象并修改属性、普攻段数与技能配置即可。
    */
-  NinjaGame.CHARACTERS = {
+  StreetArena.CHARACTERS = {
     wind_blade: {
       id: "wind_blade",
       name: "疾风滑手 · 苍岚",
@@ -102,7 +102,7 @@
         shortName: "音速滑斩",
         type: "multi_dash",
         cooldown: 7,
-        chakraGainOnHit: 1,
+        energyGainOnHit: 1,
         duration: 0.58,
         startup: 0.07,
         dashEnd: 0.27,
@@ -130,7 +130,7 @@
         shortName: "霓虹气旋",
         type: "projectile",
         cooldown: 9,
-        chakraGainOnHit: 1,
+        energyGainOnHit: 1,
         duration: 0.42,
         fireTime: 0.12,
         projectile: {
@@ -163,7 +163,7 @@
         name: "终极·音速风暴",
         shortName: "音速风暴",
         cutInText: "终极技 · 音速风暴！",
-        chakraCost: 3,
+        energyCost: 3,
         cutInDuration: 0.65,
         duration: 1.38,
         color: "#38bdf8",
@@ -241,7 +241,7 @@
 
       normalCombo: [
         {
-          name: "1A·苦无刺",
+          name: "1A·刺拳",
           duration: 0.28,
           startup: 0.06,
           activeEnd: 0.14,
@@ -316,7 +316,7 @@
         shortName: "爆燃火弹",
         type: "projectile",
         cooldown: 7.5,
-        chakraGainOnHit: 1,
+        energyGainOnHit: 1,
         duration: 0.42,
         fireTime: 0.12,
         projectile: {
@@ -358,7 +358,7 @@
         shortName: "高压冲拳",
         type: "lightning_charge",
         cooldown: 9,
-        chakraGainOnHit: 1,
+        energyGainOnHit: 1,
         duration: 0.56,
         startup: 0.14,
         activeEnd: 0.36,
@@ -379,7 +379,7 @@
         name: "终极·霓虹雷狱",
         shortName: "霓虹雷狱",
         cutInText: "终极技 · 霓虹雷狱！",
-        chakraCost: 3,
+        energyCost: 3,
         cutInDuration: 0.65,
         duration: 1.4,
         color: "#f97316",
@@ -532,7 +532,7 @@
         shortName: "幻影闪袭",
         type: "shadow_blink",
         cooldown: 7,
-        chakraGainOnHit: 1,
+        energyGainOnHit: 1,
         duration: 0.46,
         blinkTime: 0.1,
         blinkDistX: 210,
@@ -555,12 +555,12 @@
         shortName: "霓虹飞盘",
         type: "fan_projectiles",
         cooldown: 8,
-        chakraGainOnHit: 1,
+        energyGainOnHit: 1,
         duration: 0.38,
         fireTime: 0.1,
         fanVyList: [-155, 0, 155],
         projectile: {
-          style: "shuriken",
+          style: "neon_disc",
           offsetX: 46,
           speedX: 660,
           life: 0.8,
@@ -585,7 +585,7 @@
         name: "终极·午夜连影",
         shortName: "午夜连影",
         cutInText: "终极技 · 午夜连影！",
-        chakraCost: 3,
+        energyCost: 3,
         cutInDuration: 0.65,
         duration: 1.36,
         color: "#a855f7",
@@ -738,7 +738,7 @@
         shortName: "裂地重砸",
         type: "leap_slam",
         cooldown: 8,
-        chakraGainOnHit: 1,
+        energyGainOnHit: 1,
         duration: 0.68,
         leapDuration: 0.28,
         leapSpeedX: 460,
@@ -761,7 +761,7 @@
         shortName: "钢铁升龙",
         type: "uppercut_rush",
         cooldown: 9,
-        chakraGainOnHit: 1,
+        energyGainOnHit: 1,
         duration: 0.56,
         hit1Start: 0.06,
         hit1End: 0.2,
@@ -787,7 +787,7 @@
         name: "终极·崩街震破",
         shortName: "崩街震破",
         cutInText: "终极技 · 崩街震破！",
-        chakraCost: 3,
+        energyCost: 3,
         cutInDuration: 0.65,
         duration: 1.42,
         color: "#22c55e",
@@ -846,5 +846,5 @@
     },
   };
 
-  NinjaGame.CHARACTER_LIST = Object.values(NinjaGame.CHARACTERS);
+  StreetArena.CHARACTER_LIST = Object.values(StreetArena.CHARACTERS);
 })(window);

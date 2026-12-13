@@ -1,12 +1,12 @@
 (function (global) {
-  const NinjaGame = (global.NinjaGame = global.NinjaGame || {});
+  const StreetArena = (global.StreetArena = global.StreetArena || {});
 
   /**
    * 2.5D Canvas 渲染器
    * 核心原则：
    *  - 地面阴影渲染在 (x, y)
    *  - 实体身体渲染在 (x, y - z)
-   *  - 所有角色、飞行道具、替身木桩严格按 Y 坐标从小到大排序渲染（实现前后纵深遮挡）
+   *  - 所有斗士、飞行道具、脱身警示桶严格按 Y 坐标从小到大排序渲染（实现前后纵深遮挡）
    */
   class Renderer {
     constructor(canvas) {
@@ -47,10 +47,10 @@
       const ctx = this.ctx;
       const shake = game.effects.getShakeOffset();
       const cam = game.camera || { x: 0, y: 0, zoom: 1 };
-      const arena = NinjaGame.CONFIG.arena;
+      const arena = StreetArena.CONFIG.arena;
       const maskW = game.onCover
         ? 0
-        : (NinjaGame.CONFIG.camera && NinjaGame.CONFIG.camera.sideMaskWidth) || 0;
+        : (StreetArena.CONFIG.camera && StreetArena.CONFIG.camera.sideMaskWidth) || 0;
       const activeW = Math.max(320, this.width - maskW * 2);
       const worldW = arena.worldWidth || this.width;
       const worldH = arena.worldHeight || this.height;
@@ -87,7 +87,7 @@
       // 3. 残影
       this._drawAfterimages(ctx, game.effects.afterimages);
 
-      // 4. 收集并按 Y 纵深排序渲染实体（角色 + 飞行道具 + 替身木桩）
+      // 4. 收集并按 Y 纵深排序渲染实体（斗士 + 飞行道具 + 脱身警示桶 + 宠物）
       const drawables = [];
       for (const f of game.fighters) {
         drawables.push({ y: f.y, draw: () => this._drawFighter(ctx, f, game.showHitboxes) });
@@ -95,11 +95,11 @@
       for (const p of game.projectiles) {
         drawables.push({ y: p.y, draw: () => this._drawProjectile(ctx, p, game.showHitboxes) });
       }
-      for (const log of game.effects.logs) {
-        drawables.push({ y: log.y, draw: () => this._drawLog(ctx, log) });
+      for (const decoy of game.effects.decoys) {
+        drawables.push({ y: decoy.y, draw: () => this._drawDecoy(ctx, decoy) });
       }
-      for (const sm of game.effects.summons) {
-        drawables.push({ y: sm.y - 1, draw: () => this._drawSummonBeast(ctx, sm) });
+      for (const pet of game.effects.pets) {
+        drawables.push({ y: pet.y - 1, draw: () => this._drawPetAttack(ctx, pet) });
       }
       for (const pl of game.effects.pillars) {
         drawables.push({ y: pl.y, draw: () => this._drawRockPillar(ctx, pl) });
@@ -145,7 +145,7 @@
         ctx.restore();
       }
 
-      // ===== 屏幕空间渲染（奥义暗屏、全屏特写横幅与开局 3 秒倒计时）=====
+      // ===== 屏幕空间渲染（大招暗屏、全屏特写横幅与开局 3 秒倒计时）=====
       if (game.effects.cutIn) {
         ctx.save();
         ctx.fillStyle = "rgba(5, 8, 18, 0.62)";
@@ -162,7 +162,7 @@
     _drawArenaBackground(ctx, game, worldW, worldH) {
       const w = worldW;
       const h = worldH;
-      const arena = NinjaGame.CONFIG.arena;
+      const arena = StreetArena.CONFIG.arena;
       const floorTop = arena.yMin - 28;
       const bleed = 40;
 
@@ -445,11 +445,11 @@
       ctx.stroke();
       ctx.restore();
 
-      // 2. 角色本体（矢量忍者骨骼，后续可直接替换为精灵图 drawImage）
+      // 2. 角色本体（矢量街头斗士骨骼，后续可直接替换为像素精灵图 drawImage）
       ctx.save();
       ctx.translate(screenX, screenY);
 
-      // 影遁瞬身隐身阶段淡化处理
+      // 幻影闪袭隐身阶段淡化处理
       if (fighter.state === "skill1" && fighter.config.skill1.type === "shadow_blink" && fighter.stateTimer < fighter.config.skill1.blinkTime) {
         ctx.globalAlpha = 0.2;
       }
@@ -567,7 +567,7 @@
       ctx.stroke();
 
       // 武器绘制（霓虹球棒 / 爆裂拳套 / 双刃短棍 / 重装铁拳）
-      if (fighter.config.weapon === "bat" || fighter.config.weapon === "katana") {
+      if (fighter.config.weapon === "bat") {
         ctx.strokeStyle = colors.accent;
         ctx.lineWidth = isAttacking ? 6 : 4.5;
         ctx.beginPath();
@@ -592,7 +592,7 @@
         ctx.fill();
       }
 
-      // 霸体金钟罩光圈（密卷·阴愈伤灭）
+      // 护盾药剂金色霸体光圈
       if (fighter.superArmorTimer > 0) {
         ctx.strokeStyle = "rgba(251, 191, 36, 0.9)";
         ctx.lineWidth = 3.5;
@@ -646,7 +646,7 @@
       ctx.translate(sx, sy);
 
       if (proj.spec.style === "fireball") {
-        // 豪火球渲染
+        // 爆燃火弹渲染
         const grad = ctx.createRadialGradient(0, 0, 6, 0, 0, 36);
         grad.addColorStop(0, "#ffffff");
         grad.addColorStop(0.35, proj.spec.accentColor);
@@ -657,7 +657,7 @@
         ctx.arc(0, 0, 38, 0, Math.PI * 2);
         ctx.fill();
       } else if (proj.spec.style === "hounds") {
-        // 通灵·忍犬群高速冲锋渲染（3 只并排奔跑的忍犬）
+        // 宠物·机械猎犬小队高速冲锋渲染（3 只并排突袭）
         ctx.scale(proj.facing, 1);
         const offsets = [
           { dx: 18, dy: 0 },
@@ -676,23 +676,23 @@
           ctx.moveTo(-42, 4);
           ctx.lineTo(-16, 4);
           ctx.stroke();
-          // 忍犬身体
+          // 猎犬躯干
           ctx.fillStyle = "#92400e";
           ctx.beginPath();
           ctx.ellipse(0, 6, 20, 11, 0, 0, Math.PI * 2);
           ctx.fill();
-          // 忍犬头与耳
+          // 猎犬头与项圈
           ctx.fillStyle = "#b45309";
           ctx.beginPath();
           ctx.arc(18, 0, 10, 0, Math.PI * 2);
           ctx.fill();
           ctx.fillStyle = "#dc2626";
-          ctx.fillRect(10, 4, 5, 8); // 红色护额项圈
+          ctx.fillRect(10, 4, 5, 8);
           ctx.fillStyle = "#fef08a";
-          ctx.fillRect(21, -3, 4, 2.5); // 眼睛
+          ctx.fillRect(21, -3, 4, 2.5);
           ctx.restore();
         }
-      } else if (proj.spec.style === "shuriken") {
+      } else if (proj.spec.style === "neon_disc") {
         // 街头霓虹光环飞盘渲染
         ctx.rotate(proj.age * 20 * proj.facing);
         ctx.shadowColor = proj.spec.color;
@@ -738,19 +738,19 @@
       }
     }
 
-    _drawLog(ctx, log) {
-      const sx = log.x;
-      const sy = log.y - log.z - 14;
+    _drawDecoy(ctx, decoy) {
+      const sx = decoy.x;
+      const sy = decoy.y - decoy.z - 14;
       ctx.save();
       ctx.fillStyle = "rgba(0,0,0,0.35)";
       ctx.beginPath();
-      ctx.ellipse(log.x, log.y + 2, 18, 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(decoy.x, decoy.y + 2, 18, 6, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // 街头竞技场替身道具：黄黑警示铁桶/训练桩
-      ctx.globalAlpha = Math.min(1, log.life * 2);
+      // 街头竞技场脱身道具：黄黑警示铁桶/训练桩
+      ctx.globalAlpha = Math.min(1, decoy.life * 2);
       ctx.translate(sx, sy);
-      ctx.rotate(log.rot);
+      ctx.rotate(decoy.rot);
       ctx.fillStyle = "#f59e0b";
       ctx.strokeStyle = "#0f172a";
       ctx.lineWidth = 2;
@@ -781,7 +781,7 @@
       ctx.ellipse(0, 2, 34, 11, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // 破土尖岩柱（带翠绿查克拉发光裂纹）
+      // 破地碎岩柱（带翠绿能量发光裂纹）
       ctx.fillStyle = "#334155";
       ctx.strokeStyle = pl.color;
       ctx.lineWidth = 3;
@@ -836,24 +836,24 @@
       }
     }
 
-    _drawSummonBeast(ctx, sm) {
-      const alpha = Math.min(1, (sm.life / sm.maxLife) * 2.2);
-      const progress = 1 - sm.life / sm.maxLife;
+    _drawPetAttack(ctx, pet) {
+      const alpha = Math.min(1, (pet.life / pet.maxLife) * 2.2);
+      const progress = 1 - pet.life / pet.maxLife;
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.translate(sm.x, sm.y);
+      ctx.translate(pet.x, pet.y);
 
-      // 地面通灵符文阵
+      // 地面街头召唤霓虹圈
       ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.ellipse(0, 2, 76, 24, 0, 0, Math.PI * 2);
       ctx.stroke();
 
-      // 通灵兽绘制：蛤蟆吉 / 山椒鱼 / 蓝蛇
-      ctx.scale(sm.facing, 1);
-      if (sm.visual === "blue_snake") {
-        // 蓝蛇（破土盘旋冲刺的青蓝巨蛇）
+      // 宠物实体绘制：街头斗蛙 / 毒雾蜥蜴 / 霓虹巨蟒
+      ctx.scale(pet.facing, 1);
+      if (pet.visual === "neon_python") {
+        // 霓虹巨蟒（破地盘旋冲刺的青蓝巨蟒）
         const lungeX = 35 + progress * 175;
         ctx.strokeStyle = "#0891b2";
         ctx.lineWidth = 24;
@@ -886,8 +886,8 @@
         ctx.lineTo(lungeX + 22, -22);
         ctx.closePath();
         ctx.fill();
-      } else if (sm.visual === "salamander") {
-        // 山椒鱼（紫色巨型通灵兽 + 宽范围毒雾）
+      } else if (pet.visual === "toxic_lizard") {
+        // 毒雾蜥蜴（紫色巨型宠物 + 宽范围荧光毒雾）
         ctx.translate(10, -4);
         ctx.fillStyle = "#6b21a8";
         ctx.beginPath();
@@ -1041,7 +1041,7 @@
       const slide = Math.min(1, progress * 4.5);
 
       ctx.save();
-      // 动感斜切奥义横幅
+      // 动感斜切终极横幅
       const bandY = h * 0.36;
       const bandH = 140;
       const grad = ctx.createLinearGradient(0, bandY, w, bandY + bandH);
@@ -1168,5 +1168,5 @@
     }
   }
 
-  NinjaGame.Renderer = Renderer;
+  StreetArena.Renderer = Renderer;
 })(window);

@@ -1,5 +1,5 @@
 /**
- * 忍界决斗场 - 零依赖静态资源 + WebSocket 联机对战服务器
+ * 街头竞技场 - 零依赖静态资源 + WebSocket 联机对战服务器
  * 仅使用 Node.js 内置模块（http / fs / path / crypto / os），无需 npm install
  *
  * 启动方式：node server.js
@@ -189,7 +189,7 @@ function leaveCurrentRoom(client, notifyPeer = true) {
   rooms.delete(room.code);
 }
 
-function normalizeSummonList(list, fallback) {
+function normalizePetList(list, fallback) {
   if (Array.isArray(list) && list.length > 0) return list.slice(0, 3);
   if (typeof list === "string" && list) return [list];
   return fallback;
@@ -199,28 +199,28 @@ function createRoomForClient(client, loadout) {
   leaveCurrentRoom(client);
   const code = generateRoomCode();
   const p1Char = (loadout && loadout.charId) || "wind_blade";
-  const p1Scroll = (loadout && loadout.scrollId) || "lightning_strike";
-  const p1Summons = normalizeSummonList(
-    loadout && (loadout.summonIds || loadout.summonId),
-    ["gamakichi", "ninja_hounds", "blue_snake"]
+  const p1Item = (loadout && loadout.itemId) || "emp_tower";
+  const p1Pets = normalizePetList(
+    loadout && (loadout.petIds || loadout.petId),
+    ["street_frog", "cyber_hounds", "neon_python"]
   );
   const room = {
     code,
     p1: client,
     p2: null,
     p1Char,
-    p1Scroll,
-    p1Summons,
+    p1Item,
+    p1Pets,
     p2Char: "flame_thunder",
-    p2Scroll: "lightning_strike",
-    p2Summons: ["salamander", "gamakichi", "ninja_hounds"],
+    p2Item: "emp_tower",
+    p2Pets: ["toxic_lizard", "street_frog", "cyber_hounds"],
     createdAt: Date.now(),
   };
   rooms.set(code, room);
   client.roomCode = code;
   client.role = "p1";
-  client.send({ type: "room_created", code, role: "p1", p1Char, p1Scroll, p1Summons });
-  console.log(`[Room ${code}] 创建房间 (玩家#${client.id}, 角色=${p1Char}, 密卷=${p1Scroll}, 通灵=${p1Summons.join(">")})`);
+  client.send({ type: "room_created", code, role: "p1", p1Char, p1Item, p1Pets });
+  console.log(`[Room ${code}] 创建房间 (玩家#${client.id}, 斗士=${p1Char}, 道具=${p1Item}, 宠物=${p1Pets.join(">")})`);
 }
 
 function joinRoomForClient(client, rawCode, loadout) {
@@ -241,10 +241,10 @@ function joinRoomForClient(client, rawCode, loadout) {
   leaveCurrentRoom(client);
   room.p2 = client;
   room.p2Char = (loadout && loadout.charId) || "flame_thunder";
-  room.p2Scroll = (loadout && loadout.scrollId) || "lightning_strike";
-  room.p2Summons = normalizeSummonList(
-    loadout && (loadout.summonIds || loadout.summonId),
-    ["salamander", "gamakichi", "ninja_hounds"]
+  room.p2Item = (loadout && loadout.itemId) || "emp_tower";
+  room.p2Pets = normalizePetList(
+    loadout && (loadout.petIds || loadout.petId),
+    ["toxic_lizard", "street_frog", "cyber_hounds"]
   );
   client.roomCode = code;
   client.role = "p2";
@@ -253,13 +253,13 @@ function joinRoomForClient(client, rawCode, loadout) {
     type: "match_ready",
     code,
     p1Char: room.p1Char,
-    p1Scroll: room.p1Scroll,
-    p1Summons: room.p1Summons,
+    p1Item: room.p1Item,
+    p1Pets: room.p1Pets,
     p2Char: room.p2Char,
-    p2Scroll: room.p2Scroll,
-    p2Summons: room.p2Summons,
+    p2Item: room.p2Item,
+    p2Pets: room.p2Pets,
   };
-  console.log(`[Room ${code}] 玩家#${client.id} 加入 (1P=${room.p1Char}, 2P=${room.p2Char})，开始 1v1 决斗！`);
+  console.log(`[Room ${code}] 玩家#${client.id} 加入 (1P=${room.p1Char}, 2P=${room.p2Char})，开始 1v1 街头对决！`);
   room.p1.send({ ...payloadBase, role: "p1" });
   room.p2.send({ ...payloadBase, role: "p2" });
 }
@@ -402,7 +402,7 @@ server.on("error", (err) => {
 server.listen(activePort, "0.0.0.0", () => {
   const ips = getLocalIPv4s();
   console.log("==================================================");
-  console.log("  忍界决斗场 · 联机对战服务器已启动！");
+  console.log("  街头竞技场 · 联机对战服务器已启动！");
   console.log(`  本机访问:   http://localhost:${activePort}`);
   ips.forEach((ip) => {
     console.log(`  手机/局域网: http://${ip}:${activePort}`);

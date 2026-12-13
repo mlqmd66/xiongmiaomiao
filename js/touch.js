@@ -1,8 +1,8 @@
 (function (global) {
-  const NinjaGame = (global.NinjaGame = global.NinjaGame || {});
+  const StreetArena = (global.StreetArena = global.StreetArena || {});
 
   /**
-   * 移动端多点触控控制器（虚拟摇杆 + 火影手游风格扇形技能轮盘）
+   * 移动端多点触控控制器（360°虚拟摇杆 + 街机扇形技能轮盘）
    * 同时支持手机多点触摸与桌面鼠标点击测试
    */
   class TouchController {
@@ -25,10 +25,10 @@
         skill1: 0,
         skill2: 0,
         ultimate: 0,
-        scroll: 0,
-        summon: 0,
+        item: 0,
+        pet: 0,
       };
-      this.justPressedSub = false;
+      this.justPressedEscape = false;
       this.bufferWindow = 0.16;
       this.holdAttackRepeatTimer = 0;
 
@@ -41,21 +41,21 @@
         btnSkill1: document.getElementById("touchBtnSkill1"),
         btnSkill2: document.getElementById("touchBtnSkill2"),
         btnUlt: document.getElementById("touchBtnUlt"),
-        btnSub: document.getElementById("touchBtnSub"),
-        btnScroll: document.getElementById("touchBtnScroll"),
-        btnSummon: document.getElementById("touchBtnSummon"),
+        btnEscape: document.getElementById("touchBtnEscape"),
+        btnItem: document.getElementById("touchBtnItem"),
+        btnPet: document.getElementById("touchBtnPet"),
         skill1Name: document.getElementById("touchSkill1Name"),
         skill1Mask: document.getElementById("touchSkill1Mask"),
         skill2Name: document.getElementById("touchSkill2Name"),
         skill2Mask: document.getElementById("touchSkill2Mask"),
         ultName: document.getElementById("touchUltName"),
         ultMask: document.getElementById("touchUltMask"),
-        subMask: document.getElementById("touchSubMask"),
-        scrollName: document.getElementById("touchScrollName"),
-        scrollMask: document.getElementById("touchScrollMask"),
-        summonName: document.getElementById("touchSummonName"),
-        summonMask: document.getElementById("touchSummonMask"),
-        summonCharges: document.getElementById("touchSummonCharges"),
+        escapeMask: document.getElementById("touchEscapeMask"),
+        itemName: document.getElementById("touchItemName"),
+        itemMask: document.getElementById("touchItemMask"),
+        petName: document.getElementById("touchPetName"),
+        petMask: document.getElementById("touchPetMask"),
+        petCharges: document.getElementById("touchPetCharges"),
       };
 
       this._bindEvents();
@@ -85,7 +85,7 @@
       this.moveX = 0;
       this.moveY = 0;
       this.heldButtons.clear();
-      this.justPressedSub = false;
+      this.justPressedEscape = false;
       for (const k of Object.keys(this.bufferTimers)) {
         this.bufferTimers[k] = 0;
       }
@@ -135,9 +135,9 @@
       this._bindActionBtn(this.dom.btnSkill1, "skill1");
       this._bindActionBtn(this.dom.btnSkill2, "skill2");
       this._bindActionBtn(this.dom.btnUlt, "ultimate");
-      this._bindActionBtn(this.dom.btnSub, "sub");
-      this._bindActionBtn(this.dom.btnScroll, "scroll");
-      this._bindActionBtn(this.dom.btnSummon, "summon");
+      this._bindActionBtn(this.dom.btnEscape, "escape");
+      this._bindActionBtn(this.dom.btnItem, "item");
+      this._bindActionBtn(this.dom.btnPet, "pet");
     }
 
     _updateJoystickFromPoint(clientX, clientY) {
@@ -169,8 +169,8 @@
         el.setPointerCapture(e.pointerId);
         el.classList.add("pressed");
         this.heldButtons.add(action);
-        if (action === "sub") {
-          this.justPressedSub = true;
+        if (action === "escape") {
+          this.justPressedEscape = true;
         } else {
           this.bufferTimers[action] = this.bufferWindow;
         }
@@ -191,7 +191,7 @@
         }
       }
 
-      // 移动端按住普攻键可平滑连打 4 段普攻（火影手游手感）
+      // 移动端按住普攻键可平滑连打 4 段普攻（街机连击手感）
       if (this.heldButtons.has("attack")) {
         this.holdAttackRepeatTimer -= dt;
         if (this.holdAttackRepeatTimer <= 0) {
@@ -204,7 +204,7 @@
     }
 
     endFrame() {
-      this.justPressedSub = false;
+      this.justPressedEscape = false;
     }
 
     getCommands() {
@@ -216,9 +216,9 @@
           skill1: false,
           skill2: false,
           ultimate: false,
-          sub: false,
-          scroll: false,
-          summon: false,
+          escape: false,
+          item: false,
+          pet: false,
           consume: () => {},
         };
       }
@@ -229,9 +229,9 @@
         skill1: this.bufferTimers.skill1 > 0,
         skill2: this.bufferTimers.skill2 > 0,
         ultimate: this.bufferTimers.ultimate > 0,
-        sub: this.justPressedSub,
-        scroll: this.bufferTimers.scroll > 0,
-        summon: this.bufferTimers.summon > 0,
+        escape: this.justPressedEscape,
+        item: this.bufferTimers.item > 0,
+        pet: this.bufferTimers.pet > 0,
         consume: (action) => {
           if (action in this.bufferTimers) {
             this.bufferTimers[action] = 0;
@@ -241,52 +241,52 @@
     }
 
     /**
-     * 将当前控制角色的技能名称、冷却、满豆与可替身状态同步到移动端按键
+     * 将当前控制斗士的技能名称、冷却、满豆与可脱身状态同步到移动端按键
      */
     syncHud(fighter) {
       if (!this.enabled || !fighter) return;
       this.dom.skill1Name.textContent = fighter.config.skill1.shortName;
       this.dom.skill2Name.textContent = fighter.config.skill2.shortName;
       this.dom.ultName.textContent = fighter.config.ultimate.shortName;
-      if (this.dom.scrollName && fighter.scrollSpec) {
-        this.dom.scrollName.textContent = fighter.scrollSpec.shortName;
+      if (this.dom.itemName && fighter.itemSpec) {
+        this.dom.itemName.textContent = fighter.itemSpec.shortName;
       }
-      if (this.dom.summonName) {
-        const nextSm = fighter.getNextSummonSpec ? fighter.getNextSummonSpec() : fighter.summonSpec;
-        this.dom.summonName.textContent = nextSm ? nextSm.shortName : "已用完";
+      if (this.dom.petName) {
+        const nextPet = fighter.getNextPetSpec ? fighter.getNextPetSpec() : fighter.petSpec;
+        this.dom.petName.textContent = nextPet ? nextPet.shortName : "已用完";
       }
 
-      const subCost = (NinjaGame.CONFIG && NinjaGame.CONFIG.combat.subChakraCost) || 1;
+      const escapeCost = (StreetArena.CONFIG && StreetArena.CONFIG.combat.escapeEnergyCost) || 1;
       this._setMask(this.dom.skill1Mask, fighter.skill1Cd);
       this._setMask(this.dom.skill2Mask, fighter.skill2Cd);
-      if (fighter.subCd > 0.05) {
-        this._setMask(this.dom.subMask, fighter.subCd);
-      } else if (fighter.chakra < subCost) {
-        this.dom.subMask.textContent = "缺豆";
-        this.dom.subMask.classList.add("visible");
+      if (fighter.escapeCd > 0.05) {
+        this._setMask(this.dom.escapeMask, fighter.escapeCd);
+      } else if (fighter.energy < escapeCost) {
+        this.dom.escapeMask.textContent = "缺豆";
+        this.dom.escapeMask.classList.add("visible");
       } else {
-        this.dom.subMask.classList.remove("visible");
+        this.dom.escapeMask.classList.remove("visible");
       }
-      this._setMask(this.dom.scrollMask, fighter.scrollCd);
-      this._setMask(this.dom.summonMask, fighter.summonCd);
+      this._setMask(this.dom.itemMask, fighter.itemCd);
+      this._setMask(this.dom.petMask, fighter.petCd);
 
-      if (this.dom.summonCharges) {
-        this.dom.summonCharges.textContent = `×${fighter.summonCharges}`;
+      if (this.dom.petCharges) {
+        this.dom.petCharges.textContent = `×${fighter.petCharges}`;
       }
-      if (this.dom.btnSummon) {
-        this.dom.btnSummon.classList.toggle("empty", fighter.summonCharges <= 0);
+      if (this.dom.btnPet) {
+        this.dom.btnPet.classList.toggle("empty", fighter.petCharges <= 0);
       }
 
-      const ultReady = fighter.chakra >= fighter.config.ultimate.chakraCost;
+      const ultReady = fighter.energy >= fighter.config.ultimate.energyCost;
       this.dom.btnUlt.classList.toggle("ready", ultReady);
       if (!ultReady) {
-        this.dom.ultMask.textContent = `${fighter.chakra}/${fighter.config.ultimate.chakraCost}`;
+        this.dom.ultMask.textContent = `${fighter.energy}/${fighter.config.ultimate.energyCost}`;
         this.dom.ultMask.classList.add("visible");
       } else {
         this.dom.ultMask.classList.remove("visible");
       }
 
-      this.dom.btnSub.classList.toggle("urgent", fighter.canSubstitute());
+      this.dom.btnEscape.classList.toggle("urgent", fighter.canEscape());
     }
 
     _setMask(el, cd) {
@@ -300,5 +300,5 @@
     }
   }
 
-  NinjaGame.TouchController = TouchController;
+  StreetArena.TouchController = TouchController;
 })(window);

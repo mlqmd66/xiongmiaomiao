@@ -1,5 +1,5 @@
 (function (global) {
-  const NinjaGame = (global.NinjaGame = global.NinjaGame || {});
+  const StreetArena = (global.StreetArena = global.StreetArena || {});
 
   /**
    * 3D 判定框相交检测（X 区间 + Y 纵深厚度 + Z 高度区间）
@@ -25,9 +25,9 @@
     let skill1 = false;
     let skill2 = false;
     let ultimate = false;
-    let sub = false;
-    let scroll = false;
-    let summon = false;
+    let escape = false;
+    let item = false;
+    let pet = false;
 
     for (const c of cmds) {
       if (!c) continue;
@@ -37,9 +37,9 @@
       if (c.skill1) skill1 = true;
       if (c.skill2) skill2 = true;
       if (c.ultimate) ultimate = true;
-      if (c.sub) sub = true;
-      if (c.scroll) scroll = true;
-      if (c.summon) summon = true;
+      if (c.escape) escape = true;
+      if (c.item) item = true;
+      if (c.pet) pet = true;
     }
 
     return {
@@ -49,9 +49,9 @@
       skill1,
       skill2,
       ultimate,
-      sub,
-      scroll,
-      summon,
+      escape,
+      item,
+      pet,
       consume: (action) => {
         for (const c of cmds) {
           if (c && c.consume) c.consume(action);
@@ -63,28 +63,28 @@
   class Game {
     constructor() {
       this.canvas = document.getElementById("gameCanvas");
-      this.renderer = new NinjaGame.Renderer(this.canvas);
-      this.audio = new NinjaGame.AudioEngine();
+      this.renderer = new StreetArena.Renderer(this.canvas);
+      this.audio = new StreetArena.AudioEngine();
       this.audio.bindGlobalUiSounds();
-      this.input = new NinjaGame.InputManager();
-      this.touch = new NinjaGame.TouchController();
-      this.effects = new NinjaGame.EffectsManager();
-      this.ai = new NinjaGame.FighterAI();
-      this.demoAi1 = new NinjaGame.FighterAI();
+      this.input = new StreetArena.InputManager();
+      this.touch = new StreetArena.TouchController();
+      this.effects = new StreetArena.EffectsManager();
+      this.ai = new StreetArena.FighterAI();
+      this.demoAi1 = new StreetArena.FighterAI();
       this.coverMenuIndex = 0;
       this.lastCountdownInt = 0;
 
       this.mode = "ai"; // ai | pvp | training | online
       this.onCover = true;
       this.onCharSelect = false;
-      this.activePrepTab = "char"; // char | scroll | summon
+      this.activePrepTab = "char"; // char | item | pet
       this.pendingMode = "ai";
       this.selectedP1Char = "wind_blade";
       this.selectedP2Char = "flame_thunder";
-      this.selectedP1Scroll = "lightning_strike";
-      this.selectedP2Scroll = "super_armor";
-      this.selectedP1Summons = ["gamakichi", "ninja_hounds", "blue_snake"];
-      this.selectedP2Summons = ["salamander", "gamakichi", "ninja_hounds"];
+      this.selectedP1Item = "emp_tower";
+      this.selectedP2Item = "shield_serum";
+      this.selectedP1Pets = ["street_frog", "cyber_hounds", "neon_python"];
+      this.selectedP2Pets = ["toxic_lizard", "street_frog", "cyber_hounds"];
       this.activePickSlot = "p1";
 
       this.showHitboxes = false;
@@ -92,29 +92,28 @@
       this.pausedBySettings = false;
       this.roundOver = false;
       this.roundResult = null;
-      this.timeLeft = NinjaGame.CONFIG.combat.roundDuration;
+      this.timeLeft = StreetArena.CONFIG.combat.roundDuration;
       this.countdownTimer = 0;
       this.fightBannerTimer = 0;
 
       this.hitstopTimer = 0;
       this.cutInFreezeTimer = 0;
       this.projectiles = [];
-      this.coverParticles = [];
       this.syncBroadcastTimer = 0;
 
-      const arena = NinjaGame.CONFIG.arena;
+      const arena = StreetArena.CONFIG.arena;
       const centerX = (arena.xMin + arena.xMax) * 0.5;
       const midY = (arena.yMin + arena.yMax) * 0.5;
-      const spawnOffset = arena.spawnOffsetX || 295;
-      this.p1 = new NinjaGame.Fighter("p1", NinjaGame.CHARACTERS.wind_blade, centerX - spawnOffset, midY, 1);
-      this.p2 = new NinjaGame.Fighter("p2", NinjaGame.CHARACTERS.flame_thunder, centerX + spawnOffset, midY, -1);
+      const spawnOffset = arena.spawnOffsetX || 240;
+      this.p1 = new StreetArena.Fighter("p1", StreetArena.CHARACTERS.wind_blade, centerX - spawnOffset, midY, 1);
+      this.p2 = new StreetArena.Fighter("p2", StreetArena.CHARACTERS.flame_thunder, centerX + spawnOffset, midY, -1);
       this.fighters = [this.p1, this.p2];
 
       // 摄影机状态（锁定角色居中 + 严格限制在地图范围内不露黑边）
       this.camera = {
         x: 0,
         y: 0,
-        zoom: NinjaGame.CONFIG.camera.zoom,
+        zoom: StreetArena.CONFIG.camera.zoom,
       };
 
       this._cacheHudDom();
@@ -174,12 +173,12 @@
         csHeroSkills: document.getElementById("csHeroSkills"),
         csLoadoutStrip: document.getElementById("csLoadoutStrip"),
         prepPaneChar: document.getElementById("prepPaneChar"),
-        prepPaneScroll: document.getElementById("prepPaneScroll"),
-        prepPaneSummon: document.getElementById("prepPaneSummon"),
+        prepPaneItem: document.getElementById("prepPaneItem"),
+        prepPanePet: document.getElementById("prepPanePet"),
         charRosterGrid: document.getElementById("charRosterGrid"),
-        scrollOptionGrid: document.getElementById("scrollOptionGrid"),
-        summonOptionGrid: document.getElementById("summonOptionGrid"),
-        summonOrderSlots: document.getElementById("summonOrderSlots"),
+        itemOptionGrid: document.getElementById("itemOptionGrid"),
+        petOptionGrid: document.getElementById("petOptionGrid"),
+        petOrderSlots: document.getElementById("petOrderSlots"),
         btnCsBack: document.getElementById("btnCsBack"),
         btnCsRandom: document.getElementById("btnCsRandom"),
         btnCsConfirm: document.getElementById("btnCsConfirm"),
@@ -217,9 +216,9 @@
         hpFill: document.getElementById(`${prefix}HpFill`),
         hpTrail: document.getElementById(`${prefix}HpTrail`),
         hpText: document.getElementById(`${prefix}HpText`),
-        chakraOrbs: Array.from(document.querySelectorAll(`#${prefix}ChakraOrbs .orb`)),
+        energyOrbs: Array.from(document.querySelectorAll(`#${prefix}EnergyOrbs .orb`)),
         combo: document.getElementById(`${prefix}Combo`),
-        subBadge: document.getElementById(`${prefix}SubBadge`),
+        escapeBadge: document.getElementById(`${prefix}EscapeBadge`),
         skill1Name: document.getElementById(`${prefix}Skill1Name`),
         skill1Mask: document.getElementById(`${prefix}Skill1Mask`),
         skill2Name: document.getElementById(`${prefix}Skill2Name`),
@@ -227,17 +226,17 @@
         ultSlot: document.getElementById(`${prefix}UltSlot`),
         ultName: document.getElementById(`${prefix}UltName`),
         ultMask: document.getElementById(`${prefix}UltMask`),
-        subMask: document.getElementById(`${prefix}SubMask`),
-        scrollName: document.getElementById(`${prefix}ScrollName`),
-        scrollMask: document.getElementById(`${prefix}ScrollMask`),
-        summonName: document.getElementById(`${prefix}SummonName`),
-        summonMask: document.getElementById(`${prefix}SummonMask`),
-        summonCharges: document.getElementById(`${prefix}SummonCharges`),
+        escapeMask: document.getElementById(`${prefix}EscapeMask`),
+        itemName: document.getElementById(`${prefix}ItemName`),
+        itemMask: document.getElementById(`${prefix}ItemMask`),
+        petName: document.getElementById(`${prefix}PetName`),
+        petMask: document.getElementById(`${prefix}PetMask`),
+        petCharges: document.getElementById(`${prefix}PetCharges`),
       };
     }
 
     _initNetwork() {
-      this.net = new NinjaGame.NetworkManager({
+      this.net = new StreetArena.NetworkManager({
         onStatus: (text) => this._setOnlineStatus(text, false),
         onError: (text) => this._setOnlineStatus(text, true),
         onRoomCreated: (code) => {
@@ -258,10 +257,10 @@
           this.applyCharacters(
             info.p1Char || "wind_blade",
             info.p2Char || "flame_thunder",
-            info.p1Scroll || "lightning_strike",
-            info.p2Scroll || "lightning_strike",
-            info.p1Summons || ["gamakichi", "ninja_hounds", "blue_snake"],
-            info.p2Summons || ["salamander", "gamakichi", "ninja_hounds"]
+            info.p1Item || "emp_tower",
+            info.p2Item || "emp_tower",
+            info.p1Pets || ["street_frog", "cyber_hounds", "neon_python"],
+            info.p2Pets || ["toxic_lizard", "street_frog", "cyber_hounds"]
           );
           this.resetRound();
           this._updateOnlineBadge();
@@ -270,7 +269,7 @@
           this.effects.onEmit =
             role === "p1" ? (ev) => this.net.sendFxEvent(ev) : null;
 
-          const arena = NinjaGame.CONFIG.arena;
+          const arena = StreetArena.CONFIG.arena;
           const myChar = role === "p1" ? this.p1.config.name : this.p2.config.name;
           const roleHint = role === "p1" ? `你是 1P (${myChar})` : `你是 2P (${myChar})`;
           this.effects.spawnFloatingText(
@@ -433,24 +432,24 @@
 
       this.dom.btnCsRandom.addEventListener("click", () => {
         const viewingP1 = this.pendingMode !== "pvp" || this.activePickSlot === "p1";
-        const chars = NinjaGame.CHARACTER_LIST;
-        const scrolls = NinjaGame.SCROLL_LIST;
-        const smPool = NinjaGame.SUMMON_LIST.map((s) => s.id);
-        for (let i = smPool.length - 1; i > 0; i--) {
+        const chars = StreetArena.CHARACTER_LIST;
+        const items = StreetArena.ITEM_LIST;
+        const petPool = StreetArena.PET_LIST.map((s) => s.id);
+        for (let i = petPool.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
-          [smPool[i], smPool[j]] = [smPool[j], smPool[i]];
+          [petPool[i], petPool[j]] = [petPool[j], petPool[i]];
         }
         const randChar = chars[Math.floor(Math.random() * chars.length)].id;
-        const randSc = scrolls[Math.floor(Math.random() * scrolls.length)].id;
-        const randSm3 = smPool.slice(0, 3);
+        const randItem = items[Math.floor(Math.random() * items.length)].id;
+        const randPets3 = petPool.slice(0, 3);
         if (viewingP1) {
           this.selectedP1Char = randChar;
-          this.selectedP1Scroll = randSc;
-          this.selectedP1Summons = randSm3;
+          this.selectedP1Item = randItem;
+          this.selectedP1Pets = randPets3;
         } else {
           this.selectedP2Char = randChar;
-          this.selectedP2Scroll = randSc;
-          this.selectedP2Summons = randSm3;
+          this.selectedP2Item = randItem;
+          this.selectedP2Pets = randPets3;
         }
         this._refreshPrepScreenUi(true);
       });
@@ -461,8 +460,8 @@
 
       const getMyLoadout = () => ({
         charId: this.selectedP1Char,
-        scrollId: this.selectedP1Scroll,
-        summonIds: this._ensureThreeSummons(this.selectedP1Summons),
+        itemId: this.selectedP1Item,
+        petIds: this._ensureThreePets(this.selectedP1Pets),
       });
 
       this.dom.btnQuickMatch.addEventListener("click", () => {
@@ -699,14 +698,14 @@
       this._syncMenuModeClass();
       this._setCoverFocus(0, false);
 
-      // 主菜单背景实时渲染：启动两位忍者在竹林庭院的无限 AI 演示切磋
+      // 主菜单背景实时渲染：启动两位街头斗士在霓虹竞技场的无限 AI 演示切磋
       this.applyCharacters(
         "wind_blade",
         "flame_thunder",
-        "lightning_strike",
-        "wind_cyclone",
-        ["gamakichi", "ninja_hounds", "blue_snake"],
-        ["salamander", "gamakichi", "ninja_hounds"]
+        "emp_tower",
+        "air_canister",
+        ["street_frog", "cyber_hounds", "neon_python"],
+        ["toxic_lizard", "street_frog", "cyber_hounds"]
       );
       this.p1.reset();
       this.p2.reset();
@@ -742,11 +741,11 @@
           `;
           btn.addEventListener("click", () => {
             const viewingP1 = this.pendingMode !== "pvp" || this.activePickSlot === "p1";
-            if (kind === "scroll") {
-              if (viewingP1) this.selectedP1Scroll = item.id;
-              else this.selectedP2Scroll = item.id;
+            if (kind === "item") {
+              if (viewingP1) this.selectedP1Item = item.id;
+              else this.selectedP2Item = item.id;
             } else {
-              const queue = viewingP1 ? this.selectedP1Summons : this.selectedP2Summons;
+              const queue = viewingP1 ? this.selectedP1Pets : this.selectedP2Pets;
               const existingIdx = queue.indexOf(item.id);
               if (existingIdx >= 0) {
                 queue.splice(existingIdx, 1);
@@ -761,15 +760,15 @@
           container.appendChild(btn);
         }
       };
-      renderGroup(this.dom.scrollOptionGrid, NinjaGame.SCROLL_LIST, "scroll");
-      renderGroup(this.dom.summonOptionGrid, NinjaGame.SUMMON_LIST, "summon");
+      renderGroup(this.dom.itemOptionGrid, StreetArena.ITEM_LIST, "item");
+      renderGroup(this.dom.petOptionGrid, StreetArena.PET_LIST, "pet");
     }
 
-    _ensureThreeSummons(queue) {
-      const result = (queue || []).filter((id) => !!NinjaGame.CONFIG.summons[id]).slice(0, 3);
-      for (const sm of NinjaGame.SUMMON_LIST) {
+    _ensureThreePets(queue) {
+      const result = (queue || []).filter((id) => !!StreetArena.CONFIG.pets[id]).slice(0, 3);
+      for (const pet of StreetArena.PET_LIST) {
         if (result.length >= 3) break;
-        if (!result.includes(sm.id)) result.push(sm.id);
+        if (!result.includes(pet.id)) result.push(pet.id);
       }
       return result;
     }
@@ -778,7 +777,7 @@
       const grid = this.dom.charRosterGrid;
       if (!grid) return;
       grid.innerHTML = "";
-      for (const ch of NinjaGame.CHARACTER_LIST) {
+      for (const ch of StreetArena.CHARACTER_LIST) {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "cs-roster-item";
@@ -812,16 +811,16 @@
       }
       this.pendingMode = targetMode || "ai";
       if (this.pendingMode === "ai") {
-        const chars = NinjaGame.CHARACTER_LIST;
-        const scrolls = NinjaGame.SCROLL_LIST;
-        const smPool = NinjaGame.SUMMON_LIST.map((s) => s.id);
-        for (let i = smPool.length - 1; i > 0; i--) {
+        const chars = StreetArena.CHARACTER_LIST;
+        const items = StreetArena.ITEM_LIST;
+        const petPool = StreetArena.PET_LIST.map((s) => s.id);
+        for (let i = petPool.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
-          [smPool[i], smPool[j]] = [smPool[j], smPool[i]];
+          [petPool[i], petPool[j]] = [petPool[j], petPool[i]];
         }
         this.selectedP2Char = chars[Math.floor(Math.random() * chars.length)].id;
-        this.selectedP2Scroll = scrolls[Math.floor(Math.random() * scrolls.length)].id;
-        this.selectedP2Summons = smPool.slice(0, 3);
+        this.selectedP2Item = items[Math.floor(Math.random() * items.length)].id;
+        this.selectedP2Pets = petPool.slice(0, 3);
       }
       this.activePickSlot = "p1";
       this.activePrepTab = "char";
@@ -838,7 +837,7 @@
     }
 
     /**
-     * 刷新统一备战界面：人物高清特写 + 选忍者 / 选密卷 / 选通灵 同屏切换 + 盲选隐藏对面
+     * 刷新统一备战界面：人物高清特写 + 选斗士 / 选道具 / 选宠物 同屏切换 + 盲选隐藏对面
      */
     _refreshPrepScreenUi(animateHero = false) {
       const isOnline = this.pendingMode === "online";
@@ -865,16 +864,16 @@
         tab.classList.toggle("active", tab.getAttribute("data-prep-tab") === this.activePrepTab);
       });
 
-      // 切换底部选区面板（忍者 / 密卷 / 顺序通灵），上方人物特写始终常驻展示
+      // 切换底部选区面板（斗士 / 道具 / 顺序宠物），上方人物特写始终常驻展示
       this.dom.prepPaneChar.classList.toggle("hidden", this.activePrepTab !== "char");
-      this.dom.prepPaneScroll.classList.toggle("hidden", this.activePrepTab !== "scroll");
-      this.dom.prepPaneSummon.classList.toggle("hidden", this.activePrepTab !== "summon");
+      this.dom.prepPaneItem.classList.toggle("hidden", this.activePrepTab !== "item");
+      this.dom.prepPanePet.classList.toggle("hidden", this.activePrepTab !== "pet");
 
       const activeCharId = viewingP1 ? this.selectedP1Char : this.selectedP2Char;
-      const activeScrollId = viewingP1 ? this.selectedP1Scroll : this.selectedP2Scroll;
-      const activeQueue = viewingP1 ? this.selectedP1Summons : this.selectedP2Summons;
-      const ch = NinjaGame.CHARACTERS[activeCharId] || NinjaGame.CHARACTERS.wind_blade;
-      const sc = NinjaGame.CONFIG.scrolls[activeScrollId] || NinjaGame.CONFIG.scrolls.lightning_strike;
+      const activeItemId = viewingP1 ? this.selectedP1Item : this.selectedP2Item;
+      const activeQueue = viewingP1 ? this.selectedP1Pets : this.selectedP2Pets;
+      const ch = StreetArena.CHARACTERS[activeCharId] || StreetArena.CHARACTERS.wind_blade;
+      const it = StreetArena.CONFIG.items[activeItemId] || StreetArena.CONFIG.items.emp_tower;
 
       // 更新高清人物大特写背景与入场动画
       if (this.dom.csHeroPortrait) {
@@ -912,11 +911,11 @@
       `;
 
       // 当前道具与 3 宠物快捷条（点击可直接跳对应页签）
-      const smSeq =
-        activeQueue.map((id) => NinjaGame.CONFIG.summons[id].shortName).join("→") || "待选";
+      const petSeq =
+        activeQueue.map((id) => StreetArena.CONFIG.pets[id].shortName).join("→") || "待选";
       this.dom.csLoadoutStrip.innerHTML = `
-        <button type="button" class="cs-loadout-pill sc" data-jump-tab="scroll">道具：${sc.shortName} ✎</button>
-        <button type="button" class="cs-loadout-pill sm" data-jump-tab="summon">宠物：${smSeq} ✎</button>
+        <button type="button" class="cs-loadout-pill sc" data-jump-tab="item">道具：${it.shortName} ✎</button>
+        <button type="button" class="cs-loadout-pill sm" data-jump-tab="pet">宠物：${petSeq} ✎</button>
       `;
       this.dom.csLoadoutStrip.querySelectorAll("[data-jump-tab]").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -925,7 +924,7 @@
         });
       });
 
-      // 1. 忍者列表（盲选：只显示自己编号）
+      // 1. 斗士列表（盲选：只显示自己编号）
       this.dom.charRosterGrid.querySelectorAll(".cs-roster-item").forEach((el) => {
         const id = el.getAttribute("data-char-id");
         const isSelf = id === activeCharId;
@@ -937,10 +936,10 @@
           : "";
       });
 
-      // 2. 密卷列表（盲选：只显示自己编号）
-      this.dom.scrollOptionGrid.querySelectorAll(".lo-option-card").forEach((el) => {
+      // 2. 道具列表（盲选：只显示自己编号）
+      this.dom.itemOptionGrid.querySelectorAll(".lo-option-card").forEach((el) => {
         const id = el.getAttribute("data-id");
-        const isSelf = id === activeScrollId;
+        const isSelf = id === activeItemId;
         el.classList.toggle("selected-both", false);
         el.classList.toggle("selected-p1", isSelf && viewingP1);
         el.classList.toggle("selected-p2", isSelf && !viewingP1);
@@ -949,33 +948,33 @@
           : "";
       });
 
-      // 3. 通灵 1→2→3 顺序槽与卡片（盲选：只显示自己的 1号/2号/3号）
-      if (this.dom.summonOrderSlots) {
-        this.dom.summonOrderSlots.innerHTML = "";
+      // 3. 宠物 1→2→3 顺序槽与卡片（盲选：只显示自己的 1号/2号/3号）
+      if (this.dom.petOrderSlots) {
+        this.dom.petOrderSlots.innerHTML = "";
         for (let idx = 0; idx < 3; idx++) {
-          const smId = activeQueue[idx];
-          const smSpec = smId ? NinjaGame.CONFIG.summons[smId] : null;
+          const petId = activeQueue[idx];
+          const petSpec = petId ? StreetArena.CONFIG.pets[petId] : null;
           const slotBtn = document.createElement("button");
           slotBtn.type = "button";
-          slotBtn.className = `lo-order-slot${smSpec ? "" : " empty"}`;
-          slotBtn.innerHTML = `<span class="slot-num">${idx + 1}</span><span>${smSpec ? smSpec.shortName : "空位"}</span>`;
+          slotBtn.className = `lo-order-slot${petSpec ? "" : " empty"}`;
+          slotBtn.innerHTML = `<span class="slot-num">${idx + 1}</span><span>${petSpec ? petSpec.shortName : "空位"}</span>`;
           slotBtn.addEventListener("click", () => {
             if (idx < activeQueue.length) {
               activeQueue.splice(idx, 1);
               this._refreshPrepScreenUi(false);
             }
           });
-          this.dom.summonOrderSlots.appendChild(slotBtn);
+          this.dom.petOrderSlots.appendChild(slotBtn);
           if (idx < 2) {
             const arrow = document.createElement("span");
             arrow.className = "lo-order-arrow";
             arrow.textContent = "→";
-            this.dom.summonOrderSlots.appendChild(arrow);
+            this.dom.petOrderSlots.appendChild(arrow);
           }
         }
       }
 
-      this.dom.summonOptionGrid.querySelectorAll(".lo-option-card").forEach((el) => {
+      this.dom.petOptionGrid.querySelectorAll(".lo-option-card").forEach((el) => {
         const id = el.getAttribute("data-id");
         const activeOrd = activeQueue.indexOf(id);
         const isSelf = activeOrd >= 0;
@@ -991,35 +990,35 @@
     applyCharacters(
       p1CharId,
       p2CharId,
-      p1ScrollId = this.selectedP1Scroll,
-      p2ScrollId = this.selectedP2Scroll,
-      p1SummonIds = this.selectedP1Summons,
-      p2SummonIds = this.selectedP2Summons
+      p1ItemId = this.selectedP1Item,
+      p2ItemId = this.selectedP2Item,
+      p1PetIds = this.selectedP1Pets,
+      p2PetIds = this.selectedP2Pets
     ) {
-      const c1 = NinjaGame.CHARACTERS[p1CharId] || NinjaGame.CHARACTERS.wind_blade;
-      const c2 = NinjaGame.CHARACTERS[p2CharId] || NinjaGame.CHARACTERS.flame_thunder;
-      const arena = NinjaGame.CONFIG.arena;
+      const c1 = StreetArena.CHARACTERS[p1CharId] || StreetArena.CHARACTERS.wind_blade;
+      const c2 = StreetArena.CHARACTERS[p2CharId] || StreetArena.CHARACTERS.flame_thunder;
+      const arena = StreetArena.CONFIG.arena;
       const centerX = (arena.xMin + arena.xMax) * 0.5;
       const midY = (arena.yMin + arena.yMax) * 0.5;
-      const spawnOffset = arena.spawnOffsetX || 295;
+      const spawnOffset = arena.spawnOffsetX || 240;
 
-      this.p1 = new NinjaGame.Fighter("p1", c1, centerX - spawnOffset, midY, 1, p1ScrollId, p1SummonIds);
-      this.p2 = new NinjaGame.Fighter("p2", c2, centerX + spawnOffset, midY, -1, p2ScrollId, p2SummonIds);
+      this.p1 = new StreetArena.Fighter("p1", c1, centerX - spawnOffset, midY, 1, p1ItemId, p1PetIds);
+      this.p2 = new StreetArena.Fighter("p2", c2, centerX + spawnOffset, midY, -1, p2ItemId, p2PetIds);
       this.fighters = [this.p1, this.p2];
     }
 
     confirmLoadoutAndStart() {
-      this.selectedP1Summons = this._ensureThreeSummons(this.selectedP1Summons);
-      this.selectedP2Summons = this._ensureThreeSummons(this.selectedP2Summons);
+      this.selectedP1Pets = this._ensureThreePets(this.selectedP1Pets);
+      this.selectedP2Pets = this._ensureThreePets(this.selectedP2Pets);
       if (this.pendingMode === "online") {
         this.openOnlineModal();
-        const myChar = NinjaGame.CHARACTERS[this.selectedP1Char];
-        const mySc = NinjaGame.CONFIG.scrolls[this.selectedP1Scroll];
-        const smSeq = this.selectedP1Summons
-          .map((id) => NinjaGame.CONFIG.summons[id].shortName)
+        const myChar = StreetArena.CHARACTERS[this.selectedP1Char];
+        const myItem = StreetArena.CONFIG.items[this.selectedP1Item];
+        const petSeq = this.selectedP1Pets
+          .map((id) => StreetArena.CONFIG.pets[id].shortName)
           .join("→");
         this._setOnlineStatus(
-          `出战配置：${myChar.name} + 道具(${mySc.shortName}) + 宠物(${smSeq})。请建房、加房或快速匹配！`,
+          `出战配置：${myChar.name} + 道具(${myItem.shortName}) + 宠物(${petSeq})。请建房、加房或快速匹配！`,
           false
         );
         return;
@@ -1027,10 +1026,10 @@
       this.applyCharacters(
         this.selectedP1Char,
         this.selectedP2Char,
-        this.selectedP1Scroll,
-        this.selectedP2Scroll,
-        this.selectedP1Summons,
-        this.selectedP2Summons
+        this.selectedP1Item,
+        this.selectedP2Item,
+        this.selectedP1Pets,
+        this.selectedP2Pets
       );
       this.startFromCover(this.pendingMode);
     }
@@ -1079,14 +1078,14 @@
       this.roundResult = null;
       this.paused = false;
       this.syncBroadcastTimer = 0;
-      this.timeLeft = NinjaGame.CONFIG.combat.roundDuration;
+      this.timeLeft = StreetArena.CONFIG.combat.roundDuration;
       this.countdownTimer = 3.0; // 每局开战前 3 秒倒计时（3 -> 2 -> 1 -> FIGHT!）
       this.lastCountdownInt = 4;
       this.fightBannerTimer = 0;
       this.net.resetMatchCounters();
 
       if (this.mode === "training") {
-        this.p1.chakra = NinjaGame.CONFIG.combat.maxChakra;
+        this.p1.energy = StreetArena.CONFIG.combat.maxEnergy;
       }
 
       const modeLabels = {
@@ -1107,7 +1106,7 @@
      * 更新摄影机：结合左右黑边收窄有效视野，让操控角色保持在镜头中心并严格锁边
      */
     _updateCamera(dt, instant = false) {
-      const cfg = NinjaGame.CONFIG;
+      const cfg = StreetArena.CONFIG;
       const arena = cfg.arena;
       const camCfg = cfg.camera;
       const isCoverDemo = this.onCover;
@@ -1175,8 +1174,8 @@
         d.skill1Name.textContent = fighter.config.skill1.shortName;
         d.skill2Name.textContent = fighter.config.skill2.shortName;
         d.ultName.textContent = fighter.config.ultimate.shortName;
-        if (d.scrollName && fighter.scrollSpec) d.scrollName.textContent = fighter.scrollSpec.shortName;
-        if (d.summonName && fighter.summonSpec) d.summonName.textContent = fighter.summonSpec.shortName;
+        if (d.itemName && fighter.itemSpec) d.itemName.textContent = fighter.itemSpec.shortName;
+        if (d.petName && fighter.petSpec) d.petName.textContent = fighter.petSpec.shortName;
       };
       bindInfo(this.p1, this.dom.p1);
       bindInfo(this.p2, this.dom.p2);
@@ -1197,8 +1196,8 @@
       if (landed) {
         attacker.currentHitTargets.add(defender);
         attacker.registerComboHit();
-        if (hitInfo.chakraGain > 0) {
-          attacker.gainChakra(hitInfo.chakraGain);
+        if (hitInfo.energyGain > 0) {
+          attacker.gainEnergy(hitInfo.energyGain);
         }
         this.hitstopTimer = Math.max(this.hitstopTimer, hitInfo.hitstop || 0);
         this.effects.addShake(hitInfo.shake || 4, 0.14);
@@ -1236,9 +1235,9 @@
       );
       if (landed) {
         proj.owner.registerComboHit();
-        if (proj.chakraGainOnHit > 0 && !proj.chakraGroup.granted) {
-          proj.chakraGroup.granted = true;
-          proj.owner.gainChakra(proj.chakraGainOnHit);
+        if (proj.energyGainOnHit > 0 && !proj.energyGroup.granted) {
+          proj.energyGroup.granted = true;
+          proj.owner.gainEnergy(proj.energyGainOnHit);
         }
         if (this.audio && !this.onCover) {
           this.audio.playHit(true);
@@ -1255,17 +1254,17 @@
       }
 
       // 保持双人无限切磋，不触发大招全屏遮挡菜单，血量低于阈值自动回满
-      this.p1.chakra = Math.min(2, this.p1.chakra);
-      this.p2.chakra = Math.min(2, this.p2.chakra);
+      this.p1.energy = Math.min(2, this.p1.energy);
+      this.p2.energy = Math.min(2, this.p2.energy);
       if (this.p1.hp < this.p1.maxHp * 0.45) this.p1.hp = this.p1.maxHp;
       if (this.p2.hp < this.p2.maxHp * 0.45) this.p2.hp = this.p2.maxHp;
-      if (this.p1.summonIndex >= this.p1.summonQueue.length && this.p1.state !== "summon") {
-        this.p1.summonIndex = 0;
-        this.p1.summonCharges = this.p1.summonQueue.length;
+      if (this.p1.petIndex >= this.p1.petQueue.length && this.p1.state !== "pet") {
+        this.p1.petIndex = 0;
+        this.p1.petCharges = this.p1.petQueue.length;
       }
-      if (this.p2.summonIndex >= this.p2.summonQueue.length && this.p2.state !== "summon") {
-        this.p2.summonIndex = 0;
-        this.p2.summonCharges = this.p2.summonQueue.length;
+      if (this.p2.petIndex >= this.p2.petQueue.length && this.p2.state !== "pet") {
+        this.p2.petIndex = 0;
+        this.p2.petCharges = this.p2.petQueue.length;
       }
 
       const cmd1 = this.demoAi1.getCommands(dt, this.p1, this.p2, this);
@@ -1353,8 +1352,8 @@
       if (this.mode === "online" && this.net.role === "p2") {
         if (!this.roundOver && this.countdownTimer <= 0 && this.net.inMatch) {
           const guestCmd = mergeCommands(
-            this.input.getPlayerCommands(NinjaGame.CONFIG.keys.p1),
-            this.input.getPlayerCommands(NinjaGame.CONFIG.keys.p2),
+            this.input.getPlayerCommands(StreetArena.CONFIG.keys.p1),
+            this.input.getPlayerCommands(StreetArena.CONFIG.keys.p2),
             this.touch.getCommands()
           );
           this.net.pushGuestCommands(guestCmd, timestamp || performance.now());
@@ -1400,7 +1399,7 @@
         this.fightBannerTimer = Math.max(0, this.fightBannerTimer - dt);
       }
 
-      // 奥义特写期间定格场景，仅更新特效计时
+      // 终极大招特写期间定格场景，仅更新特效计时
       if (this.cutInFreezeTimer > 0) {
         this.cutInFreezeTimer = Math.max(0, this.cutInFreezeTimer - dt);
         this.effects.update(dt);
@@ -1435,16 +1434,16 @@
         skill1: false,
         skill2: false,
         ultimate: false,
-        sub: false,
-        scroll: false,
-        summon: false,
+        escape: false,
+        item: false,
+        pet: false,
         consume: () => {},
       };
 
       const cmd1 = this.roundOver
         ? emptyCmd
         : mergeCommands(
-            this.input.getPlayerCommands(NinjaGame.CONFIG.keys.p1),
+            this.input.getPlayerCommands(StreetArena.CONFIG.keys.p1),
             this.touch.getCommands()
           );
 
@@ -1453,7 +1452,7 @@
         if (this.mode === "online" && this.net.role === "p1") {
           cmd2 = this.net.getRemoteGuestCommands();
         } else if (this.mode === "pvp") {
-          cmd2 = this.input.getPlayerCommands(NinjaGame.CONFIG.keys.p2);
+          cmd2 = this.input.getPlayerCommands(StreetArena.CONFIG.keys.p2);
         } else {
           cmd2 = this.ai.getCommands(dt, this.p2, this.p1, this);
         }
@@ -1496,9 +1495,9 @@
           if (landed) {
             proj.markHit(target);
             proj.owner.registerComboHit();
-            if (proj.chakraGainOnHit > 0 && !proj.chakraGroup.granted) {
-              proj.chakraGroup.granted = true;
-              proj.owner.gainChakra(proj.chakraGainOnHit);
+            if (proj.energyGainOnHit > 0 && !proj.energyGroup.granted) {
+              proj.energyGroup.granted = true;
+              proj.owner.gainEnergy(proj.energyGainOnHit);
             }
             if (proj.spec.pullStrength) {
               target.x += (proj.x - target.x) * proj.spec.pullStrength;
@@ -1684,48 +1683,48 @@
       d.hpTrail.style.width = `${hpPercent}%`;
       d.hpText.textContent = `${Math.ceil(fighter.hp)} / ${fighter.maxHp}`;
 
-      d.chakraOrbs.forEach((orb, idx) => {
-        orb.classList.toggle("filled", idx < fighter.chakra);
+      d.energyOrbs.forEach((orb, idx) => {
+        orb.classList.toggle("filled", idx < fighter.energy);
       });
 
       d.combo.textContent = fighter.comboCount >= 2 ? `${fighter.comboCount} HIT!` : "";
 
-      const subCost = NinjaGame.CONFIG.combat.subChakraCost || 1;
-      if (fighter.subCd > 0) {
-        d.subBadge.textContent = `脱身 ${Math.ceil(fighter.subCd)}s`;
-        d.subBadge.classList.add("cooling");
-      } else if (fighter.chakra < subCost) {
-        d.subBadge.textContent = "脱身 缺豆";
-        d.subBadge.classList.add("cooling");
+      const escapeCost = StreetArena.CONFIG.combat.escapeEnergyCost || 1;
+      if (fighter.escapeCd > 0) {
+        d.escapeBadge.textContent = `脱身 ${Math.ceil(fighter.escapeCd)}s`;
+        d.escapeBadge.classList.add("cooling");
+      } else if (fighter.energy < escapeCost) {
+        d.escapeBadge.textContent = "脱身 缺豆";
+        d.escapeBadge.classList.add("cooling");
       } else {
-        d.subBadge.textContent = "脱身 就绪";
-        d.subBadge.classList.remove("cooling");
+        d.escapeBadge.textContent = "脱身 就绪";
+        d.escapeBadge.classList.remove("cooling");
       }
 
       this._setMask(d.skill1Mask, fighter.skill1Cd);
       this._setMask(d.skill2Mask, fighter.skill2Cd);
-      if (fighter.subCd > 0.05) {
-        this._setMask(d.subMask, fighter.subCd);
-      } else if (fighter.chakra < subCost) {
-        d.subMask.textContent = "缺豆";
-        d.subMask.classList.add("visible");
+      if (fighter.escapeCd > 0.05) {
+        this._setMask(d.escapeMask, fighter.escapeCd);
+      } else if (fighter.energy < escapeCost) {
+        d.escapeMask.textContent = "缺豆";
+        d.escapeMask.classList.add("visible");
       } else {
-        d.subMask.classList.remove("visible");
+        d.escapeMask.classList.remove("visible");
       }
-      this._setMask(d.scrollMask, fighter.scrollCd);
-      this._setMask(d.summonMask, fighter.summonCd);
-      if (d.summonName) {
-        const nextSm = fighter.getNextSummonSpec ? fighter.getNextSummonSpec() : fighter.summonSpec;
-        d.summonName.textContent = nextSm ? nextSm.shortName : "无";
+      this._setMask(d.itemMask, fighter.itemCd);
+      this._setMask(d.petMask, fighter.petCd);
+      if (d.petName) {
+        const nextPet = fighter.getNextPetSpec ? fighter.getNextPetSpec() : fighter.petSpec;
+        d.petName.textContent = nextPet ? nextPet.shortName : "无";
       }
-      if (d.summonCharges) {
-        d.summonCharges.textContent = String(fighter.summonCharges);
+      if (d.petCharges) {
+        d.petCharges.textContent = String(fighter.petCharges);
       }
 
-      const ultReady = fighter.chakra >= fighter.config.ultimate.chakraCost;
+      const ultReady = fighter.energy >= fighter.config.ultimate.energyCost;
       d.ultSlot.classList.toggle("ready", ultReady);
       if (!ultReady) {
-        d.ultMask.textContent = `${fighter.chakra}/${fighter.config.ultimate.chakraCost}`;
+        d.ultMask.textContent = `${fighter.energy}/${fighter.config.ultimate.energyCost}`;
         d.ultMask.classList.add("visible");
       } else {
         d.ultMask.classList.remove("visible");
@@ -1743,6 +1742,6 @@
   }
 
   window.addEventListener("DOMContentLoaded", () => {
-    NinjaGame.instance = new Game();
+    StreetArena.instance = new Game();
   });
 })(window);

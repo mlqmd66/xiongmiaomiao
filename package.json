@@ -1,7 +1,7 @@
 {
-  "name": "ninja-duel-arena",
+  "name": "street-arena-brawl",
   "version": "1.0.0",
-  "description": "忍界决斗场 - 类火影忍者手游 1v1 2.5D 格斗游戏（含手机触控与 WebSocket 联机）",
+  "description": "街头竞技场 - 原创 1v1 2.5D 格斗对战游戏（含手机触控与 WebSocket 联机）",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"

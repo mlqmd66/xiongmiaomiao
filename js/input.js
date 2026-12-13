@@ -1,5 +1,5 @@
 (function (global) {
-  const NinjaGame = (global.NinjaGame = global.NinjaGame || {});
+  const StreetArena = (global.StreetArena = global.StreetArena || {});
 
   /**
    * 键盘输入管理器
@@ -109,9 +109,9 @@
         skill1: this.hasBuffered(playerKeyMap.skill1),
         skill2: this.hasBuffered(playerKeyMap.skill2),
         ultimate: this.hasBuffered(playerKeyMap.ultimate),
-        sub: this.wasPressed(playerKeyMap.sub),
-        scroll: this.hasBuffered(playerKeyMap.scroll || []),
-        summon: this.hasBuffered(playerKeyMap.summon || []),
+        escape: this.wasPressed(playerKeyMap.escape),
+        item: this.hasBuffered(playerKeyMap.item || []),
+        pet: this.hasBuffered(playerKeyMap.pet || []),
         consume: (action) => {
           if (playerKeyMap[action]) {
             this.consumeBuffered(playerKeyMap[action]);
@@ -121,5 +121,5 @@
     }
   }
 
-  NinjaGame.InputManager = InputManager;
+  StreetArena.InputManager = InputManager;
 })(window);

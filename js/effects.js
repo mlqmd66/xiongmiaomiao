@@ -1,8 +1,8 @@
 (function (global) {
-  const NinjaGame = (global.NinjaGame = global.NinjaGame || {});
+  const StreetArena = (global.StreetArena = global.StreetArena || {});
 
   /**
-   * 战斗特效管理器：粒子、斩击弧光、冲击波、残影、替身木桩、伤害飘字、奥义特写
+   * 战斗特效管理器：粒子、斩击弧光、冲击波、残影、脱身警示桶、伤害飘字、终极特写
    */
   class EffectsManager {
     constructor() {
@@ -11,51 +11,14 @@
       this.rings = [];
       this.floatingTexts = [];
       this.afterimages = [];
-      this.logs = []; // 替身术留下的木桩
-      this.bolts = []; // 密卷·雷电击落雷柱
-      this.summons = []; // 通灵·兽实体特效
-      this.pillars = []; // 土遁·裂地岩柱特效
+      this.decoys = []; // 脱身留下的街头警示桶
+      this.bolts = []; // 道具·电磁雷塔电击柱
+      this.pets = []; // 宠物实体出场特效
+      this.pillars = []; // 裂地碎岩柱特效
       this.cutIn = null;
       this.shakeTimer = 0;
       this.shakeIntensity = 0;
       this.onEmit = null; // 联机房主端用于向客机同步关键特效
-    }
-
-    _emit(type, args) {
-      if (this.onEmit) {
-        this.onEmit({ t: type, a: args });
-      }
-    }
-
-    replayEvent(ev) {
-      if (!ev || !ev.t) return;
-      const prev = this.onEmit;
-      this.onEmit = null;
-      const a = ev.a || [];
-      switch (ev.t) {
-        case "shake": this.addShake(a[0], a[1]); break;
-        case "sparks": this.spawnHitSparks(a[0], a[1], a[2], a[3], a[4]); break;
-        case "smoke": this.spawnSmoke(a[0], a[1], a[2], a[3]); break;
-        case "log": this.spawnSubstitutionLog(a[0], a[1], a[2]); break;
-        case "slash": this.spawnSlash(a[0], a[1], a[2], a[3], a[4], a[5], a[6]); break;
-        case "ring": this.spawnRing(a[0], a[1], a[2], a[3], a[4], a[5], a[6]); break;
-        case "text": this.spawnFloatingText(a[0], a[1], a[2], a[3], a[4], a[5]); break;
-        case "bolt": this.spawnLightningBolt(a[0], a[1], a[2], a[3]); break;
-        case "summon": this.spawnSummonBeast(a[0], a[1], a[2], a[3]); break;
-        case "pillar": this.spawnRockPillar(a[0], a[1], a[2]); break;
-        case "cutIn":
-          this.cutIn = {
-            fighterName: a[0],
-            badge: a[1],
-            title: a[2],
-            color: a[3],
-            side: a[4],
-            timer: a[5],
-            duration: a[5],
-          };
-          break;
-      }
-      this.onEmit = prev;
     }
 
     clear() {
@@ -64,9 +27,9 @@
       this.rings = [];
       this.floatingTexts = [];
       this.afterimages = [];
-      this.logs = [];
+      this.decoys = [];
       this.bolts = [];
-      this.summons = [];
+      this.pets = [];
       this.pillars = [];
       this.cutIn = null;
       this.shakeTimer = 0;
@@ -89,12 +52,12 @@
         case "shake": this.addShake(a[0], a[1]); break;
         case "sparks": this.spawnHitSparks(a[0], a[1], a[2], a[3], a[4]); break;
         case "smoke": this.spawnSmoke(a[0], a[1], a[2], a[3]); break;
-        case "log": this.spawnSubstitutionLog(a[0], a[1], a[2]); break;
+        case "decoy": this.spawnEscapeDecoy(a[0], a[1], a[2]); break;
         case "slash": this.spawnSlash(a[0], a[1], a[2], a[3], a[4], a[5], a[6]); break;
         case "ring": this.spawnRing(a[0], a[1], a[2], a[3], a[4], a[5], a[6]); break;
         case "text": this.spawnFloatingText(a[0], a[1], a[2], a[3], a[4], a[5]); break;
         case "bolt": this.spawnLightningBolt(a[0], a[1], a[2], a[3]); break;
-        case "summon": this.spawnSummonBeast(a[0], a[1], a[2], a[3]); break;
+        case "pet": this.spawnPetAttack(a[0], a[1], a[2], a[3]); break;
         case "pillar": this.spawnRockPillar(a[0], a[1], a[2]); break;
         case "cutIn":
           this.cutIn = {
@@ -160,13 +123,13 @@
       }
     }
 
-    spawnSubstitutionLog(x, y, z) {
-      this._emit("log", [Math.round(x), Math.round(y), Math.round(z)]);
+    spawnEscapeDecoy(x, y, z) {
+      this._emit("decoy", [Math.round(x), Math.round(y), Math.round(z)]);
       const prev = this.onEmit;
       this.onEmit = null;
       this.spawnSmoke(x, y, z, 18);
       this.onEmit = prev;
-      this.logs.push({
+      this.decoys.push({
         x,
         y,
         z: Math.max(10, z + 20),
@@ -251,22 +214,22 @@
       });
     }
 
-    spawnSummonBeast(x, y, facing, visual = "gamakichi") {
-      this._emit("summon", [Math.round(x), Math.round(y), facing, visual]);
+    spawnPetAttack(x, y, facing, visual = "street_frog") {
+      this._emit("pet", [Math.round(x), Math.round(y), facing, visual]);
       const prev = this.onEmit;
       this.onEmit = null;
       this.spawnSmoke(x, y, 0, 26);
       this.spawnRing(x, y, 2, 115, "#f8fafc", 0.36, 0.45);
       const fxColor =
-        visual === "salamander"
+        visual === "toxic_lizard"
           ? "#c084fc"
-          : visual === "blue_snake"
+          : visual === "neon_python"
           ? "#22d3ee"
           : "#38bdf8";
       this.spawnRing(x + facing * 115, y, 16, 120, fxColor, 0.46, 0.42);
       this.spawnHitSparks(x + facing * 120, y, 44, fxColor, 24);
       this.onEmit = prev;
-      this.summons.push({
+      this.pets.push({
         x,
         y,
         facing,
@@ -365,21 +328,21 @@
         t.vz *= 0.92;
       }
 
-      for (let i = this.logs.length - 1; i >= 0; i--) {
-        const log = this.logs[i];
-        log.life -= dt;
-        if (log.life <= 0) {
-          this.logs.splice(i, 1);
+      for (let i = this.decoys.length - 1; i >= 0; i--) {
+        const decoy = this.decoys[i];
+        decoy.life -= dt;
+        if (decoy.life <= 0) {
+          this.decoys.splice(i, 1);
           continue;
         }
-        log.z += log.vz * dt;
-        log.vz -= 1200 * dt;
-        if (log.z <= 0) {
-          log.z = 0;
-          log.vz = Math.abs(log.vz) > 120 ? -log.vz * 0.35 : 0;
-          log.vRot *= 0.6;
+        decoy.z += decoy.vz * dt;
+        decoy.vz -= 1200 * dt;
+        if (decoy.z <= 0) {
+          decoy.z = 0;
+          decoy.vz = Math.abs(decoy.vz) > 120 ? -decoy.vz * 0.35 : 0;
+          decoy.vRot *= 0.6;
         }
-        log.rot += log.vRot * dt;
+        decoy.rot += decoy.vRot * dt;
       }
 
       for (let i = this.bolts.length - 1; i >= 0; i--) {
@@ -387,9 +350,9 @@
         if (this.bolts[i].life <= 0) this.bolts.splice(i, 1);
       }
 
-      for (let i = this.summons.length - 1; i >= 0; i--) {
-        this.summons[i].life -= dt;
-        if (this.summons[i].life <= 0) this.summons.splice(i, 1);
+      for (let i = this.pets.length - 1; i >= 0; i--) {
+        this.pets[i].life -= dt;
+        if (this.pets[i].life <= 0) this.pets.splice(i, 1);
       }
 
       for (let i = this.pillars.length - 1; i >= 0; i--) {
@@ -409,5 +372,5 @@
     }
   }
 
-  NinjaGame.EffectsManager = EffectsManager;
+  StreetArena.EffectsManager = EffectsManager;
 })(window);

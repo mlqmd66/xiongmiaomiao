@@ -1,22 +1,22 @@
 (function (global) {
-  const NinjaGame = (global.NinjaGame = global.NinjaGame || {});
+  const StreetArena = (global.StreetArena = global.StreetArena || {});
 
   /**
-   * 决斗场对手 AI（带 Y 轴走位博弈、连招接技能、满豆放大、受击替身反打）
+   * 街头竞技场对手 AI（带 Y 轴走位博弈、连招接技能、满豆放大、受击脱身反打）
    */
   class FighterAI {
     constructor() {
       this.thinkTimer = 0;
       this.strafeDirY = 0;
       this.strafeTimer = 0;
-      this.subDelayTimer = 0;
+      this.escapeDelayTimer = 0;
     }
 
     reset() {
       this.thinkTimer = 0;
       this.strafeDirY = 0;
       this.strafeTimer = 0;
-      this.subDelayTimer = 0;
+      this.escapeDelayTimer = 0;
     }
 
     getCommands(dt, self, target, game) {
@@ -27,7 +27,7 @@
         skill1: false,
         skill2: false,
         ultimate: false,
-        sub: false,
+        escape: false,
         consume: () => {},
       };
 
@@ -36,16 +36,16 @@
         return cmd;
       }
 
-      // 受击时延时判断是否交替身反打
-      if (self.canSubstitute()) {
-        this.subDelayTimer += dt;
-        if (this.subDelayTimer > 0.45 && (self.comboDamageTaken >= 75 || Math.random() < 0.03)) {
-          cmd.sub = true;
-          this.subDelayTimer = 0;
+      // 受击时延时判断是否交脱身反打
+      if (self.canEscape()) {
+        this.escapeDelayTimer += dt;
+        if (this.escapeDelayTimer > 0.45 && (self.comboDamageTaken >= 75 || Math.random() < 0.03)) {
+          cmd.escape = true;
+          this.escapeDelayTimer = 0;
           return cmd;
         }
       } else {
-        this.subDelayTimer = 0;
+        this.escapeDelayTimer = 0;
       }
 
       const dx = target.x - self.x;
@@ -73,9 +73,9 @@
         this.strafeDirY = Math.random() < 0.5 ? 1 : -1;
       }
 
-      // 1. 满豆且对手在奥义范围内且无无敌 -> 面向对手放大招
+      // 1. 满豆且对手在大招范围内且无无敌 -> 面向对手放大招
       if (
-        self.chakra >= self.config.ultimate.chakraCost &&
+        self.energy >= self.config.ultimate.energyCost &&
         absX < 250 &&
         absY < 80 &&
         !target.isInvulnerable() &&
@@ -87,7 +87,7 @@
         return cmd;
       }
 
-      // 2. 躲避对手处于无敌起身或奥义时的反击
+      // 2. 躲避对手处于无敌起身或大招时的反击
       if (target.isInvulnerable()) {
         cmd.moveX = dx >= 0 ? -1 : 1;
         cmd.moveY = this.strafeDirY;
@@ -138,5 +138,5 @@
     }
   }
 
-  NinjaGame.FighterAI = FighterAI;
+  StreetArena.FighterAI = FighterAI;
 })(window);

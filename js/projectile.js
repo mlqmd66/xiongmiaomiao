@@ -1,16 +1,16 @@
 (function (global) {
-  const NinjaGame = (global.NinjaGame = global.NinjaGame || {});
+  const StreetArena = (global.StreetArena = global.StreetArena || {});
 
   /**
-   * 2.5D 飞行道具（豪火龙爆、多段吸附真空龙卷、扇形紫影手里剑、通灵忍犬群）
+   * 2.5D 飞行道具（爆燃火弹、多段吸附霓虹气旋、扇形霓虹飞盘、机械猎犬冲锋）
    * 支持 X / Y / Z 位移、多段命中吸附、终点/命中二次大爆炸
    */
   class Projectile {
-    constructor(owner, spec, chakraGainOnHit, opts = {}) {
+    constructor(owner, spec, energyGainOnHit, opts = {}) {
       this.owner = owner;
       this.spec = spec;
-      this.chakraGainOnHit = chakraGainOnHit || 0;
-      this.chakraGroup = opts.chakraGroup || { granted: false };
+      this.energyGainOnHit = energyGainOnHit || 0;
+      this.energyGroup = opts.energyGroup || { granted: false };
       this.facing = owner.facing;
 
       this.x = owner.x + owner.facing * spec.offsetX;
@@ -57,7 +57,7 @@
         this.hitCooldowns.set(t, Math.max(0, cd - dt));
       }
 
-      const arena = NinjaGame.CONFIG.arena;
+      const arena = StreetArena.CONFIG.arena;
       if (this.y < arena.yMin) this.y = arena.yMin;
       if (this.y > arena.yMax) this.y = arena.yMax;
 
@@ -119,5 +119,5 @@
     }
   }
 
-  NinjaGame.Projectile = Projectile;
+  StreetArena.Projectile = Projectile;
 })(window);

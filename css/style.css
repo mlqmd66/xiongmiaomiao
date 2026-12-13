@@ -235,7 +235,7 @@ body {
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
 }
 
-.sub-cd-badge {
+.escape-cd-badge {
   font-size: 11px;
   padding: 2px 7px;
   border-radius: 99px;
@@ -244,7 +244,7 @@ body {
   color: #a7f3d0;
 }
 
-.sub-cd-badge.cooling {
+.escape-cd-badge.cooling {
   background: rgba(239, 68, 68, 0.22);
   border-color: rgba(248, 113, 113, 0.5);
   color: #fecaca;
@@ -303,23 +303,23 @@ body {
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
 }
 
-.chakra-row {
+.energy-row {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.fighter-hud.p2 .chakra-row {
+.fighter-hud.p2 .energy-row {
   justify-content: flex-end;
 }
 
-.chakra-label {
+.energy-label {
   font-size: 11px;
   color: #cbd5e1;
   text-shadow: 0 1px 3px #000;
 }
 
-.chakra-orbs {
+.energy-orbs {
   display: flex;
   gap: 8px;
 }
@@ -424,27 +424,27 @@ body {
   border-color: #fef08a;
 }
 
-.skill-slot.sub {
+.skill-slot.escape {
   width: 54px;
   height: 54px;
   border-color: #34d399;
 }
 
-.skill-slot.scroll {
+.skill-slot.item {
   width: 54px;
   height: 54px;
   border-color: #fde047;
   background: radial-gradient(circle at 30% 30%, #854d0e, #1e1b4b);
 }
 
-.skill-slot.summon {
+.skill-slot.pet {
   width: 54px;
   height: 54px;
   border-color: #38bdf8;
   background: radial-gradient(circle at 30% 30%, #0369a1, #0f172a);
 }
 
-.skill-slot.summon .skill-name span {
+.skill-slot.pet .skill-name span {
   margin-left: 2px;
   color: #fde047;
 }
@@ -1176,7 +1176,7 @@ kbd {
 }
 
 /* ===========================
-   统一备战界面：人物高清特写 + 同屏切换（忍者 / 密卷 / 通灵）
+   统一备战界面：人物高清特写 + 同屏切换（斗士 / 道具 / 宠物）
    =========================== */
 .char-select-screen {
   position: absolute;
@@ -1399,7 +1399,7 @@ kbd {
   display: none;
 }
 
-.lo-summon-bar {
+.lo-pet-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1714,7 +1714,7 @@ kbd {
 }
 
 /* ===========================
-   通灵与密卷选取界面
+   宠物与道具选取界面
    =========================== */
 .loadout-screen {
   position: absolute;
@@ -1817,13 +1817,13 @@ kbd {
   border-radius: 6px;
 }
 
-.lo-badge.scroll-b {
+.lo-badge.item-b {
   background: rgba(234, 179, 8, 0.28);
   border: 1px solid #facc15;
   color: #fef08a;
 }
 
-.lo-badge.summon-b {
+.lo-badge.pet-b {
   background: rgba(14, 165, 233, 0.28);
   border: 1px solid #38bdf8;
   color: #e0f2fe;
@@ -1840,7 +1840,7 @@ kbd {
   gap: 8px;
 }
 
-.lo-summon-header {
+.lo-pet-header {
   justify-content: space-between;
   flex-wrap: wrap;
 }
@@ -2134,7 +2134,7 @@ kbd {
   font-size: 13px;
 }
 
-/* 奥义大招（普攻正上方） */
+/* 终极大招（普攻正上方） */
 .touch-btn.ult {
   right: 10px;
   bottom: 114px;
@@ -2151,8 +2151,8 @@ kbd {
   box-shadow: 0 0 22px rgba(251, 191, 36, 0.92);
 }
 
-/* 替身术（最下面技能一技能的正左侧，参考火影忍者手游） */
-.touch-btn.sub {
+/* 脱身（最下方一技能的正左侧） */
+.touch-btn.escape {
   right: 192px;
   bottom: 14px;
   width: 58px;
@@ -2162,8 +2162,8 @@ kbd {
   font-size: 13px;
 }
 
-/* 密卷（奥义正上方，与奥义中心竖向严格对齐） */
-.touch-btn.scroll {
+/* 道具（大招正上方，与大招中心竖向严格对齐） */
+.touch-btn.item {
   right: 19px;
   bottom: 198px;
   width: 54px;
@@ -2174,15 +2174,15 @@ kbd {
   font-size: 12px;
 }
 
-.touch-btn.scroll .t-subtag {
+.touch-btn.item .t-subtag {
   font-size: 9px;
   color: #fef9c3;
   line-height: 1;
   margin-top: 1px;
 }
 
-/* 通灵兽（密卷正上方，与密卷、奥义三键竖向居中对齐） */
-.touch-btn.summon {
+/* 宠物（道具正上方，与道具、大招三键竖向居中对齐） */
+.touch-btn.pet {
   right: 19px;
   bottom: 266px;
   width: 54px;
@@ -2193,7 +2193,7 @@ kbd {
   font-size: 12px;
 }
 
-.touch-btn.summon .t-charges {
+.touch-btn.pet .t-charges {
   font-size: 10px;
   font-weight: 900;
   color: #fde047;
@@ -2201,18 +2201,18 @@ kbd {
   margin-top: 1px;
 }
 
-.touch-btn.summon.empty {
+.touch-btn.pet.empty {
   opacity: 0.45;
   filter: grayscale(0.75);
 }
 
-.touch-btn.sub.urgent {
+.touch-btn.escape.urgent {
   box-shadow: 0 0 22px rgba(52, 211, 153, 0.98);
   border-color: #ecfdf5;
-  animation: subPulse 0.65s ease-in-out infinite alternate;
+  animation: escapePulse 0.65s ease-in-out infinite alternate;
 }
 
-@keyframes subPulse {
+@keyframes escapePulse {
   from { transform: scale(1); }
   to { transform: scale(1.1); }
 }
