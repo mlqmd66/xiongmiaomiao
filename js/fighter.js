@@ -591,17 +591,29 @@
       }
 
       // 攻击判定帧开始时播放斩击弧光 + 差异化冲击环 / 派生小飞行道具
+      const isBurstSword = this.burstModeTimer > 0 && !isFollowUp && !isBackSlash;
       if (!this.vfxPlayed && this.stateTimer >= step.startup) {
         this.vfxPlayed = true;
         game.effects.spawnSlash(
-          this.x + this.facing * (isFollowUp ? 56 : 42),
+          this.x + this.facing * (isFollowUp ? 56 : isBurstSword ? 68 : 42),
           this.y,
           this.z + 52,
           this.facing,
-          step.vfx.radius,
-          step.vfx.color,
-          step.vfx.type
+          isBurstSword ? Math.round(step.vfx.radius * 1.45) : step.vfx.radius,
+          isBurstSword ? "#fef08a" : step.vfx.color,
+          isBurstSword ? "heavySlash" : step.vfx.type
         );
+        if (isBurstSword) {
+          game.effects.spawnSlash(
+            this.x + this.facing * 52,
+            this.y,
+            this.z + 48,
+            this.facing,
+            Math.round(step.vfx.radius * 1.2),
+            "#4ade80",
+            "slash"
+          );
+        }
         if (isFollowUp || isBackSlash) {
           game.effects.spawnSlash(
             this.x + this.facing * (isBackSlash ? 24 : 44),
@@ -642,9 +654,9 @@
         }
       }
 
-      // 判定窗口：检测命中（影牙被动仅由一/二技能与普攻飞盘飞行物命中触发，近身平A挥砍不触发）
+      // 判定窗口：检测命中（爆体强化期间手持大剑，普攻距离大幅延伸；影牙被动仅由技能与飞盘飞行物触发）
       if (this.stateTimer >= step.startup && this.stateTimer <= step.activeEnd) {
-        const hitbox = this._buildWorldHitbox(step.hitbox);
+        const hitbox = this._buildWorldHitbox(this._getNormalAttackHitbox(step));
         game.checkMeleeHit(this, opponent, hitbox, {
           damage: step.damage,
           hitstun: step.hitstun,
@@ -654,7 +666,7 @@
           shake: step.shake,
           sweepGround: step.sweepGround,
           energyGain: isFollowUp ? step.energyGainOnHit || 0 : 0,
-          sparkColor: step.vfx.color,
+          sparkColor: isBurstSword ? "#fef08a" : step.vfx.color,
         });
       }
 
@@ -2076,10 +2088,24 @@
       }
 
       // 扣血与卡肉受击抖动
+      const hpBefore = this.hp;
       this.hp = Math.max(0, this.hp - hitInfo.damage);
+      const actualDealt = hpBefore - this.hp;
       this.hitFlashTimer = 0.14;
       this.hitShakeTimer = Math.max(this.hitShakeTimer, (hitInfo.hitstop || 0.05) + 0.08);
       this.comboDamageTaken += hitInfo.damage;
+
+      // 磐岳爆体强化期间：造成的所有伤害返还 20% 血量给自己（生命汲取）
+      if (attacker && attacker.burstModeTimer > 0 && attacker.state !== "dead" && actualDealt > 0) {
+        const heal = Math.max(1, Math.round(actualDealt * 0.2));
+        const prevAttackerHp = attacker.hp;
+        attacker.hp = Math.min(attacker.maxHp, attacker.hp + heal);
+        const gained = attacker.hp - prevAttackerHp;
+        if (gained > 0 && game && game.effects) {
+          game.effects.spawnFloatingText(attacker.x, attacker.y, attacker.z + 24, `+${gained}`, "#4ade80", 0.96);
+          game.effects.spawnRing(attacker.x, attacker.y, attacker.z + 36, 48, "#4ade80", 0.42, 0.2);
+        }
+      }
 
       const hitDir = attacker.x <= this.x ? 1 : -1;
       this.facing = -hitDir;
@@ -2305,6 +2331,19 @@
       if (this.z < 0) this.z = 0;
     }
 
+    _getNormalAttackHitbox(step) {
+      if (this.burstModeTimer > 0 && !this.activeFollowUpAttack && !this.activeBackSlash) {
+        return {
+          offsetX: step.hitbox.offsetX + 34,
+          width: Math.round(step.hitbox.width * 1.48),
+          depthY: step.hitbox.depthY,
+          minZ: step.hitbox.minZ,
+          maxZ: step.hitbox.maxZ,
+        };
+      }
+      return step.hitbox;
+    }
+
     _buildWorldHitbox(localBox) {
       const centerX = this.x + this.facing * localBox.offsetX;
       return {
@@ -2324,7 +2363,7 @@
       if (this.state === "attack") {
         const step = this.activeBackSlash || this.activeFollowUpAttack || this.config.normalCombo[this.comboStep];
         if (this.stateTimer >= step.startup && this.stateTimer <= step.activeEnd) {
-          return this._buildWorldHitbox(step.hitbox);
+          return this._buildWorldHitbox(this._getNormalAttackHitbox(step));
         }
       } else if (this.state === "skill1" || this.state === "skill2") {
         const spec = this.config[this.state];

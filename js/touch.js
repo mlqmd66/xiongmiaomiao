@@ -253,8 +253,9 @@
       const hasEnhancedS1 = !!(fighter.config.skill1 && fighter.config.skill1.enhancedShortName);
       const hasEnhancedS2 = !!(fighter.config.skill2 && fighter.config.skill2.enhancedProjectile);
 
+      const burstModeActive = fighter.burstModeTimer > 0;
       const burstS2Active =
-        fighter.burstModeTimer > 0 &&
+        burstModeActive &&
         fighter.burstSkill2Charges > 0 &&
         !!(fighter.config.skill2 && fighter.config.skill2.burstSlash);
       this.dom.skill1Name.textContent =
@@ -272,12 +273,15 @@
         this.dom.btnAttack.classList.toggle("enhanced", enhanceActive && hasFollowUp);
         this.dom.btnAttack.classList.toggle("flame-enhanced", flameActive);
         this.dom.btnAttack.classList.toggle("shadow-enhanced", shadowMarkActive);
+        this.dom.btnAttack.classList.toggle("burst-enhanced", burstModeActive);
       }
       if (this.dom.attackLabel) {
         this.dom.attackLabel.textContent = shadowMarkActive
           ? "背刺瞬斩!"
           : enhanceActive && hasFollowUp
           ? "突进斩!"
+          : burstModeActive
+          ? "长剑普攻"
           : flameActive
           ? "速攻🔥"
           : "普攻";

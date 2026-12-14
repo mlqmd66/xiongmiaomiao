@@ -1728,8 +1728,9 @@
       const enhanceActive = fighter.skill1EnhanceTimer > 0;
       const flameActive = fighter.flameBuffTimer > 0;
       const shadowMarkActive = fighter.shadowMarkTimer > 0 && !!fighter.config.shadowBackSlash;
+      const burstModeActive = fighter.burstModeTimer > 0;
       const burstS2Active =
-        fighter.burstModeTimer > 0 &&
+        burstModeActive &&
         fighter.burstSkill2Charges > 0 &&
         !!(fighter.config.skill2 && fighter.config.skill2.burstSlash);
       const hasFollowUp = !!(fighter.config.skill1 && fighter.config.skill1.followUpAttack);
@@ -1739,12 +1740,15 @@
         d.attackSlot.classList.toggle("enhanced", enhanceActive && hasFollowUp);
         d.attackSlot.classList.toggle("flame-enhanced", flameActive);
         d.attackSlot.classList.toggle("shadow-enhanced", shadowMarkActive);
+        d.attackSlot.classList.toggle("burst-enhanced", burstModeActive);
       }
       if (d.attackName) {
         d.attackName.textContent = shadowMarkActive
           ? "背刺瞬斩!"
           : enhanceActive && hasFollowUp
           ? "突进斩!"
+          : burstModeActive
+          ? "长剑普攻"
           : flameActive
           ? "速攻🔥"
           : "普攻";
