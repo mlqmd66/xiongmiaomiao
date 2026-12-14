@@ -486,24 +486,24 @@
         vfx: { color: "#f97316", trailColor: "#fef08a" },
       },
 
-      // 二技能：烈焰抓取（前冲抓取敌人，可抓霸体；抓中后强化本体5秒：全身与拳头冒火、移速+20%、普攻/技能/大招提速加强，并连续打出三拳）
+      // 二技能：烈焰抓取（长距前冲抓取敌人，可抓霸体；抓中后强化本体5秒：全身与拳头冒火、移速+20%、普攻/技能/大招提速加强，并连续打出三拳）
       skill2: {
         name: "爆炎 · 破霸抓取三连拳",
         shortName: "烈焰抓取",
         type: "grab_flame_combo",
         cooldown: 9,
         energyGainOnHit: 1,
-        duration: 0.3, // 抓空时利落收招
-        comboDuration: 0.88, // 抓中后完整三拳演出总时长
-        grabStart: 0.05,
-        grabEnd: 0.2,
-        dashSpeedX: 540,
+        duration: 0.36, // 抓空时利落收招
+        comboPostDuration: 0.76, // 抓中后三拳连打持续时长
+        grabStart: 0.04,
+        grabEnd: 0.26,
+        dashSpeedX: 880,
         buffDuration: 5.0,
-        grabHitbox: { offsetX: 64, width: 118, depthY: 48, minZ: -10, maxZ: 140 },
+        grabHitbox: { offsetX: 66, width: 124, depthY: 48, minZ: -10, maxZ: 140 },
         punches: [
-          { time: 0.26, damage: 30, knockbackX: 25, launchZ: 0, hitstop: 0.05, shake: 7, heavy: false },
-          { time: 0.44, damage: 32, knockbackX: 30, launchZ: 0, hitstop: 0.055, shake: 8.5, heavy: false },
-          { time: 0.64, damage: 46, knockbackX: 290, launchZ: 450, hitstop: 0.1, shake: 14, heavy: true },
+          { delay: 0.14, damage: 30, knockbackX: 25, launchZ: 0, hitstop: 0.05, shake: 7, heavy: false },
+          { delay: 0.32, damage: 32, knockbackX: 30, launchZ: 0, hitstop: 0.055, shake: 8.5, heavy: false },
+          { delay: 0.52, damage: 46, knockbackX: 290, launchZ: 450, hitstop: 0.1, shake: 14, heavy: true },
         ],
         hitstun: 0.54,
         sweepGround: true,

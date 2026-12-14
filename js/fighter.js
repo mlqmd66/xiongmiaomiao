@@ -97,6 +97,7 @@
       this.flameBuffMax = 5.0;
       this.flameParticleTimer = 0;
       this.grabSuccess = false;
+      this.grabTime = 0;
       this.grabTarget = null;
       this.grabPunchSteps = new Set();
       this.ultEnhanced = false;
@@ -610,6 +611,7 @@
 
       if (spec.type === "grab_flame_combo") {
         this.grabSuccess = false;
+        this.grabTime = 0;
         this.grabTarget = null;
         this.grabPunchSteps.clear();
       } else if (spec.type === "omni_dash_stance") {
@@ -728,8 +730,9 @@
               grabBox.maxZ >= oppBox.minZ;
             if (hitOverlap) {
               this.grabSuccess = true;
+              this.grabTime = this.stateTimer;
               this.grabTarget = opponent;
-              this.stateDuration = spec.comboDuration;
+              this.stateDuration = this.grabTime + (spec.comboPostDuration || 0.76);
               this.vx = 0;
               this.vy = 0;
 
@@ -773,13 +776,15 @@
             this.vx *= 0.72;
           }
         } else {
-          // 抓取成功：若对手未交脱身瞬移走，则稳稳控在前方连续轰出三记烈焰重拳
+          // 抓取成功：若对手未交脱身瞬移走，则稳稳控在前方按抓中后的相对节奏连续轰出三记烈焰重拳
           this.vx = 0;
+          const grabElapsed = this.stateTimer - (this.grabTime || 0);
+          const lastPunchDelay = spec.punches[spec.punches.length - 1].delay;
           const stillHeld =
             this.grabTarget &&
             Math.abs(this.grabTarget.x - this.x) < 130 &&
             (this.grabTarget.state === "hitstun" || this.grabTarget.state === "airborne");
-          if (stillHeld && this.stateTimer < spec.punches[spec.punches.length - 1].time) {
+          if (stillHeld && grabElapsed < lastPunchDelay) {
             this.grabTarget.x = this.x + this.facing * 64;
             this.grabTarget.y = this.y;
             this.grabTarget.z = Math.min(this.grabTarget.z, 10);
@@ -789,7 +794,7 @@
 
           for (let i = 0; i < spec.punches.length; i++) {
             const punch = spec.punches[i];
-            if (!this.grabPunchSteps.has(i) && this.stateTimer >= punch.time) {
+            if (!this.grabPunchSteps.has(i) && grabElapsed >= punch.delay) {
               this.grabPunchSteps.add(i);
               this.currentHitTargets.clear();
               const px = this.x + this.facing * 56;
@@ -1719,6 +1724,7 @@
       this.skill1Enhanced = false;
       this.skill2Enhanced = false;
       this.grabSuccess = false;
+      this.grabTime = 0;
       this.grabTarget = null;
 
       // 连招黄保护判定（单套连招累计伤害达到最大血量的 60% 时触发，并立即半空无敌）

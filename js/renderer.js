@@ -784,9 +784,10 @@
             frontLegX = 20; backLegX = -20;
             weaponAngle = 0.05;
           } else {
-            const p3Time = spec.punches[2].time;
-            const p2Time = spec.punches[1].time;
-            if (fighter.stateTimer >= p3Time) {
+            const gElapsed = fighter.stateTimer - (fighter.grabTime || 0);
+            const p3Delay = spec.punches[2].delay;
+            const p2Delay = spec.punches[1].delay;
+            if (gElapsed >= p3Delay) {
               // 第3拳：爆炎升龙重拳
               torsoLean = -0.14;
               bodyOffsetY = -8;
@@ -794,7 +795,7 @@
               frontArmX = 34; frontArmY = -88;
               backArmX = -16; backArmY = -44;
               weaponAngle = -1.4;
-            } else if (fighter.stateTimer >= p2Time) {
+            } else if (gElapsed >= p2Delay) {
               // 第2拳：左拳横扫爆击
               torsoLean = 0.28;
               frontArmX = -10; frontArmY = -52;

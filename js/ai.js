@@ -141,7 +141,7 @@
         }
         // 中近距离：二技能控场/破霸抓取起手
         const isGrab = self.config.skill2 && self.config.skill2.type === "grab_flame_combo";
-        if (absX < (isGrab ? 195 : 170) && absY < 52 && self.skill2Cd <= 0 && Math.random() < (isGrab ? 0.55 : 0.45)) {
+        if (absX < (isGrab ? 260 : 170) && absY < 52 && self.skill2Cd <= 0 && Math.random() < (isGrab ? 0.55 : 0.45)) {
           cmd.moveX = dx >= 0 ? 1 : -1;
           cmd.skill2 = true;
           this.thinkTimer = 0.42;
