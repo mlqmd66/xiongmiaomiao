@@ -912,14 +912,14 @@
         },
       ],
 
-      // 一技能：重装·铁壁招架（原地防御招架 2.0 秒，期间受到攻击免疫伤害并立刻触发反击，对前方一大片区域轰出重装地震波）
+      // 一技能：重装·铁壁招架（原地防御招架 1.0 秒，期间受到攻击免疫伤害并立刻触发反击，对前方一大片区域轰出重装地震波）
       skill1: {
         name: "重装 · 铁壁招架",
         shortName: "铁壁招架",
         type: "counter_stance",
         cooldown: 8,
         energyGainOnHit: 1,
-        duration: 2.0, // 原地招架防御持续 2 秒
+        duration: 1.0, // 原地招架防御持续 1 秒
         counterDuration: 0.52, // 触发反击后的大范围轰击动作时长
         counterStartup: 0.08,
         counterActiveEnd: 0.28,

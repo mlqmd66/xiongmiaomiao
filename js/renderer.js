@@ -1389,14 +1389,14 @@
         ctx.fillRect(bx - barW * 0.5 + 1, by + 2, Math.round((barW - 2) * ratio), 4);
       }
 
-      // 磐岳一技能：原地 2 秒招架防御头顶像素倒计时条
+      // 磐岳一技能：原地 1 秒招架防御头顶像素倒计时条
       if (
         fighter.state === "skill1" &&
         fighter.config.skill1 &&
         fighter.config.skill1.type === "counter_stance" &&
         !fighter.counterTriggered
       ) {
-        const dur = fighter.config.skill1.duration || 2.0;
+        const dur = fighter.config.skill1.duration || 1.0;
         const rem = Math.max(0, dur - fighter.stateTimer);
         const ratio = Math.max(0, Math.min(1, rem / dur));
         const bx = Math.round(screenX);

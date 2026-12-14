@@ -776,7 +776,7 @@
 
     _updateSkill(dt, spec, skillKey, opponent, game, cmd) {
       if (spec.type === "counter_stance") {
-        // 磐岳一技能：原地招架防御 2 秒，期间受到攻击立刻触发前方超大区域霸体反击！
+        // 磐岳一技能：原地招架防御 1 秒，期间受到攻击立刻触发前方超大区域霸体反击！
         this.vx = 0;
         this.vy = 0;
         if (!this.counterTriggered) {
