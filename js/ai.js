@@ -157,9 +157,12 @@
             return cmd;
           }
         }
-        // 磐岳爆体真身期间：二技能变为全 Y 轴跨道巨剑斩击（无视 Y 轴错位直接出手！）
-        if (self.burstModeTimer > 0 && self.burstSkill2Charges > 0 && self.skill2Cd <= 0 && absX < 285 && Math.random() < 0.72) {
+        // 磐岳爆体真身期间：按目标方向跨 Y 轴瞬移位移后巨剑重斩（可用 3 次）
+        if (self.burstModeTimer > 0 && self.burstSkill2Charges > 0 && self.skill2Cd <= 0 && absX < 340 && Math.random() < 0.72) {
           cmd.moveX = dx >= 0 ? 1 : -1;
+          if (absY > 12) {
+            cmd.moveY = dy > 0 ? 1 : -1;
+          }
           cmd.skill2 = true;
           this.thinkTimer = 0.28;
           return cmd;

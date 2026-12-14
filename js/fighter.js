@@ -737,8 +737,23 @@
         this.burstSkill2Charges -= 1;
         this.burstSkill2Used = true;
         this.stateDuration = spec.burstSlash.duration;
+        // 按当前摇杆/方向键全向位移（支持上下跨 Y 轴与斜向位移），位移结束后立刻重斩
+        const mx = cmd ? cmd.moveX : 0;
+        const my = cmd ? cmd.moveY : 0;
+        const mag = Math.hypot(mx, my);
+        if (mag > 0.12) {
+          this.dashDirX = mx / mag;
+          this.dashDirY = my / mag;
+          if (Math.abs(mx) > 0.12) {
+            this.facing = mx > 0 ? 1 : -1;
+          }
+        } else {
+          this.dashDirX = this.facing;
+          this.dashDirY = 0;
+        }
         game.effects.spawnRing(this.x, this.y, 18, 92, "#fef08a", 0.46, 0.26);
         game.effects.spawnRing(this.x, this.y, 34, 68, "#4ade80", 0.44, 0.22);
+        game.effects.spawnAfterimage(this, "#fef08a");
       } else if (skillKey === "skill2" && this.skill1EnhanceTimer > 0 && spec.enhancedProjectile) {
         isLinkedSkill2 = true;
         this.skill2Enhanced = true;
@@ -827,7 +842,7 @@
       }
 
       const burstLabel = isBurstSkill2
-        ? (this.burstSkill2Charges > 0 ? `跨Y巨斩! (余${this.burstSkill2Charges})` : "跨Y巨斩·终!")
+        ? (this.burstSkill2Charges > 0 ? `跨Y瞬斩! (余${this.burstSkill2Charges})` : "跨Y瞬斩·终!")
         : null;
       game.effects.spawnFloatingText(
         this.x,
@@ -1288,28 +1303,30 @@
         }
       } else if (spec.type === "greatblade_dash") {
         if (this.skill2BurstActive && spec.burstSlash) {
-          // 磐岳爆体真身期间二技能：跨全 Y 轴金绿大剑裂空斩（最多连发 3 次）
+          // 磐岳爆体真身期间二技能：按摇杆方向高速位移（可跨 Y 轴）-> 到达后金绿大剑重斩（可用 3 次）
           const bs = spec.burstSlash;
           const arena = StreetArena.CONFIG.arena;
-          if (this.stateTimer >= 0.04 && this.stateTimer <= 0.16) {
-            this.vx = this.facing * (bs.moveX || 165);
-            this.vy = 0;
+          if (this.stateTimer < (bs.dashEnd || 0.13)) {
+            this.vx = this.dashDirX * (bs.dashSpeedX || 920);
+            this.vy = this.dashDirY * (bs.dashSpeedY || 920);
+            this.afterimageTimer -= dt;
+            if (this.afterimageTimer <= 0) {
+              this.afterimageTimer = 0.032;
+              game.effects.spawnAfterimage(this, "#fef08a");
+            }
           } else {
-            this.vx *= 0.7;
-            this.vy = 0;
+            this.vx *= 0.65;
+            this.vy *= 0.65;
           }
           if (!this.vfxPlayed && this.stateTimer >= bs.startup) {
             this.vfxPlayed = true;
             const sx = Math.max(arena.xMin, Math.min(arena.xMax, this.x + this.facing * bs.hitbox.offsetX));
-            const midY = (arena.yMin + arena.yMax) * 0.5;
             game.effects.spawnCrossYSlash(sx, this.facing, "#4ade80", "#fef08a");
-            game.effects.spawnGroundCrack(sx, arena.yMin + 18, true);
-            game.effects.spawnGroundCrack(sx, midY, true);
-            game.effects.spawnGroundCrack(sx, arena.yMax - 18, true);
-            game.effects.spawnSlash(sx, midY, 64, this.facing, 152, "#fef08a", "heavySlash");
-            game.effects.spawnSlash(sx - this.facing * 24, midY, 54, this.facing, 134, "#4ade80", "upperSlash");
-            game.effects.spawnRing(sx, midY, 20, 155, "#facc15", 0.45, 0.3);
-            game.effects.spawnHitSparks(sx, midY, 58, "#fef08a", 24, this.facing);
+            game.effects.spawnGroundCrack(sx, this.y, true);
+            game.effects.spawnSlash(sx, this.y, 62, this.facing, 148, "#fef08a", "heavySlash");
+            game.effects.spawnSlash(sx - this.facing * 20, this.y, 52, this.facing, 128, "#4ade80", "upperSlash");
+            game.effects.spawnRing(sx, this.y, 20, 145, "#facc15", 0.45, 0.28);
+            game.effects.spawnHitSparks(sx, this.y, 56, "#fef08a", 22, this.facing);
             game.effects.addShake(bs.shake, 0.18);
             if (game.audio && !game.onCover) game.audio.playSwing(true);
           }

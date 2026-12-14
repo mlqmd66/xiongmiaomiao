@@ -882,34 +882,34 @@
         } else if (spec.type === "greatblade_dash") {
           const t = fighter.stateTimer;
           if (fighter.skill2BurstActive && spec.burstSlash) {
-            // 爆体真身跨 Y 轴巨剑斩：双手举剑过顶蓄势 -> 雷霆劈落横扫全 Y 轴
+            // 爆体真身跨 Y 轴瞬移斩：摇杆方向低身高速突进蓄剑 -> 到达瞬间挥出巨剑重斩
             const bs = spec.burstSlash;
-            if (t < bs.startup) {
+            if (t < (bs.dashEnd || bs.startup)) {
               isWindupGlint = true;
-              torsoLean = -0.24;
-              bodyOffsetY = -4;
-              scaleX = 0.94;
-              scaleY = 1.08;
-              frontArmX = -4;
-              frontArmY = -88;
-              backArmX = 12;
-              backArmY = -82;
-              frontLegX = 18;
-              backLegX = -20;
-              weaponAngle = -2.15;
+              torsoLean = 0.38;
+              bodyOffsetY = 8;
+              scaleX = 1.18;
+              scaleY = 0.86;
+              frontArmX = -10;
+              frontArmY = -66;
+              backArmX = -22;
+              backArmY = -50;
+              frontLegX = 24;
+              backLegX = -26;
+              weaponAngle = -2.28;
             } else {
               const p = Math.max(0, Math.min(1, (t - bs.startup) / 0.14));
               torsoLean = 0.38;
-              bodyOffsetY = 6;
-              scaleX = 1.18;
-              scaleY = 0.88;
+              bodyOffsetY = 5;
+              scaleX = 1.16;
+              scaleY = 0.9;
               frontArmX = 42;
-              frontArmY = -66 + p * 34;
-              backArmX = 24;
-              backArmY = -58 + p * 26;
+              frontArmY = -64 + p * 32;
+              backArmX = 22;
+              backArmY = -56 + p * 24;
               frontLegX = 26;
               backLegX = -24;
-              weaponAngle = -1.65 + p * 2.35;
+              weaponAngle = -1.65 + p * 2.4;
             }
           } else {
             // 磐岳常态二技能：幻化巨型大刀 -> 高速前冲拖刀斩 -> 终点大刀顺劈重斩
