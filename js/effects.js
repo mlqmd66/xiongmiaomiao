@@ -62,6 +62,13 @@
         case "pet": this.spawnPetAttack(a[0], a[1], a[2], a[3]); break;
         case "pillar": this.spawnRockPillar(a[0], a[1], a[2]); break;
         case "impact": this.spawnImpactFlash(a[0], a[1], a[2], a[3], a[4]); break;
+        case "clone":
+          this.spawnAfterimage(
+            { x: a[0], y: a[1], z: a[2], facing: a[3] },
+            a[4],
+            { cloneSlash: true, fromX: a[5], fromY: a[6], weaponAngle: a[7], life: a[8] || 0.28 }
+          );
+          break;
         case "cutIn":
           this.cutIn = {
             fighterName: a[0],
@@ -192,15 +199,34 @@
       });
     }
 
-    spawnAfterimage(fighter, color) {
+    spawnAfterimage(fighter, color, opts = null) {
+      const life = (opts && opts.life) || 0.18;
+      const cloneSlash = !!(opts && opts.cloneSlash);
+      if (cloneSlash) {
+        this._emit("clone", [
+          Math.round(fighter.x),
+          Math.round(fighter.y),
+          Math.round(fighter.z || 0),
+          fighter.facing,
+          color,
+          Math.round(opts.fromX != null ? opts.fromX : fighter.x),
+          Math.round(opts.fromY != null ? opts.fromY : fighter.y),
+          opts.weaponAngle || 0,
+          life,
+        ]);
+      }
       this.afterimages.push({
         x: fighter.x,
         y: fighter.y,
-        z: fighter.z,
+        z: fighter.z || 0,
         facing: fighter.facing,
         color,
-        life: 0.18,
-        maxLife: 0.18,
+        cloneSlash,
+        fromX: opts && opts.fromX != null ? opts.fromX : fighter.x,
+        fromY: opts && opts.fromY != null ? opts.fromY : fighter.y,
+        weaponAngle: (opts && opts.weaponAngle) || 0,
+        life,
+        maxLife: life,
       });
     }
 

@@ -818,7 +818,21 @@
       } else if (fighter.state === "ultimate") {
         const ultStyle = fighter.config.ultimate.style || "dash_flurry";
         const flurry = Math.sin(fighter.animTime * 36);
-        if (ultStyle === "dash_flurry") {
+        if (ultStyle === "clone_flurry") {
+          // 苍岚：分身残影乱舞本体压阵架势（前段蓄势分身连发，终结段挥棒收招）
+          const isFinish = prog > 0.72;
+          torsoLean = isFinish ? 0.34 : 0.24;
+          bodyOffsetY = isFinish ? 4 : 8;
+          scaleX = isFinish ? 1.15 : 1.08;
+          scaleY = isFinish ? 0.9 : 0.92;
+          frontArmX = isFinish ? 38 : 14 + flurry * 6;
+          frontArmY = isFinish ? -52 : -46;
+          backArmX = isFinish ? -24 : -22;
+          backArmY = -48;
+          frontLegX = 20;
+          backLegX = -22;
+          weaponAngle = isFinish ? 0.25 : -2.35 + flurry * 0.2;
+        } else if (ultStyle === "dash_flurry") {
           // 苍岚：音速风暴高速前倾压低突刺姿态
           torsoLean = prog > 0.72 ? -0.22 : 0.4;
           bodyOffsetY = 5;
@@ -1520,7 +1534,60 @@
 
     _drawAfterimages(ctx, afterimages) {
       for (const a of afterimages) {
-        const alpha = (a.life / a.maxLife) * 0.45;
+        const lifeRatio = Math.max(0, a.life / a.maxLife);
+        if (a.cloneSlash) {
+          // 苍岚大招专属：带冲刺轨迹线 + 高亮武器挥斩姿势的疾风残影分身
+          ctx.save();
+          // 从本体冲向前方的疾风分身轨迹光束
+          ctx.globalAlpha = lifeRatio * 0.55;
+          ctx.strokeStyle = a.color;
+          ctx.lineWidth = 4 * lifeRatio + 1;
+          ctx.beginPath();
+          ctx.moveTo(a.fromX, a.fromY - 46);
+          ctx.lineTo(a.x, a.y - a.z - 46);
+          ctx.stroke();
+
+          // 分身本体剪影（带前倾冲锋、反戴帽、发光墨镜与挥棒动作）
+          ctx.globalAlpha = Math.min(0.9, lifeRatio * 0.95);
+          ctx.translate(a.x, a.y - a.z);
+          ctx.scale(a.facing, 1);
+          ctx.rotate(0.32);
+
+          // 像素黑青边缘光与躯干剪影
+          ctx.fillStyle = "#120918";
+          ctx.fillRect(-15, -65, 30, 38);
+          ctx.fillStyle = a.color;
+          ctx.fillRect(-13, -63, 26, 34);
+          // 疾风双腿剪影
+          ctx.strokeStyle = a.color;
+          ctx.lineWidth = 8;
+          ctx.beginPath();
+          ctx.moveTo(-4, -30);
+          ctx.lineTo(-18, -4);
+          ctx.moveTo(4, -30);
+          ctx.lineTo(20, -4);
+          ctx.stroke();
+          // 头部与反戴帽轮廓 + 亮白墨镜闪光
+          ctx.fillStyle = a.color;
+          ctx.fillRect(-12, -88, 24, 22);
+          ctx.fillRect(-19, -91, 31, 9);
+          ctx.fillStyle = "#fff8e6";
+          ctx.fillRect(2, -80, 10, 4);
+          // 挥出光棒斩击姿态
+          ctx.save();
+          ctx.translate(22, -52);
+          ctx.rotate(a.weaponAngle || 0.2);
+          ctx.fillStyle = "#fff8e6";
+          ctx.fillRect(-2, -3, 38, 6);
+          ctx.fillStyle = a.color;
+          ctx.fillRect(-4, -5, 42, 2);
+          ctx.restore();
+
+          ctx.restore();
+          continue;
+        }
+
+        const alpha = lifeRatio * 0.45;
         ctx.save();
         ctx.globalAlpha = alpha;
         ctx.translate(a.x, a.y - a.z);

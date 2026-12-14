@@ -982,8 +982,13 @@
       // 终极大招演出残影与光环
       this.afterimageTimer -= dt;
       if (this.afterimageTimer <= 0 && this.stateTimer < ult.duration * 0.84) {
-        this.afterimageTimer = ult.style === "dash_flurry" ? 0.032 : 0.055;
-        game.effects.spawnAfterimage(this, ult.color);
+        if (ult.style === "clone_flurry") {
+          this.afterimageTimer = 0.16;
+          game.effects.spawnRing(this.x, this.y, 12, 64, ult.color, 0.4, 0.2);
+        } else {
+          this.afterimageTimer = ult.style === "dash_flurry" ? 0.032 : 0.055;
+          game.effects.spawnAfterimage(this, ult.color);
+        }
       }
 
       for (let i = 0; i < ult.hits.length; i++) {
@@ -992,7 +997,49 @@
           this.ultTriggeredHits.add(i);
           this.currentHitTargets.clear();
 
-          // 1. 苍岚：高速折返穿梭斩（留下沿途密集残影轨迹）
+          // 1. 苍岚：本体压阵，向前方分身出多段残影连续交叉斩击
+          if (ult.style === "clone_flurry" && hit.clones) {
+            for (let cIdx = 0; cIdx < hit.clones.length; cIdx++) {
+              const cl = hit.clones[cIdx];
+              const cloneX = Math.max(arena.xMin, Math.min(arena.xMax, this.x + this.facing * cl.dx));
+              const cloneY = Math.max(arena.yMin, Math.min(arena.yMax, this.y + cl.dy));
+              const cloneZ = cl.z || 0;
+              const cloneFacing = cl.flip ? -this.facing : this.facing;
+              const cloneColor = cl.gold ? ult.accentColor : ult.color;
+              // 留下一道中段冲刺残影 + 终点击斩分身本体
+              game.effects.spawnAfterimage(
+                { x: (this.x + cloneX) * 0.5, y: (this.y + cloneY) * 0.5, z: cloneZ * 0.5, facing: this.facing },
+                ult.color,
+                { life: 0.16 }
+              );
+              game.effects.spawnAfterimage(
+                { x: cloneX, y: cloneY, z: cloneZ, facing: cloneFacing },
+                cloneColor,
+                {
+                  cloneSlash: true,
+                  fromX: this.x,
+                  fromY: this.y,
+                  weaponAngle: cl.angle || 0.2,
+                  life: hit.isFinisher ? 0.38 : 0.26,
+                }
+              );
+              game.effects.spawnSlash(
+                cloneX + cloneFacing * 36,
+                cloneY,
+                cloneZ + 52,
+                cloneFacing,
+                hit.isFinisher ? 132 : 96,
+                cloneColor,
+                cl.style || "heavySlash"
+              );
+              if (hit.isFinisher) {
+                game.effects.spawnImpactFlash(cloneX + cloneFacing * 24, cloneY, cloneZ + 54, ult.accentColor, true);
+              }
+            }
+            if (game.audio && !game.onCover) game.audio.playSwing(true);
+          }
+
+          // 1b. 兼容保留：高速折返穿梭斩
           if (ult.style === "dash_flurry" && hit.dashMoveX) {
             const oldX = this.x;
             const moveDir = this.facing;
