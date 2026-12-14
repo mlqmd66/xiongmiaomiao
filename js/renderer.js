@@ -109,9 +109,10 @@
         item.draw();
       }
 
-      // 落雷、斩击弧光、巨型火拳、命中爆裂星光、粒子、暖光微尘与伤害飘字
+      // 落雷、斩击弧光、跨 Y 轴大剑裂空斩、巨型火拳、命中爆裂星光、粒子、暖光微尘与伤害飘字
       this._drawLightningBolts(ctx, game.effects.bolts);
       this._drawSlashes(ctx, game.effects.slashes);
+      this._drawCrossYSlashes(ctx, game.effects.crossYSlashes);
       this._drawGiantFists(ctx, game.effects.giantFists);
       this._drawImpactFlashes(ctx, game.effects.impactFlashes);
       this._drawParticles(ctx, game.effects.particles);
@@ -879,47 +880,79 @@
           backLegX = -16;
           weaponAngle = inAir ? -1.8 : 0.85;
         } else if (spec.type === "greatblade_dash") {
-          // 磐岳二技能：幻化巨型大刀 -> 高速前冲拖刀斩 -> 终点大刀顺劈重斩
           const t = fighter.stateTimer;
-          if (t < spec.dashStart) {
-            isWindupGlint = true;
-            torsoLean = -0.22;
-            bodyOffsetY = 5;
-            scaleX = 0.94;
-            scaleY = 1.06;
-            frontArmX = -10;
-            frontArmY = -74;
-            backArmX = 16;
-            backArmY = -56;
-            frontLegX = 14;
-            backLegX = -18;
-            weaponAngle = -2.25;
-          } else if (t < spec.hit2Start) {
-            const p1 = Math.max(0, Math.min(1, (t - spec.dashStart) / Math.max(0.01, spec.hit2Start - spec.dashStart)));
-            torsoLean = 0.42;
-            bodyOffsetY = 7;
-            scaleX = 1.18;
-            scaleY = 0.88;
-            frontArmX = 36;
-            frontArmY = -48;
-            backArmX = -22;
-            backArmY = -50;
-            frontLegX = 24;
-            backLegX = -24;
-            weaponAngle = -0.45 + p1 * 0.72;
+          if (fighter.skill2BurstActive && spec.burstSlash) {
+            // 爆体真身跨 Y 轴巨剑斩：双手举剑过顶蓄势 -> 雷霆劈落横扫全 Y 轴
+            const bs = spec.burstSlash;
+            if (t < bs.startup) {
+              isWindupGlint = true;
+              torsoLean = -0.24;
+              bodyOffsetY = -4;
+              scaleX = 0.94;
+              scaleY = 1.08;
+              frontArmX = -4;
+              frontArmY = -88;
+              backArmX = 12;
+              backArmY = -82;
+              frontLegX = 18;
+              backLegX = -20;
+              weaponAngle = -2.15;
+            } else {
+              const p = Math.max(0, Math.min(1, (t - bs.startup) / 0.14));
+              torsoLean = 0.38;
+              bodyOffsetY = 6;
+              scaleX = 1.18;
+              scaleY = 0.88;
+              frontArmX = 42;
+              frontArmY = -66 + p * 34;
+              backArmX = 24;
+              backArmY = -58 + p * 26;
+              frontLegX = 26;
+              backLegX = -24;
+              weaponAngle = -1.65 + p * 2.35;
+            }
           } else {
-            const p2 = Math.max(0, Math.min(1, (t - spec.hit2Start) / 0.16));
-            torsoLean = 0.36;
-            bodyOffsetY = 5;
-            scaleX = 1.16;
-            scaleY = 0.9;
-            frontArmX = 40;
-            frontArmY = -46 + p2 * 8;
-            backArmX = -24;
-            backArmY = -50;
-            frontLegX = 24;
-            backLegX = -22;
-            weaponAngle = -1.15 + p2 * 1.65;
+            // 磐岳常态二技能：幻化巨型大刀 -> 高速前冲拖刀斩 -> 终点大刀顺劈重斩
+            if (t < spec.dashStart) {
+              isWindupGlint = true;
+              torsoLean = -0.22;
+              bodyOffsetY = 5;
+              scaleX = 0.94;
+              scaleY = 1.06;
+              frontArmX = -10;
+              frontArmY = -74;
+              backArmX = 16;
+              backArmY = -56;
+              frontLegX = 14;
+              backLegX = -18;
+              weaponAngle = -2.25;
+            } else if (t < spec.hit2Start) {
+              const p1 = Math.max(0, Math.min(1, (t - spec.dashStart) / Math.max(0.01, spec.hit2Start - spec.dashStart)));
+              torsoLean = 0.42;
+              bodyOffsetY = 7;
+              scaleX = 1.18;
+              scaleY = 0.88;
+              frontArmX = 36;
+              frontArmY = -48;
+              backArmX = -22;
+              backArmY = -50;
+              frontLegX = 24;
+              backLegX = -24;
+              weaponAngle = -0.45 + p1 * 0.72;
+            } else {
+              const p2 = Math.max(0, Math.min(1, (t - spec.hit2Start) / 0.16));
+              torsoLean = 0.36;
+              bodyOffsetY = 5;
+              scaleX = 1.16;
+              scaleY = 0.9;
+              frontArmX = 40;
+              frontArmY = -46 + p2 * 8;
+              backArmX = -24;
+              backArmY = -50;
+              frontLegX = 24;
+              backLegX = -22;
+              weaponAngle = -1.15 + p2 * 1.65;
+            }
           }
         } else if (spec.type === "uppercut_rush") {
           const inHit2 = fighter.stateTimer >= spec.hit2Start;
@@ -1041,6 +1074,148 @@
         backArmX = -14;
         backArmY = -44;
         weaponAngle = -1.2;
+      }
+
+      // 磐岳防反成功 5 秒「爆体模式」：背后显现巨大金色武魂真身幻影（随攻击同步挥舞巨剑）
+      if (fighter.burstModeTimer > 0) {
+        const hoverY = Math.sin(fighter.animTime * 5.2) * 5;
+        const pulse = 0.78 + Math.sin(fighter.animTime * 14) * 0.16;
+        const isBurstSwinging = fighter.state === "skill2" && fighter.skill2BurstActive;
+        const isAnyAtk = fighter.state === "attack" || fighter.state === "skill1" || fighter.state === "skill2" || fighter.state === "ultimate";
+        const avatarArmAngle = isBurstSwinging
+          ? weaponAngle
+          : isAnyAtk
+          ? weaponAngle * 0.85
+          : -0.75 + Math.sin(fighter.animTime * 4) * 0.12;
+
+        ctx.save();
+        ctx.scale(f, 1);
+        ctx.translate(-22, -26 + hoverY);
+
+        // 背后旋转金色神环（武魂真身光轮）
+        ctx.save();
+        ctx.translate(0, -106);
+        ctx.rotate(fighter.animTime * 1.4);
+        ctx.strokeStyle = `rgba(254, 240, 138, ${(0.58 * pulse).toFixed(2)})`;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(0, 0, 52, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(74, 222, 128, ${(0.42 * pulse).toFixed(2)})`;
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(-38, -38, 76, 76);
+        for (let k = 0; k < 8; k++) {
+          const ang = (k / 8) * Math.PI * 2;
+          ctx.fillStyle = k % 2 === 0 ? "rgba(254, 240, 138, 0.82)" : "rgba(74, 222, 128, 0.75)";
+          ctx.fillRect(Math.round(Math.cos(ang) * 52 - 3), Math.round(Math.sin(ang) * 52 - 3), 6, 6);
+        }
+        ctx.restore();
+
+        // 真身底部消散的金色气焰底座
+        ctx.fillStyle = `rgba(250, 204, 21, ${(0.22 * pulse).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.moveTo(-42, 4);
+        ctx.lineTo(-34, -46);
+        ctx.lineTo(36, -46);
+        ctx.lineTo(44, 4);
+        ctx.closePath();
+        ctx.fill();
+
+        // 巨大金色重甲躯干 + 尖刺肩甲（半透明金色幻影）
+        ctx.fillStyle = `rgba(250, 204, 21, ${(0.34 * pulse).toFixed(2)})`;
+        ctx.strokeStyle = `rgba(254, 240, 138, ${(0.88 * pulse).toFixed(2)})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-26, -30);
+        ctx.lineTo(-42, -102);
+        ctx.lineTo(42, -102);
+        ctx.lineTo(26, -30);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 左右武神尖刺肩甲
+        ctx.fillStyle = `rgba(250, 204, 21, ${(0.42 * pulse).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.moveTo(-58, -104);
+        ctx.lineTo(-32, -116);
+        ctx.lineTo(-24, -84);
+        ctx.lineTo(-50, -82);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(58, -104);
+        ctx.lineTo(32, -116);
+        ctx.lineTo(24, -84);
+        ctx.lineTo(50, -82);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 胸口翡翠绿核心宝石 + 金色甲纹
+        ctx.fillStyle = `rgba(74, 222, 128, ${(0.88 * pulse).toFixed(2)})`;
+        ctx.fillRect(-7, -86, 14, 18);
+        ctx.fillStyle = "#fef08a";
+        ctx.fillRect(-3, -82, 6, 10);
+        ctx.fillRect(-20, -64, 40, 4);
+
+        // 真身金色战盔头部 + 双角冠饰 + 炽亮双眼
+        ctx.fillStyle = `rgba(250, 204, 21, ${(0.42 * pulse).toFixed(2)})`;
+        ctx.fillRect(-18, -142, 36, 36);
+        ctx.strokeRect(-18, -142, 36, 36);
+        // 战盔金角
+        ctx.fillStyle = `rgba(254, 240, 138, ${(0.9 * pulse).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.moveTo(-16, -140);
+        ctx.lineTo(-32, -162);
+        ctx.lineTo(-6, -142);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(16, -140);
+        ctx.lineTo(32, -162);
+        ctx.lineTo(6, -142);
+        ctx.closePath();
+        ctx.fill();
+        // 耀眼金绿双目
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(-10, -128, 7, 4);
+        ctx.fillRect(5, -128, 7, 4);
+        ctx.fillStyle = "#4ade80";
+        ctx.fillRect(-8, -127, 4, 2);
+        ctx.fillRect(7, -127, 4, 2);
+
+        // 真身右手与幻影金色巨剑（与本体同步斩击！）
+        ctx.save();
+        ctx.translate(32, -92);
+        ctx.rotate(avatarArmAngle);
+        // 金色能量巨臂
+        ctx.fillStyle = `rgba(250, 204, 21, ${(0.36 * pulse).toFixed(2)})`;
+        ctx.fillRect(-6, -8, 38, 16);
+        ctx.strokeRect(-6, -8, 38, 16);
+        // 巨型金色幻影大剑（长约 132px）
+        ctx.translate(30, 0);
+        ctx.fillStyle = `rgba(254, 240, 138, ${(0.72 * pulse).toFixed(2)})`;
+        ctx.fillRect(-4, -22, 10, 44);
+        ctx.fillStyle = `rgba(250, 204, 21, ${(0.44 * pulse).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.moveTo(6, -14);
+        ctx.lineTo(106, -10);
+        ctx.lineTo(132, 0);
+        ctx.lineTo(106, 10);
+        ctx.lineTo(6, 14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = `rgba(255, 251, 235, ${(0.92 * pulse).toFixed(2)})`;
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.fillStyle = `rgba(74, 222, 128, ${(0.82 * pulse).toFixed(2)})`;
+        ctx.fillRect(14, -3, 86, 6);
+        ctx.restore();
+
+        ctx.restore();
       }
 
       ctx.scale(f * scaleX, scaleY);
@@ -1256,8 +1431,83 @@
         ctx.fill();
         ctx.stroke();
       }
-      // 磐岳二技能：手中幻化出巨型翠绿耀金像素大刀（聚形 -> 突进挥斩 -> 消散）
+      // 磐岳爆体模式（5 秒）：全程手持巨型金绿大剑（常态待机/移动/普攻/跨 Y 巨斩均清晰可见）
+      const holdingBurstGreatsword = fighter.burstModeTimer > 0;
+      if (holdingBurstGreatsword) {
+        const isBurstCleaving = fighter.state === "skill2" && fighter.skill2BurstActive;
+        const swordScale = isBurstCleaving ? 1.24 : 1.0;
+        const shimmer = 0.88 + Math.sin(fighter.animTime * 22) * 0.12;
+        ctx.save();
+        ctx.scale(swordScale, swordScale);
+
+        // 劈斩期间的金绿大剑光尾
+        if (isBurstCleaving && fighter.stateTimer >= 0.06 && fighter.stateTimer <= 0.28) {
+          ctx.fillStyle = "rgba(250, 204, 21, 0.36)";
+          ctx.beginPath();
+          ctx.moveTo(8, -22);
+          ctx.lineTo(108, -24);
+          ctx.lineTo(124, 0);
+          ctx.lineTo(108, 22);
+          ctx.lineTo(8, 18);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // 像素大剑深色外轮廓（剑柄 + 展翼金护手 + 宽阔双刃大剑）
+        ctx.fillStyle = ink;
+        ctx.fillRect(-18, -4, 20, 8);
+        ctx.fillRect(-2, -17, 10, 34);
+        ctx.beginPath();
+        ctx.moveTo(7, -11);
+        ctx.lineTo(94, -9);
+        ctx.lineTo(116, 0);
+        ctx.lineTo(94, 9);
+        ctx.lineTo(7, 11);
+        ctx.closePath();
+        ctx.fill();
+
+        // 剑柄与翡翠金饰剑首
+        ctx.fillStyle = "#166534";
+        ctx.fillRect(-14, -2, 12, 4);
+        ctx.fillStyle = "#facc15";
+        ctx.fillRect(-18, -4, 5, 8);
+
+        // 耀金护手
+        ctx.fillStyle = "#facc15";
+        ctx.fillRect(0, -15, 6, 30);
+        ctx.fillStyle = "#fef08a";
+        ctx.fillRect(2, -13, 2, 26);
+
+        // 宽阔金绿双刃大剑身
+        ctx.fillStyle = "#fef08a";
+        ctx.beginPath();
+        ctx.moveTo(8, -9);
+        ctx.lineTo(92, -7);
+        ctx.lineTo(112, 0);
+        ctx.lineTo(92, 7);
+        ctx.lineTo(8, 9);
+        ctx.closePath();
+        ctx.fill();
+
+        // 翡翠能量剑脊核心
+        ctx.globalAlpha = shimmer;
+        ctx.fillStyle = "#4ade80";
+        ctx.beginPath();
+        ctx.moveTo(10, -4);
+        ctx.lineTo(88, -3);
+        ctx.lineTo(102, 0);
+        ctx.lineTo(88, 3);
+        ctx.lineTo(10, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(14, -1, 74, 2);
+        ctx.restore();
+      }
+
+      // 磐岳常态二技能：手中幻化出巨型翠绿耀金像素大刀（聚形 -> 突进挥斩 -> 消散）
       if (
+        !holdingBurstGreatsword &&
         fighter.state === "skill2" &&
         fighter.config.skill2 &&
         fighter.config.skill2.type === "greatblade_dash"
@@ -1390,6 +1640,35 @@
           ctx.fillStyle = "#fef08a";
           ctx.fillRect(Math.round(fx + 1), Math.round(fy + 4), 4, Math.round(fh * 0.45));
         }
+      }
+
+      // 磐岳爆体模式（5 秒）：全身冒出耀眼金绿色光焰与上升能量光柱
+      if (fighter.burstModeTimer > 0) {
+        const bpulse = 0.72 + Math.sin(fighter.animTime * 18) * 0.24;
+        ctx.save();
+        // 周身金绿双层能量光环
+        ctx.strokeStyle = `rgba(250, 204, 21, ${(0.88 * bpulse).toFixed(2)})`;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.ellipse(0, -46, 36, 52, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(74, 222, 128, ${(0.82 * bpulse).toFixed(2)})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(0, -46, 43, 58, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        // 全身升腾的金绿色像素光条
+        for (let i = 0; i < 8; i++) {
+          const phase = fighter.animTime * 20 + i * 1.15;
+          const gx = -24 + i * 6.8 + Math.sin(phase) * 2;
+          const gy = -24 - ((phase * 18) % 68);
+          const gh = 14 + Math.abs(Math.cos(phase)) * 14;
+          ctx.fillStyle = i % 2 === 0 ? "rgba(74, 222, 128, 0.85)" : "rgba(250, 204, 21, 0.88)";
+          ctx.fillRect(Math.round(gx), Math.round(gy), 5, Math.round(gh));
+          ctx.fillStyle = "#fef08a";
+          ctx.fillRect(Math.round(gx + 1), Math.round(gy + 3), 3, Math.round(gh * 0.45));
+        }
+        ctx.restore();
       }
 
       // 磐岳一技能：原地招架防御期间前方展开翠绿耀金铁壁光盾
@@ -1561,6 +1840,31 @@
         ctx.fillStyle = "#14291d";
         ctx.fillRect(bx - barW * 0.5 + 1, by + 2, barW - 2, 4);
         ctx.fillStyle = blinkOn ? "#fef08a" : "#4ade80";
+        ctx.fillRect(bx - barW * 0.5 + 1, by + 2, Math.round((barW - 2) * ratio), 4);
+      }
+
+      // 磐岳爆体真身模式（5 秒）：头顶金绿像素倒计时与跨 Y 轴斩击剩余次数条
+      if (fighter.burstModeTimer > 0) {
+        const ratio = Math.max(0, Math.min(1, fighter.burstModeTimer / (fighter.burstModeMax || 5.0)));
+        const bx = Math.round(screenX);
+        const by = Math.round(screenY - 122);
+        const barW = 94;
+        const blinkOn = Math.floor(fighter.animTime * 14) % 2 === 0;
+
+        ctx.fillStyle = "#120918";
+        ctx.fillRect(bx - barW * 0.5 - 3, by - 14, barW + 6, 22);
+        ctx.strokeStyle = blinkOn ? "#fef08a" : "#4ade80";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(bx - barW * 0.5 - 2, by - 13, barW + 4, 20);
+
+        ctx.font = '900 11px "Consolas", "Courier New", "Microsoft YaHei", monospace';
+        ctx.fillStyle = blinkOn ? "#fef08a" : "#86efac";
+        const ch = fighter.burstSkill2Charges || 0;
+        ctx.fillText(`真身 ${fighter.burstModeTimer.toFixed(1)}s ×${ch}`, bx, by - 2);
+
+        ctx.fillStyle = "#14291d";
+        ctx.fillRect(bx - barW * 0.5 + 1, by + 2, barW - 2, 4);
+        ctx.fillStyle = blinkOn ? "#facc15" : "#4ade80";
         ctx.fillRect(bx - barW * 0.5 + 1, by + 2, Math.round((barW - 2) * ratio), 4);
       }
 
@@ -2192,6 +2496,66 @@
           ctx.arc(-14, 0, s.radius, -Math.PI * 0.42, Math.PI * 0.42);
         }
         ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    /**
+     * 绘制磐岳爆体真身二技能：贯穿全 Y 轴（顶路至底路）的巨大金绿大剑裂空斩波
+     */
+    _drawCrossYSlashes(ctx, list) {
+      if (!list || !list.length) return;
+      const arena = StreetArena.CONFIG.arena;
+      const topY = arena.yMin - 34;
+      const botY = arena.yMax + 26;
+      const spanH = botY - topY;
+      const midY = (topY + botY) * 0.5;
+
+      for (const s of list) {
+        const progress = 1 - s.life / s.maxLife;
+        const alpha = Math.max(0, 1 - progress * 0.9);
+        const sweepX = s.x + s.facing * (progress * 32 - 14);
+        const waveW = 46 * (1 - progress * 0.45);
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(sweepX, midY);
+        ctx.scale(s.facing, 1);
+
+        // 贯穿全 Y 轴的翡翠外层剑压光幕
+        ctx.fillStyle = "rgba(74, 222, 128, 0.42)";
+        ctx.beginPath();
+        ctx.moveTo(-waveW * 0.9, -spanH * 0.54);
+        ctx.quadraticCurveTo(waveW * 1.45, 0, -waveW * 0.9, spanH * 0.54);
+        ctx.quadraticCurveTo(waveW * 0.25, 0, -waveW * 0.9, -spanH * 0.54);
+        ctx.closePath();
+        ctx.fill();
+
+        // 耀金主斩击弯月（从最上路撕裂到最下路）
+        ctx.fillStyle = s.accentColor || "#fef08a";
+        ctx.beginPath();
+        ctx.moveTo(-waveW * 0.45, -spanH * 0.52);
+        ctx.quadraticCurveTo(waveW * 1.25, 0, -waveW * 0.45, spanH * 0.52);
+        ctx.quadraticCurveTo(waveW * 0.55, 0, -waveW * 0.45, -spanH * 0.52);
+        ctx.closePath();
+        ctx.fill();
+
+        // 炽白剑刃核心裂线
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = Math.max(2, 6 * (1 - progress));
+        ctx.beginPath();
+        ctx.moveTo(-waveW * 0.15, -spanH * 0.48);
+        ctx.quadraticCurveTo(waveW * 0.95, 0, -waveW * 0.15, spanH * 0.48);
+        ctx.stroke();
+
+        // 三条 Y 轴身位横贯剑气裂痕（清晰标示全 Y 轴覆盖）
+        for (const ly of [-spanH * 0.34, 0, spanH * 0.34]) {
+          ctx.fillStyle = "#fef08a";
+          ctx.fillRect(-110, Math.round(ly - 2), 220, 4);
+          ctx.fillStyle = "#4ade80";
+          ctx.fillRect(-95, Math.round(ly + 2), 190, 3);
+        }
+
         ctx.restore();
       }
     }

@@ -1724,10 +1724,14 @@
       this._setMask(d.skill1Mask, fighter.skill1Cd);
       this._setMask(d.skill2Mask, fighter.skill2Cd);
 
-      // 一技能 1 秒高亮窗口（苍岚）、5 秒燃焰强化态（赤焰）& 影标背后瞬移斩（影牙）
+      // 一技能 1 秒高亮窗口（苍岚）、5 秒燃焰强化态（赤焰）、影标背后瞬移斩（影牙）& 5 秒爆体真身（磐岳）
       const enhanceActive = fighter.skill1EnhanceTimer > 0;
       const flameActive = fighter.flameBuffTimer > 0;
       const shadowMarkActive = fighter.shadowMarkTimer > 0 && !!fighter.config.shadowBackSlash;
+      const burstS2Active =
+        fighter.burstModeTimer > 0 &&
+        fighter.burstSkill2Charges > 0 &&
+        !!(fighter.config.skill2 && fighter.config.skill2.burstSlash);
       const hasFollowUp = !!(fighter.config.skill1 && fighter.config.skill1.followUpAttack);
       const hasEnhancedS1 = !!(fighter.config.skill1 && fighter.config.skill1.enhancedShortName);
       const hasEnhancedS2 = !!(fighter.config.skill2 && fighter.config.skill2.enhancedProjectile);
@@ -1754,12 +1758,14 @@
       }
       if (d.skill2Slot) {
         d.skill2Slot.classList.toggle("enhanced", enhanceActive && hasEnhancedS2 && fighter.skill2Cd <= 0);
+        d.skill2Slot.classList.toggle("burst-enhanced", burstS2Active);
       }
       if (d.skill2Name) {
-        d.skill2Name.textContent =
-          enhanceActive && hasEnhancedS2 && fighter.config.skill2.enhancedShortName
-            ? fighter.config.skill2.enhancedShortName
-            : fighter.config.skill2.shortName;
+        d.skill2Name.textContent = burstS2Active
+          ? `${fighter.config.skill2.burstShortName || "跨Y巨斩"}×${fighter.burstSkill2Charges}`
+          : enhanceActive && hasEnhancedS2 && fighter.config.skill2.enhancedShortName
+          ? fighter.config.skill2.enhancedShortName
+          : fighter.config.skill2.shortName;
       }
       if (fighter.escapeCd > 0.05) {
         this._setMask(d.escapeMask, fighter.escapeCd);

@@ -157,6 +157,13 @@
             return cmd;
           }
         }
+        // 磐岳爆体真身期间：二技能变为全 Y 轴跨道巨剑斩击（无视 Y 轴错位直接出手！）
+        if (self.burstModeTimer > 0 && self.burstSkill2Charges > 0 && self.skill2Cd <= 0 && absX < 285 && Math.random() < 0.72) {
+          cmd.moveX = dx >= 0 ? 1 : -1;
+          cmd.skill2 = true;
+          this.thinkTimer = 0.28;
+          return cmd;
+        }
         // 中近距离：二技能控场/破霸抓取/幻刃突斩起手
         const isGrab = self.config.skill2 && self.config.skill2.type === "grab_flame_combo";
         const isGreatblade = self.config.skill2 && self.config.skill2.type === "greatblade_dash";

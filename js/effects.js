@@ -18,6 +18,7 @@
       this.impactFlashes = []; // 命中爆裂十字星与起手蓄力闪光
       this.groundCracks = []; // 赤焰碎地轰拳地面烈焰裂隙
       this.giantFists = []; // 赤焰大招二阶段巨型火拳特效
+      this.crossYSlashes = []; // 磐岳爆体真身跨 Y 轴大剑裂空斩特效
       this.cutIn = null;
       this.shakeTimer = 0;
       this.shakeIntensity = 0;
@@ -37,6 +38,7 @@
       this.impactFlashes = [];
       this.groundCracks = [];
       this.giantFists = [];
+      this.crossYSlashes = [];
       this.cutIn = null;
       this.shakeTimer = 0;
       this.shakeIntensity = 0;
@@ -68,6 +70,7 @@
         case "impact": this.spawnImpactFlash(a[0], a[1], a[2], a[3], a[4]); break;
         case "crack": this.spawnGroundCrack(a[0], a[1], !!a[2]); break;
         case "giantFist": this.spawnGiantFist(a[0], a[1], a[2], a[3], !!a[4]); break;
+        case "crossYSlash": this.spawnCrossYSlash(a[0], a[1], a[2], a[3]); break;
         case "clone":
           this.spawnAfterimage(
             { x: a[0], y: a[1], z: a[2], facing: a[3] },
@@ -332,6 +335,18 @@
       });
     }
 
+    spawnCrossYSlash(x, facing, color = "#4ade80", accentColor = "#fef08a") {
+      this._emit("crossYSlash", [Math.round(x), facing, color, accentColor]);
+      this.crossYSlashes.push({
+        x,
+        facing,
+        color,
+        accentColor,
+        life: 0.38,
+        maxLife: 0.38,
+      });
+    }
+
     triggerCutIn(fighter, title, color, duration) {
       this._emit("cutIn", [fighter.config.name, fighter.config.badge, title, color, fighter.slot, duration]);
       this.cutIn = {
@@ -450,6 +465,11 @@
       for (let i = this.giantFists.length - 1; i >= 0; i--) {
         this.giantFists[i].life -= dt;
         if (this.giantFists[i].life <= 0) this.giantFists.splice(i, 1);
+      }
+
+      for (let i = this.crossYSlashes.length - 1; i >= 0; i--) {
+        this.crossYSlashes[i].life -= dt;
+        if (this.crossYSlashes[i].life <= 0) this.crossYSlashes.splice(i, 1);
       }
     }
 

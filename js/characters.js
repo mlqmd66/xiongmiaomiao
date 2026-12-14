@@ -920,6 +920,8 @@
         cooldown: 8,
         energyGainOnHit: 1,
         duration: 1.0, // 原地招架防御持续 1 秒
+        burstDuration: 5.0, // 防反成功后进入 5 秒爆体真身模式
+        burstSkill2Charges: 3, // 爆体期间二技能变为跨 Y 轴斩击，可用 3 次
         counterDuration: 0.52, // 触发反击后的大范围轰击动作时长
         counterStartup: 0.08,
         counterActiveEnd: 0.28,
@@ -963,6 +965,23 @@
         sweepGround: true,
         hitbox1: { offsetX: 68, width: 132, depthY: 52, minZ: -10, maxZ: 150 },
         hitbox2: { offsetX: 98, width: 186, depthY: 66, minZ: -15, maxZ: 185 },
+        burstShortName: "跨Y巨斩",
+        burstSlash: {
+          name: "真身 · 跨Y断空斩",
+          duration: 0.36,
+          startup: 0.08,
+          activeEnd: 0.22,
+          moveX: 165,
+          damage: 58,
+          hitstun: 0.48,
+          knockbackX: 175,
+          launchZ: 280,
+          hitstop: 0.072,
+          shake: 12,
+          sweepGround: true,
+          energyGainOnHit: 1,
+          hitbox: { offsetX: 145, width: 285, depthY: 420, minZ: -15, maxZ: 215 },
+        },
         vfx: { color: "#4ade80", trailColor: "#fef08a" },
       },
 

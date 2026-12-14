@@ -93,6 +93,7 @@
       this.skill1Enhanced = false;
       this.counterTriggered = false;
       this.skill2Enhanced = false;
+      this.skill2BurstActive = false;
 
       // 赤焰 5 秒燃焰强化状态 & 破霸抓取 / 两阶段大招状态
       this.flameBuffTimer = 0;
@@ -112,8 +113,15 @@
       this.markedByShadowTimer = 0;
       this.activeBackSlash = null;
 
-      // 磐岳一技能：原地招架防御反击状态
+      // 磐岳一技能：原地招架防御反击 + 5 秒爆体真身模式（跨 Y 轴大剑斩击 3 次）
       this.counterTriggered = false;
+      this.burstModeTimer = 0;
+      this.burstModeMax = 5.0;
+      this.burstParticleTimer = 0;
+      this.burstSkill2Charges = 0;
+      this.burstSkill2Used = false;
+      this.burstSkill2EnergyGranted = false;
+      this.skill2BurstActive = false;
 
       // 受击、保护与无敌/增益状态
       this.invulnTimer = 0;
@@ -258,6 +266,39 @@
               gravity: -80,
             });
           }
+        }
+      }
+      if (this.burstModeTimer > 0) {
+        this.burstModeTimer = Math.max(0, this.burstModeTimer - dt);
+        // 磐岳爆体真身期间：全身持续冒出金绿色上升光粒
+        this.burstParticleTimer -= dt;
+        if (this.burstParticleTimer <= 0 && game && game.effects) {
+          this.burstParticleTimer = 0.045;
+          const colors = ["#4ade80", "#facc15", "#fef08a", "#86efac"];
+          for (let k = 0; k < 2; k++) {
+            game.effects.particles.push({
+              x: this.x + (Math.random() - 0.5) * 44,
+              y: this.y + (Math.random() - 0.5) * 14,
+              z: this.z + 10 + Math.random() * 84,
+              vx: (Math.random() - 0.5) * 32,
+              vy: (Math.random() - 0.5) * 10,
+              vz: 120 + Math.random() * 100,
+              size: 3 + Math.random() * 4,
+              color: colors[Math.floor(Math.random() * colors.length)],
+              life: 0.24 + Math.random() * 0.16,
+              maxLife: 0.4,
+              gravity: -90,
+            });
+          }
+        }
+        // 5 秒爆体结束：清空剩余跨 Y 轴次数，若已使用过则进入常规二技能冷却
+        if (this.burstModeTimer <= 0) {
+          if (this.burstSkill2Used && this.config.skill2) {
+            this.skill2Cd = Math.max(this.skill2Cd, this.config.skill2.cooldown);
+          }
+          this.burstSkill2Charges = 0;
+          this.burstSkill2Used = false;
+          this.burstSkill2EnergyGranted = false;
         }
       }
 
@@ -685,18 +726,30 @@
       this.vx = 0;
       this.vy = 0;
 
-      // 检查是否触发「一技能高亮窗口 → 联动强化二技能」或「燃焰 5 秒强化 → 一技能提速加强」
+      // 检查是否触发「一技能高亮窗口 → 联动强化二技能」「燃焰 5 秒强化 → 一技能提速加强」或「磐岳爆体真身 → 3 次跨 Y 轴斩击」
       let isLinkedSkill2 = false;
       let isFlameSkill1 = false;
-      if (skillKey === "skill2" && this.skill1EnhanceTimer > 0 && spec.enhancedProjectile) {
+      let isBurstSkill2 = false;
+      if (skillKey === "skill2" && this.burstModeTimer > 0 && this.burstSkill2Charges > 0 && spec.burstSlash) {
+        isBurstSkill2 = true;
+        this.skill2BurstActive = true;
+        this.skill2Enhanced = false;
+        this.burstSkill2Charges -= 1;
+        this.burstSkill2Used = true;
+        this.stateDuration = spec.burstSlash.duration;
+        game.effects.spawnRing(this.x, this.y, 18, 92, "#fef08a", 0.46, 0.26);
+        game.effects.spawnRing(this.x, this.y, 34, 68, "#4ade80", 0.44, 0.22);
+      } else if (skillKey === "skill2" && this.skill1EnhanceTimer > 0 && spec.enhancedProjectile) {
         isLinkedSkill2 = true;
         this.skill2Enhanced = true;
+        this.skill2BurstActive = false;
         this.skill1EnhanceTimer = 0;
         this.stateDuration = spec.enhancedDuration || spec.duration;
         game.effects.spawnRing(this.x, this.y, 16, 76, "#ffe99e", 0.46, 0.26);
         game.effects.spawnRing(this.x, this.y, 26, 56, "#38bdf8", 0.44, 0.22);
       } else if (skillKey === "skill2") {
         this.skill2Enhanced = false;
+        this.skill2BurstActive = false;
       }
       if (skillKey === "skill1" && spec.type === "ground_shatter_punch" && this.flameBuffTimer > 0) {
         isFlameSkill1 = true;
@@ -713,10 +766,12 @@
         this.vy = 0;
         game.effects.spawnRing(this.x, this.y, 16, 72, spec.vfx.color, 0.44, 0.28);
       } else if (spec.type === "greatblade_dash") {
-        // 磐岳二技能：凭空幻化巨型能量大刀，准备高速突进斩击
-        this.dashDirY = cmd ? Math.max(-1, Math.min(1, cmd.moveY || 0)) : 0;
-        game.effects.spawnRing(this.x + this.facing * 12, this.y, 44, 68, spec.vfx.trailColor, 0.44, 0.24);
-        game.effects.spawnHitSparks(this.x + this.facing * 18, this.y, 56, spec.vfx.color, 12, this.facing);
+        if (!isBurstSkill2) {
+          // 磐岳二技能：凭空幻化巨型能量大刀，准备高速突进斩击
+          this.dashDirY = cmd ? Math.max(-1, Math.min(1, cmd.moveY || 0)) : 0;
+          game.effects.spawnRing(this.x + this.facing * 12, this.y, 44, 68, spec.vfx.trailColor, 0.44, 0.24);
+          game.effects.spawnHitSparks(this.x + this.facing * 18, this.y, 56, spec.vfx.color, 12, this.facing);
+        }
       } else if (spec.type === "grab_flame_combo") {
         this.grabSuccess = false;
         this.grabTime = 0;
@@ -755,27 +810,32 @@
 
       if (skillKey === "skill1") {
         this.skill1Cd = spec.cooldown;
+      } else if (isBurstSkill2) {
+        this.skill2Cd = this.burstSkill2Charges > 0 ? 0.08 : spec.cooldown;
       } else {
         this.skill2Cd = spec.cooldown;
       }
 
       // 技能前摇起手蓄力闪光 + 音效反馈（让起手更清晰有力量感）
       const fxColor =
-        isLinkedSkill2 || isFlameSkill1
+        isBurstSkill2 || isLinkedSkill2 || isFlameSkill1
           ? "#ffe99e"
           : (spec.vfx && spec.vfx.color) || (spec.projectile && spec.projectile.color) || this.config.colors.primary;
-      game.effects.spawnImpactFlash(this.x + this.facing * 14, this.y, this.z + 52, fxColor, isLinkedSkill2 || isFlameSkill1);
+      game.effects.spawnImpactFlash(this.x + this.facing * 14, this.y, this.z + 52, fxColor, isBurstSkill2 || isLinkedSkill2 || isFlameSkill1);
       if (game.audio && !game.onCover) {
         game.audio.playSkillCast();
       }
 
+      const burstLabel = isBurstSkill2
+        ? (this.burstSkill2Charges > 0 ? `跨Y巨斩! (余${this.burstSkill2Charges})` : "跨Y巨斩·终!")
+        : null;
       game.effects.spawnFloatingText(
         this.x,
         this.y,
         this.z + 20,
-        isLinkedSkill2 ? "疾风联动·极速气旋!" : isFlameSkill1 ? "燃焰强化·炎狱碎地!" : spec.shortName,
-        isLinkedSkill2 || isFlameSkill1 ? "#ffe99e" : this.config.colors.accent,
-        isLinkedSkill2 || isFlameSkill1 ? 1.08 : 0.95
+        burstLabel || (isLinkedSkill2 ? "疾风联动·极速气旋!" : isFlameSkill1 ? "燃焰强化·炎狱碎地!" : spec.shortName),
+        isBurstSkill2 || isLinkedSkill2 || isFlameSkill1 ? "#ffe99e" : this.config.colors.accent,
+        isBurstSkill2 || isLinkedSkill2 || isFlameSkill1 ? 1.08 : 0.95
       );
     }
 
@@ -1227,66 +1287,109 @@
           }
         }
       } else if (spec.type === "greatblade_dash") {
-        // 磐岳二技能：幻化大刀向前突进斩击（蓄刃幻化 -> 高速突进拖刀斩 -> 终点大刀重劈）
-        if (this.stateTimer >= spec.dashStart && this.stateTimer <= spec.dashEnd) {
-          this.vx = this.facing * spec.dashSpeedX;
-          this.vy = (this.dashDirY || 0) * (spec.dashSpeedY || 165);
-          this.afterimageTimer -= dt;
-          if (this.afterimageTimer <= 0) {
-            this.afterimageTimer = 0.036;
-            game.effects.spawnAfterimage(this, spec.vfx.color);
+        if (this.skill2BurstActive && spec.burstSlash) {
+          // 磐岳爆体真身期间二技能：跨全 Y 轴金绿大剑裂空斩（最多连发 3 次）
+          const bs = spec.burstSlash;
+          const arena = StreetArena.CONFIG.arena;
+          if (this.stateTimer >= 0.04 && this.stateTimer <= 0.16) {
+            this.vx = this.facing * (bs.moveX || 165);
+            this.vy = 0;
+          } else {
+            this.vx *= 0.7;
+            this.vy = 0;
+          }
+          if (!this.vfxPlayed && this.stateTimer >= bs.startup) {
+            this.vfxPlayed = true;
+            const sx = Math.max(arena.xMin, Math.min(arena.xMax, this.x + this.facing * bs.hitbox.offsetX));
+            const midY = (arena.yMin + arena.yMax) * 0.5;
+            game.effects.spawnCrossYSlash(sx, this.facing, "#4ade80", "#fef08a");
+            game.effects.spawnGroundCrack(sx, arena.yMin + 18, true);
+            game.effects.spawnGroundCrack(sx, midY, true);
+            game.effects.spawnGroundCrack(sx, arena.yMax - 18, true);
+            game.effects.spawnSlash(sx, midY, 64, this.facing, 152, "#fef08a", "heavySlash");
+            game.effects.spawnSlash(sx - this.facing * 24, midY, 54, this.facing, 134, "#4ade80", "upperSlash");
+            game.effects.spawnRing(sx, midY, 20, 155, "#facc15", 0.45, 0.3);
+            game.effects.spawnHitSparks(sx, midY, 58, "#fef08a", 24, this.facing);
+            game.effects.addShake(bs.shake, 0.18);
+            if (game.audio && !game.onCover) game.audio.playSwing(true);
+          }
+          if (this.stateTimer >= bs.startup && this.stateTimer <= bs.activeEnd) {
+            const hb = this._buildWorldHitbox(bs.hitbox);
+            const landed = game.checkMeleeHit(this, opponent, hb, {
+              damage: bs.damage,
+              hitstun: bs.hitstun,
+              knockbackX: bs.knockbackX,
+              launchZ: bs.launchZ,
+              hitstop: bs.hitstop,
+              shake: bs.shake,
+              sweepGround: bs.sweepGround,
+              energyGain: this.burstSkill2EnergyGranted ? 0 : bs.energyGainOnHit,
+              sparkColor: "#fef08a",
+            });
+            if (landed) this.burstSkill2EnergyGranted = true;
           }
         } else {
-          this.vx *= 0.72;
-          this.vy *= 0.72;
-        }
+          // 磐岳常态二技能：幻化大刀向前突进斩击（蓄刃幻化 -> 高速突进拖刀斩 -> 终点大刀重劈）
+          if (this.stateTimer >= spec.dashStart && this.stateTimer <= spec.dashEnd) {
+            this.vx = this.facing * spec.dashSpeedX;
+            this.vy = (this.dashDirY || 0) * (spec.dashSpeedY || 165);
+            this.afterimageTimer -= dt;
+            if (this.afterimageTimer <= 0) {
+              this.afterimageTimer = 0.036;
+              game.effects.spawnAfterimage(this, spec.vfx.color);
+            }
+          } else {
+            this.vx *= 0.72;
+            this.vy *= 0.72;
+          }
 
-        if (this.stateTimer >= spec.hit1Start && this.stateTimer <= spec.hit1End) {
-          if (!this.vfxPlayed) {
-            this.vfxPlayed = true;
-            game.effects.spawnSlash(this.x + this.facing * 64, this.y, this.z + 52, this.facing, 108, spec.vfx.color, "slash");
-            game.effects.spawnRing(this.x + this.facing * 36, this.y, 18, 72, spec.vfx.trailColor, 0.4, 0.22);
-            if (game.audio && !game.onCover) game.audio.playSwing(true);
+          if (this.stateTimer >= spec.hit1Start && this.stateTimer <= spec.hit1End) {
+            if (!this.vfxPlayed) {
+              this.vfxPlayed = true;
+              game.effects.spawnSlash(this.x + this.facing * 64, this.y, this.z + 52, this.facing, 108, spec.vfx.color, "slash");
+              game.effects.spawnRing(this.x + this.facing * 36, this.y, 18, 72, spec.vfx.trailColor, 0.4, 0.22);
+              if (game.audio && !game.onCover) game.audio.playSwing(true);
+            }
+            const hb1 = this._buildWorldHitbox(spec.hitbox1);
+            const hit1 = game.checkMeleeHit(this, opponent, hb1, {
+              damage: spec.damage1,
+              hitstun: spec.hitstun,
+              knockbackX: spec.knockbackX1,
+              launchZ: spec.launchZ1,
+              hitstop: 0.048,
+              shake: 7.5,
+              sweepGround: spec.sweepGround,
+              energyGain: this.skillHitSteps.has("energy") ? 0 : spec.energyGainOnHit,
+              sparkColor: spec.vfx.color,
+            });
+            if (hit1) this.skillHitSteps.add("energy");
+          } else if (this.stateTimer >= spec.hit2Start && this.stateTimer <= spec.hit2End) {
+            if (!this.skillPhase2Done) {
+              this.skillPhase2Done = true;
+              this.currentHitTargets.clear();
+              const sx = this.x + this.facing * 92;
+              game.effects.spawnSlash(sx, this.y, this.z + 62, this.facing, 146, spec.vfx.trailColor, "heavySlash");
+              game.effects.spawnSlash(sx - this.facing * 18, this.y, this.z + 54, this.facing, 126, spec.vfx.color, "upperSlash");
+              game.effects.spawnRing(sx, this.y, 18, 124, spec.vfx.color, 0.44, 0.3);
+              game.effects.spawnImpactFlash(sx, this.y, this.z + 58, spec.vfx.trailColor, true);
+              game.effects.spawnHitSparks(sx, this.y, this.z + 54, spec.vfx.trailColor, 20, this.facing);
+              game.effects.addShake(spec.shake, 0.2);
+              if (game.audio && !game.onCover) game.audio.playSwing(true);
+            }
+            const hb2 = this._buildWorldHitbox(spec.hitbox2);
+            const hit2 = game.checkMeleeHit(this, opponent, hb2, {
+              damage: spec.damage2,
+              hitstun: spec.hitstun,
+              knockbackX: spec.knockbackX2,
+              launchZ: spec.launchZ2,
+              hitstop: spec.hitstop,
+              shake: spec.shake,
+              sweepGround: spec.sweepGround,
+              energyGain: this.skillHitSteps.has("energy") ? 0 : spec.energyGainOnHit,
+              sparkColor: spec.vfx.trailColor,
+            });
+            if (hit2) this.skillHitSteps.add("energy");
           }
-          const hb1 = this._buildWorldHitbox(spec.hitbox1);
-          const hit1 = game.checkMeleeHit(this, opponent, hb1, {
-            damage: spec.damage1,
-            hitstun: spec.hitstun,
-            knockbackX: spec.knockbackX1,
-            launchZ: spec.launchZ1,
-            hitstop: 0.048,
-            shake: 7.5,
-            sweepGround: spec.sweepGround,
-            energyGain: this.skillHitSteps.has("energy") ? 0 : spec.energyGainOnHit,
-            sparkColor: spec.vfx.color,
-          });
-          if (hit1) this.skillHitSteps.add("energy");
-        } else if (this.stateTimer >= spec.hit2Start && this.stateTimer <= spec.hit2End) {
-          if (!this.skillPhase2Done) {
-            this.skillPhase2Done = true;
-            this.currentHitTargets.clear();
-            const sx = this.x + this.facing * 92;
-            game.effects.spawnSlash(sx, this.y, this.z + 62, this.facing, 146, spec.vfx.trailColor, "heavySlash");
-            game.effects.spawnSlash(sx - this.facing * 18, this.y, this.z + 54, this.facing, 126, spec.vfx.color, "upperSlash");
-            game.effects.spawnRing(sx, this.y, 18, 124, spec.vfx.color, 0.44, 0.3);
-            game.effects.spawnImpactFlash(sx, this.y, this.z + 58, spec.vfx.trailColor, true);
-            game.effects.spawnHitSparks(sx, this.y, this.z + 54, spec.vfx.trailColor, 20, this.facing);
-            game.effects.addShake(spec.shake, 0.2);
-            if (game.audio && !game.onCover) game.audio.playSwing(true);
-          }
-          const hb2 = this._buildWorldHitbox(spec.hitbox2);
-          const hit2 = game.checkMeleeHit(this, opponent, hb2, {
-            damage: spec.damage2,
-            hitstun: spec.hitstun,
-            knockbackX: spec.knockbackX2,
-            launchZ: spec.launchZ2,
-            hitstop: spec.hitstop,
-            shake: spec.shake,
-            sweepGround: spec.sweepGround,
-            energyGain: this.skillHitSteps.has("energy") ? 0 : spec.energyGainOnHit,
-            sparkColor: spec.vfx.trailColor,
-          });
-          if (hit2) this.skillHitSteps.add("energy");
         }
       } else if (spec.type === "uppercut_rush") {
         // 磐岳二技能：钢铁升龙破（1段极速升龙挑飞 + 2段空中重劈砸地）
@@ -1396,6 +1499,7 @@
         }
         if (skillKey === "skill2") {
           this.skill2Enhanced = false;
+          this.skill2BurstActive = false;
           this.grabSuccess = false;
           this.grabTarget = null;
         }
@@ -1913,13 +2017,23 @@
       this.invulnTimer = Math.max(this.invulnTimer, 0.26);
       this.superArmorTimer = Math.max(this.superArmorTimer, this.stateDuration);
 
+      // 防反成功：立刻进入 5 秒「爆体真身」模式，全身金绿流光 + 手持大剑 + 背后金色武魂真身幻影，二技能变为跨 Y 轴斩击可用 3 次！
+      const burstDur = spec.burstDuration || 5.0;
+      this.burstModeTimer = burstDur;
+      this.burstModeMax = burstDur;
+      this.burstSkill2Charges = spec.burstSkill2Charges || 3;
+      this.burstSkill2Used = false;
+      this.burstSkill2EnergyGranted = false;
+      this.skill2Cd = 0;
+
       if (game) {
         game.hitstopTimer = Math.max(game.hitstopTimer, 0.085);
         game.effects.spawnImpactFlash(this.x + this.facing * 18, this.y, this.z + 52, "#fef08a", true);
-        game.effects.spawnRing(this.x, this.y, 28, 96, "#fef08a", 0.48, 0.28);
-        game.effects.spawnHitSparks(this.x + this.facing * 14, this.y, 50, "#4ade80", 16, this.facing);
-        game.effects.addShake(9, 0.16);
-        game.effects.spawnFloatingText(this.x, this.y, this.z + 34, "铁壁反击!", "#fef08a", 1.15);
+        game.effects.spawnRing(this.x, this.y, 28, 128, "#facc15", 0.48, 0.34);
+        game.effects.spawnRing(this.x, this.y, 44, 96, "#4ade80", 0.48, 0.28);
+        game.effects.spawnHitSparks(this.x + this.facing * 14, this.y, 50, "#fef08a", 22, this.facing);
+        game.effects.addShake(11, 0.2);
+        game.effects.spawnFloatingText(this.x, this.y, this.z + 36, "爆体真身·反击!", "#fef08a", 1.2);
         if (game.audio && !game.onCover) game.audio.playHit(true);
       }
     }
@@ -2006,6 +2120,7 @@
       this.skill1Enhanced = false;
       this.counterTriggered = false;
       this.skill2Enhanced = false;
+      this.skill2BurstActive = false;
       this.grabSuccess = false;
       this.grabTime = 0;
       this.grabTarget = null;
@@ -2206,11 +2321,17 @@
           return this._buildWorldHitbox(spec.counterHitbox);
         }
         if (spec.type === "greatblade_dash") {
-          if (this.stateTimer >= spec.hit1Start && this.stateTimer <= spec.hit1End) {
-            return this._buildWorldHitbox(spec.hitbox1);
-          }
-          if (this.stateTimer >= spec.hit2Start && this.stateTimer <= spec.hit2End) {
-            return this._buildWorldHitbox(spec.hitbox2);
+          if (this.skill2BurstActive && spec.burstSlash) {
+            if (this.stateTimer >= spec.burstSlash.startup && this.stateTimer <= spec.burstSlash.activeEnd) {
+              return this._buildWorldHitbox(spec.burstSlash.hitbox);
+            }
+          } else {
+            if (this.stateTimer >= spec.hit1Start && this.stateTimer <= spec.hit1End) {
+              return this._buildWorldHitbox(spec.hitbox1);
+            }
+            if (this.stateTimer >= spec.hit2Start && this.stateTimer <= spec.hit2End) {
+              return this._buildWorldHitbox(spec.hitbox2);
+            }
           }
         }
         if (
@@ -2263,6 +2384,9 @@
         mbT: Math.round(this.markedByShadowTimer * 100) / 100,
         sbs: this.activeBackSlash ? 1 : 0,
         ct: this.counterTriggered ? 1 : 0,
+        bmT: Math.round(this.burstModeTimer * 100) / 100,
+        bs2: this.burstSkill2Charges || 0,
+        s2b: this.skill2BurstActive ? 1 : 0,
       };
     }
 
@@ -2311,6 +2435,9 @@
       this.markedByShadowTimer = s.mbT || 0;
       this.activeBackSlash = s.sbs && this.config.shadowBackSlash ? this.config.shadowBackSlash : null;
       this.counterTriggered = !!s.ct;
+      this.burstModeTimer = s.bmT || 0;
+      this.burstSkill2Charges = typeof s.bs2 === "number" ? s.bs2 : 0;
+      this.skill2BurstActive = !!s.s2b;
     }
   }
 

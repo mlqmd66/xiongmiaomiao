@@ -253,12 +253,17 @@
       const hasEnhancedS1 = !!(fighter.config.skill1 && fighter.config.skill1.enhancedShortName);
       const hasEnhancedS2 = !!(fighter.config.skill2 && fighter.config.skill2.enhancedProjectile);
 
+      const burstS2Active =
+        fighter.burstModeTimer > 0 &&
+        fighter.burstSkill2Charges > 0 &&
+        !!(fighter.config.skill2 && fighter.config.skill2.burstSlash);
       this.dom.skill1Name.textContent =
         flameActive && hasEnhancedS1 ? fighter.config.skill1.enhancedShortName : fighter.config.skill1.shortName;
-      this.dom.skill2Name.textContent =
-        enhanceActive && hasEnhancedS2 && fighter.config.skill2.enhancedShortName
-          ? fighter.config.skill2.enhancedShortName
-          : fighter.config.skill2.shortName;
+      this.dom.skill2Name.textContent = burstS2Active
+        ? `${fighter.config.skill2.burstShortName || "跨Y巨斩"}×${fighter.burstSkill2Charges}`
+        : enhanceActive && hasEnhancedS2 && fighter.config.skill2.enhancedShortName
+        ? fighter.config.skill2.enhancedShortName
+        : fighter.config.skill2.shortName;
       this.dom.ultName.textContent =
         flameActive && fighter.config.ultimate.enhancedShortName
           ? fighter.config.ultimate.enhancedShortName
@@ -282,6 +287,7 @@
       }
       if (this.dom.btnSkill2) {
         this.dom.btnSkill2.classList.toggle("enhanced", enhanceActive && hasEnhancedS2 && fighter.skill2Cd <= 0);
+        this.dom.btnSkill2.classList.toggle("burst-enhanced", burstS2Active);
       }
       if (this.dom.itemName && fighter.itemSpec) {
         this.dom.itemName.textContent = fighter.itemSpec.shortName;
