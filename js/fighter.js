@@ -597,10 +597,10 @@
         }
       }
 
-      // 判定窗口：检测命中
+      // 判定窗口：检测命中（影牙被动仅由一/二技能与普攻飞盘飞行物命中触发，近身平A挥砍不触发）
       if (this.stateTimer >= step.startup && this.stateTimer <= step.activeEnd) {
         const hitbox = this._buildWorldHitbox(step.hitbox);
-        const landed = game.checkMeleeHit(this, opponent, hitbox, {
+        game.checkMeleeHit(this, opponent, hitbox, {
           damage: step.damage,
           hitstun: step.hitstun,
           knockbackX: step.knockbackX,
@@ -611,10 +611,6 @@
           energyGain: isFollowUp ? step.energyGainOnHit || 0 : 0,
           sparkColor: step.vfx.color,
         });
-        // 影牙专属：非背斩的普通攻击近身命中对手也挂上影标，下次按普攻可瞬移到背后斩击
-        if (landed && !isBackSlash && this.config.shadowBackSlash) {
-          this.applyShadowMark(opponent, game);
-        }
       }
 
       // 可取消窗口：接下一段普攻，或者用技能/大招取消普攻后摇（支持拉方向反向出招/拉扯）
@@ -1082,7 +1078,7 @@
             game.effects.spawnSlash(this.x - this.facing * 12, this.y, this.z + 46, -this.facing, 76, spec.vfx.trailColor, "upperSlash");
           }
           const hitbox = this._buildWorldHitbox(spec.hitbox);
-          game.checkMeleeHit(this, opponent, hitbox, {
+          const landed = game.checkMeleeHit(this, opponent, hitbox, {
             damage: spec.damage,
             hitstun: spec.hitstun,
             knockbackX: spec.knockbackX,
@@ -1093,6 +1089,15 @@
             energyGain: spec.energyGainOnHit,
             sparkColor: spec.vfx.color,
           });
+          if (landed && spec.appliesShadowMark && this.config.shadowBackSlash) {
+            this.applyShadowMark(opponent, game);
+          }
+        }
+        // 幻影闪袭命中挂标后，后摇可直接按普攻无缝接瞬移背后斩击
+        if (this.stateTimer >= spec.activeEnd && this.shadowMarkTimer > 0 && cmd && cmd.attack) {
+          cmd.consume("attack");
+          this._startNormalAttack(0, opponent, cmd, game);
+          return;
         }
       } else if (spec.type === "fan_projectiles") {
         // 影牙二技能：三向霓虹飞盘雨（3 枚 Y 轴扇形霓虹飞盘）
