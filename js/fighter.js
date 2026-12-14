@@ -172,9 +172,15 @@
     }
 
     isInvulnerable() {
+      const inOmniDash =
+        this.state === "skill1" &&
+        this.config.skill1 &&
+        this.config.skill1.type === "omni_dash_stance" &&
+        this.stateTimer <= (this.config.skill1.dashEnd || 0.17);
       return (
         this.invulnTimer > 0 ||
         this.isProtected ||
+        inOmniDash ||
         this.state === "ultimate" ||
         this.state === "wakeup" ||
         this.state === "dead"
