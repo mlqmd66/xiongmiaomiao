@@ -11,12 +11,12 @@
       this.moveX = 0;
       this.moveY = 0;
 
-      // 摇杆状态
+      // 摇杆状态（支持随手定位浮动摇杆，减少误触与反方向拉偏）
       this.joyPointerId = null;
       this.joyCenterX = 0;
       this.joyCenterY = 0;
-      this.joyMaxRadius = 46;
-      this.deadzone = 0.16;
+      this.joyMaxRadius = 48;
+      this.deadzone = 0.11;
 
       // 按键缓冲与持续按住状态
       this.heldButtons = new Set();
@@ -29,7 +29,7 @@
         pet: 0,
       };
       this.justPressedEscape = false;
-      this.bufferWindow = 0.16;
+      this.bufferWindow = 0.18;
       this.holdAttackRepeatTimer = 0;
 
       this.dom = {
@@ -59,8 +59,93 @@
         petCharges: document.getElementById("touchPetCharges"),
       };
 
+      this._bindMobileGuards();
       this._bindEvents();
       this.setEnabled(this.detectTouchDevice());
+    }
+
+    _isEditableTarget(target) {
+      if (!target || !target.tagName) return false;
+      const tag = target.tagName.toUpperCase();
+      return tag === "INPUT" || tag === "TEXTAREA" || target.isContentEditable;
+    }
+
+    _vibrate(ms = 8) {
+      try {
+        if (navigator && typeof navigator.vibrate === "function") {
+          navigator.vibrate(ms);
+        }
+      } catch (_) {}
+    }
+
+    /**
+     * 彻底禁用移动端误触：双击放大、双指缩放、长按选字/提取文字菜单、画布拖拽滚动
+     */
+    _bindMobileGuards() {
+      // 1. 禁用长按菜单与划词选中（保留联机房间号输入框可用）
+      document.addEventListener("contextmenu", (e) => {
+        if (!this._isEditableTarget(e.target)) {
+          e.preventDefault();
+        }
+      });
+      document.addEventListener("selectstart", (e) => {
+        if (!this._isEditableTarget(e.target)) {
+          e.preventDefault();
+        }
+      });
+      document.addEventListener("dblclick", (e) => {
+        if (!this._isEditableTarget(e.target)) {
+          e.preventDefault();
+        }
+      });
+
+      // 2. iOS Safari 禁用双指捏合缩放手势
+      const preventGesture = (e) => e.preventDefault();
+      document.addEventListener("gesturestart", preventGesture, { passive: false });
+      document.addEventListener("gesturechange", preventGesture, { passive: false });
+      document.addEventListener("gestureend", preventGesture, { passive: false });
+
+      // 3. 阻止游戏画布与触控区内的双击放大、双指页面缩放及意外文本选区
+      const canvas = document.getElementById("gameCanvas");
+      if (canvas) {
+        canvas.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });
+      }
+      let lastTouchEnd = 0;
+      document.addEventListener(
+        "touchstart",
+        (e) => {
+          if (this._isEditableTarget(e.target)) return;
+          // 清理浏览器残留的意外文字选区，彻底杜绝「提取文字」气泡
+          const sel = window.getSelection && window.getSelection();
+          if (sel && !sel.isCollapsed) {
+            try { sel.removeAllRanges(); } catch (_) {}
+          }
+          // 非触控按键区域的多指触摸阻止页面双指缩放
+          if (e.touches && e.touches.length > 1 && !(e.target && e.target.closest && e.target.closest("#mobileControls"))) {
+            e.preventDefault();
+          }
+        },
+        { passive: false }
+      );
+      document.addEventListener(
+        "touchend",
+        (e) => {
+          if (this._isEditableTarget(e.target)) return;
+          const now = Date.now();
+          const inControls = !!(e.target && e.target.closest && e.target.closest("#mobileControls, #gameCanvas"));
+          if (inControls && now - lastTouchEnd <= 320) {
+            e.preventDefault();
+          }
+          lastTouchEnd = now;
+        },
+        { passive: false }
+      );
+
+      // 切出后台或失焦时自动复位所有虚拟摇杆与按键，防止卡键
+      window.addEventListener("blur", () => this.resetState());
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) this.resetState();
+      });
     }
 
     detectTouchDevice() {
@@ -95,22 +180,51 @@
       }
       if (this.dom.joyBase) {
         this.dom.joyBase.classList.remove("dragging");
+        this.dom.joyBase.style.left = "";
+        this.dom.joyBase.style.bottom = "";
+      }
+      const btns = [
+        this.dom.btnAttack,
+        this.dom.btnSkill1,
+        this.dom.btnSkill2,
+        this.dom.btnUlt,
+        this.dom.btnEscape,
+        this.dom.btnItem,
+        this.dom.btnPet,
+      ];
+      for (const b of btns) {
+        if (b) b.classList.remove("pressed");
       }
     }
 
     _bindEvents() {
       const joyZone = this.dom.joyZone;
       if (joyZone) {
+        // 阻止国产/iOS 浏览器在摇杆区触发原生双指/长按文本提取
+        joyZone.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });
+        joyZone.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
+
         joyZone.addEventListener("pointerdown", (e) => {
           if (this.joyPointerId !== null) return;
           e.preventDefault();
-          joyZone.setPointerCapture(e.pointerId);
+          try { joyZone.setPointerCapture(e.pointerId); } catch (_) {}
           this.joyPointerId = e.pointerId;
-          const rect = this.dom.joyBase.getBoundingClientRect();
-          this.joyCenterX = rect.left + rect.width * 0.5;
-          this.joyCenterY = rect.top + rect.height * 0.5;
-          this.joyMaxRadius = Math.max(34, rect.width * 0.38);
-          this.dom.joyBase.classList.add("dragging");
+
+          // 随手定位浮动摇杆：按在左侧摇杆区任意位置，摇杆底座自动对齐到拇指落点
+          const zoneRect = joyZone.getBoundingClientRect();
+          const baseSize = this.dom.joyBase ? this.dom.joyBase.offsetWidth || 136 : 136;
+          const pad = baseSize * 0.42;
+          const relX = Math.max(pad, Math.min(zoneRect.width - pad, e.clientX - zoneRect.left));
+          const relY = Math.max(pad, Math.min(zoneRect.height - pad, e.clientY - zoneRect.top));
+
+          if (this.dom.joyBase) {
+            this.dom.joyBase.style.left = `${relX.toFixed(1)}px`;
+            this.dom.joyBase.style.bottom = `${(zoneRect.height - relY).toFixed(1)}px`;
+            this.dom.joyBase.classList.add("dragging");
+          }
+          this.joyCenterX = zoneRect.left + relX;
+          this.joyCenterY = zoneRect.top + relY;
+          this.joyMaxRadius = Math.max(36, baseSize * 0.38);
           this._updateJoystickFromPoint(e.clientX, e.clientY);
         });
 
@@ -125,11 +239,18 @@
           this.joyPointerId = null;
           this.moveX = 0;
           this.moveY = 0;
-          this.dom.joyKnob.style.transform = "translate(-50%, -50%)";
-          this.dom.joyBase.classList.remove("dragging");
+          if (this.dom.joyKnob) {
+            this.dom.joyKnob.style.transform = "translate(-50%, -50%)";
+          }
+          if (this.dom.joyBase) {
+            this.dom.joyBase.classList.remove("dragging");
+            this.dom.joyBase.style.left = "";
+            this.dom.joyBase.style.bottom = "";
+          }
         };
         joyZone.addEventListener("pointerup", endJoy);
         joyZone.addEventListener("pointercancel", endJoy);
+        joyZone.addEventListener("lostpointercapture", endJoy);
       }
 
       this._bindActionBtn(this.dom.btnAttack, "attack");
@@ -151,25 +272,37 @@
 
       const offsetX = Math.cos(angle) * clamped;
       const offsetY = Math.sin(angle) * clamped;
-      this.dom.joyKnob.style.transform = `translate(calc(-50% + ${offsetX.toFixed(1)}px), calc(-50% + ${offsetY.toFixed(1)}px))`;
+      if (this.dom.joyKnob) {
+        this.dom.joyKnob.style.transform = `translate(calc(-50% + ${offsetX.toFixed(1)}px), calc(-50% + ${offsetY.toFixed(1)}px))`;
+      }
 
       const ratio = clamped / maxR;
       if (ratio < this.deadzone) {
         this.moveX = 0;
         this.moveY = 0;
       } else {
-        this.moveX = Math.cos(angle) * ratio;
-        this.moveY = Math.sin(angle) * ratio;
+        // 拖到 76% 半径即满速响应，搓招与跨 Y 走位更跟手
+        const strength = Math.min(1, (ratio - this.deadzone) / (0.76 - this.deadzone));
+        this.moveX = Math.cos(angle) * strength;
+        this.moveY = Math.sin(angle) * strength;
       }
     }
 
     _bindActionBtn(el, action) {
       if (!el) return;
+      const activePointers = new Set();
+
+      // 阻止移动端长按按键文字触发「提取文字/复制」和连点触发「双击放大」
+      el.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });
+      el.addEventListener("contextmenu", (e) => e.preventDefault());
+
       el.addEventListener("pointerdown", (e) => {
         e.preventDefault();
-        el.setPointerCapture(e.pointerId);
+        try { el.setPointerCapture(e.pointerId); } catch (_) {}
+        activePointers.add(e.pointerId);
         el.classList.add("pressed");
         this.heldButtons.add(action);
+        this._vibrate(action === "ultimate" ? 16 : 8);
         if (action === "escape") {
           this.justPressedEscape = true;
         } else {
@@ -177,12 +310,16 @@
         }
       });
 
-      const release = () => {
-        el.classList.remove("pressed");
-        this.heldButtons.delete(action);
+      const release = (e) => {
+        activePointers.delete(e.pointerId);
+        if (activePointers.size === 0) {
+          el.classList.remove("pressed");
+          this.heldButtons.delete(action);
+        }
       };
       el.addEventListener("pointerup", release);
       el.addEventListener("pointercancel", release);
+      el.addEventListener("lostpointercapture", release);
     }
 
     update(dt) {
@@ -192,12 +329,12 @@
         }
       }
 
-      // 移动端按住普攻键可平滑连打 4 段普攻（街机连击手感）
+      // 移动端按住普攻键可平滑连打普攻（街机连击手感）
       if (this.heldButtons.has("attack")) {
         this.holdAttackRepeatTimer -= dt;
         if (this.holdAttackRepeatTimer <= 0) {
           this.bufferTimers.attack = this.bufferWindow;
-          this.holdAttackRepeatTimer = 0.14;
+          this.holdAttackRepeatTimer = 0.12;
         }
       } else {
         this.holdAttackRepeatTimer = 0;

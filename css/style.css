@@ -3,6 +3,25 @@
   margin: 0;
   padding: 0;
   user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+input,
+textarea {
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
+}
+
+html,
+body {
+  touch-action: manipulation;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
@@ -169,12 +188,16 @@ body {
     0 0 0 6px #593b3a,
     0 24px 60px rgba(0, 0, 0, 0.82);
   background: #140d1d;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 #gameCanvas {
   width: 100%;
   height: 100%;
   display: block;
+  touch-action: none;
 }
 
 /* 顶部战斗 HUD */
@@ -2065,6 +2088,9 @@ kbd {
   z-index: 15;
   pointer-events: none;
   display: none;
+  touch-action: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .mobile-controls.active {
@@ -2073,36 +2099,45 @@ kbd {
 
 .touch-joy-zone {
   position: absolute;
-  left: 10px;
-  bottom: 8px;
-  width: 210px;
-  height: 195px;
+  left: 0;
+  bottom: 0;
+  width: 44%;
+  max-width: 280px;
+  height: 58%;
+  max-height: 245px;
   pointer-events: auto;
   touch-action: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .touch-joy-base {
-  position: relative;
-  width: 138px;
-  height: 138px;
+  position: absolute;
+  left: 92px;
+  bottom: 84px;
+  width: 136px;
+  height: 136px;
+  transform: translate(-50%, 50%);
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(15, 23, 42, 0.28) 30%, rgba(15, 23, 42, 0.56) 100%);
-  border: 2px solid rgba(255, 255, 255, 0.28);
+  background: radial-gradient(circle, rgba(15, 23, 42, 0.24) 30%, rgba(15, 23, 42, 0.56) 100%);
+  border: 2px solid rgba(255, 255, 255, 0.32);
   box-shadow: inset 0 0 22px rgba(0, 0, 0, 0.45);
-  transition: border-color 0.15s ease;
+  transition: border-color 0.12s ease, opacity 0.15s ease;
+  pointer-events: none;
+  opacity: 0.78;
 }
 
 .touch-joy-base.dragging {
-  border-color: rgba(56, 189, 248, 0.8);
+  border-color: rgba(125, 211, 252, 0.92);
+  box-shadow: inset 0 0 24px rgba(56, 189, 248, 0.25), 0 0 18px rgba(56, 189, 248, 0.35);
+  opacity: 1;
 }
 
 .touch-joy-arrows .arr {
   position: absolute;
   font-size: 11px;
   color: rgba(255, 255, 255, 0.35);
+  pointer-events: none;
 }
 
 .touch-joy-arrows .arr.up { top: 8px; left: 50%; transform: translateX(-50%); }
@@ -2114,22 +2149,25 @@ kbd {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 56px;
-  height: 56px;
+  width: 58px;
+  height: 58px;
   border-radius: 50%;
   transform: translate(-50%, -50%);
-  background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.82), rgba(56, 189, 248, 0.72) 60%, rgba(29, 78, 216, 0.82));
-  border: 2px solid rgba(255, 255, 255, 0.85);
+  background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.88), rgba(56, 189, 248, 0.76) 60%, rgba(29, 78, 216, 0.86));
+  border: 2px solid rgba(255, 255, 255, 0.9);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  will-change: transform;
 }
 
 .touch-skill-pad {
   position: absolute;
-  right: 12px;
-  bottom: 10px;
-  width: 272px;
-  height: 332px;
+  right: 10px;
+  bottom: 8px;
+  width: 280px;
+  height: 336px;
   pointer-events: none;
+  touch-action: none;
 }
 
 .touch-btn {
@@ -2145,13 +2183,24 @@ kbd {
   overflow: hidden;
   cursor: pointer;
   box-shadow: 0 4px 0 #120918, inset 0 3px 0 rgba(255, 248, 220, 0.35), inset 0 -4px 0 rgba(0, 0, 0, 0.38);
-  transition: transform 0.08s ease, filter 0.1s ease;
+  transition: transform 0.06s ease, filter 0.08s ease;
   -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  will-change: transform;
 }
 
 .touch-btn.pressed {
-  transform: scale(0.9);
-  filter: brightness(1.22);
+  transform: scale(0.88);
+  filter: brightness(1.26);
+}
+
+.touch-btn .t-label,
+.touch-btn .t-subtag,
+.touch-btn .t-charges {
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .touch-btn .t-label {
@@ -2448,20 +2497,24 @@ kbd {
   }
 
   .touch-joy-zone {
-    width: 158px;
-    height: 148px;
-    left: 4px;
-    bottom: 4px;
+    width: 46%;
+    max-width: 220px;
+    height: 62%;
+    max-height: 185px;
+    left: 0;
+    bottom: 0;
   }
 
   .touch-joy-base {
+    left: 74px;
+    bottom: 68px;
     width: 112px;
     height: 112px;
   }
 
   .touch-joy-knob {
-    width: 44px;
-    height: 44px;
+    width: 46px;
+    height: 46px;
   }
 
   .touch-skill-pad {
