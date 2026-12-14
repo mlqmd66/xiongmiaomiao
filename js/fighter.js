@@ -89,6 +89,7 @@
       this.dashDirX = this.startFacing;
       this.dashDirY = 0;
       this.activeFollowUpAttack = null;
+      this.activeBackSlash = null;
       this.skill1Enhanced = false;
       this.skill2Enhanced = false;
 
@@ -103,6 +104,12 @@
       this.ultEnhanced = false;
       this.ultGrabbed = false;
       this.ultStage = 0;
+
+      // 影牙专属影标印记：技能或普攻飞行物命中后挂标，按普攻瞬移至背后斩击（算普通攻击）
+      this.shadowMarkTimer = 0;
+      this.shadowMarkMax = 1.8;
+      this.markedByShadowTimer = 0;
+      this.activeBackSlash = null;
 
       // 受击、保护与无敌/增益状态
       this.invulnTimer = 0;
@@ -184,6 +191,21 @@
     }
 
     /**
+     * 影牙专属：仅技能或普攻飞行物命中对手时挂上紫色影标，开启普攻背后瞬移斩窗口
+     */
+    applyShadowMark(target, game) {
+      if (!this.config.shadowBackSlash || !target || target.state === "dead") return;
+      const dur = this.config.shadowMarkDuration || 1.8;
+      this.shadowMarkTimer = dur;
+      this.shadowMarkMax = dur;
+      target.markedByShadowTimer = dur;
+      if (game && game.effects) {
+        game.effects.spawnRing(target.x, target.y, target.z + 44, 58, "#c084fc", 0.52, 0.28);
+        game.effects.spawnFloatingText(target.x, target.y, target.z + 32, "影标!", "#e879f9", 0.96);
+      }
+    }
+
+    /**
      * 每帧逻辑更新
      */
     update(dt, cmd, opponent, game) {
@@ -203,6 +225,12 @@
       if (this.speedBoostTimer > 0) this.speedBoostTimer = Math.max(0, this.speedBoostTimer - dt);
       if (this.skill1EnhanceTimer > 0 && this.state !== "skill1") {
         this.skill1EnhanceTimer = Math.max(0, this.skill1EnhanceTimer - dt);
+      }
+      if (this.shadowMarkTimer > 0) {
+        this.shadowMarkTimer = Math.max(0, this.shadowMarkTimer - dt);
+      }
+      if (this.markedByShadowTimer > 0) {
+        this.markedByShadowTimer = Math.max(0, this.markedByShadowTimer - dt);
       }
       if (this.flameBuffTimer > 0) {
         this.flameBuffTimer = Math.max(0, this.flameBuffTimer - dt);
@@ -370,7 +398,67 @@
     }
 
     _startNormalAttack(stepIndex, opponent, cmd, game) {
-      // 若处于一技能强化高亮窗口内（例如苍岚疾风步后 1 秒），点击普攻直接触发向人物方向突进斩！
+      // 1. 影牙专属：技能或普攻飞行物命中挂上影标后，按下普攻直接瞬移到对手背后斩击（算普通攻击！）
+      if (
+        this.shadowMarkTimer > 0 &&
+        this.config.shadowBackSlash &&
+        opponent &&
+        opponent.state !== "dead"
+      ) {
+        const bs = this.config.shadowBackSlash;
+        const oldX = this.x;
+        const oldY = this.y;
+        const arena = StreetArena.CONFIG.arena;
+
+        this.shadowMarkTimer = 0;
+        opponent.markedByShadowTimer = 0;
+        this.activeFollowUpAttack = null;
+        this.activeBackSlash = bs;
+
+        // 瞬移至对手正背后并朝向对手（严格钳制在场地边界内，不穿墙不卡边）
+        const behindOffset = -opponent.facing * 54;
+        let destX = opponent.x + behindOffset;
+        if (destX < arena.xMin || destX > arena.xMax) {
+          destX = Math.max(arena.xMin, Math.min(arena.xMax, opponent.x - opponent.facing * 24));
+        }
+        this.x = destX;
+        this.y = opponent.y;
+        this.z = Math.min(opponent.z, 24);
+        this.clampToArena();
+        this.facing = opponent.x >= this.x ? 1 : -1;
+        if (Math.abs(opponent.x - this.x) < 4) {
+          this.facing = opponent.facing;
+        }
+
+        // 算作普通攻击（state = "attack"，斩击后保留当前连段进度，可顺畅续接下一段普攻或技能）
+        this.state = "attack";
+        this.comboStep = Math.max(0, Math.min(stepIndex - 1, this.config.normalCombo.length - 2));
+        this.stateTimer = 0;
+        this.stateDuration = bs.duration;
+        this.currentHitTargets.clear();
+        this.vfxPlayed = false;
+        this.afterimageTimer = 0;
+        this.vx = this.facing * bs.moveX;
+        this.vy = 0;
+
+        if (game) {
+          game.effects.spawnSmoke(oldX, oldY, 0, 12);
+          game.effects.spawnSmoke(this.x, this.y, this.z, 12);
+          game.effects.spawnAfterimage(
+            { x: this.x, y: this.y, z: this.z, facing: this.facing },
+            bs.vfx.color,
+            { cloneSlash: true, fromX: oldX, fromY: oldY, weaponAngle: 0.25, life: 0.26 }
+          );
+          game.effects.spawnRing(this.x, this.y, this.z + 24, 64, bs.vfx.color, 0.45, 0.24);
+          game.effects.spawnFloatingText(this.x, this.y, this.z + 26, bs.name + "!", "#f3e8ff", 1.0);
+          if (game.audio && !game.onCover) {
+            game.audio.playSwing(true);
+          }
+        }
+        return;
+      }
+
+      // 2. 若处于一技能强化高亮窗口内（例如苍岚疾风步后 1 秒），点击普攻直接触发向人物方向突进斩！
       const followUp =
         stepIndex === 0 &&
         this.skill1EnhanceTimer > 0 &&
@@ -391,6 +479,7 @@
 
       if (followUp) {
         this.skill1EnhanceTimer = 0;
+        this.activeBackSlash = null;
         this.activeFollowUpAttack = followUp;
         this.stateDuration = followUp.duration;
         this.vx = this.facing * followUp.dashSpeedX;
@@ -413,6 +502,7 @@
       }
 
       this.activeFollowUpAttack = null;
+      this.activeBackSlash = null;
       const step = this.config.normalCombo[stepIndex];
       this.stateDuration = step.duration;
       this.vx = this.facing * step.moveX;
@@ -437,8 +527,9 @@
     }
 
     _updateNormalAttack(dt, cmd, opponent, game) {
-      const step = this.activeFollowUpAttack || this.config.normalCombo[this.comboStep];
+      const step = this.activeBackSlash || this.activeFollowUpAttack || this.config.normalCombo[this.comboStep];
       const isFollowUp = !!this.activeFollowUpAttack;
+      const isBackSlash = !!this.activeBackSlash;
 
       // 一技能派生「疾风突斩」：前段高速突进 + 末尾急停，伴随密集残影
       if (isFollowUp) {
@@ -466,15 +557,15 @@
           step.vfx.color,
           step.vfx.type
         );
-        if (isFollowUp) {
+        if (isFollowUp || isBackSlash) {
           game.effects.spawnSlash(
-            this.x + this.facing * 44,
+            this.x + this.facing * (isBackSlash ? 24 : 44),
             this.y,
             this.z + 48,
-            this.facing,
+            isBackSlash ? -this.facing : this.facing,
             step.vfx.radius * 0.78,
             step.vfx.accentColor || "#fff8e6",
-            "slash"
+            isBackSlash ? "upperSlash" : "slash"
           );
         }
         if (step.ringVfx) {
@@ -509,7 +600,7 @@
       // 判定窗口：检测命中
       if (this.stateTimer >= step.startup && this.stateTimer <= step.activeEnd) {
         const hitbox = this._buildWorldHitbox(step.hitbox);
-        game.checkMeleeHit(this, opponent, hitbox, {
+        const landed = game.checkMeleeHit(this, opponent, hitbox, {
           damage: step.damage,
           hitstun: step.hitstun,
           knockbackX: step.knockbackX,
@@ -520,6 +611,10 @@
           energyGain: isFollowUp ? step.energyGainOnHit || 0 : 0,
           sparkColor: step.vfx.color,
         });
+        // 影牙专属：非背斩的普通攻击近身命中对手也挂上影标，下次按普攻可瞬移到背后斩击
+        if (landed && !isBackSlash && this.config.shadowBackSlash) {
+          this.applyShadowMark(opponent, game);
+        }
       }
 
       // 可取消窗口：接下一段普攻，或者用技能/大招取消普攻后摇（支持拉方向反向出招/拉扯）
@@ -554,9 +649,10 @@
           this._startSkill("skill2", opponent, game, cmd);
           return;
         }
-        if (cmd.attack && this.comboStep < this.config.normalCombo.length - 1) {
+        if (cmd.attack && (this.comboStep < this.config.normalCombo.length - 1 || this.shadowMarkTimer > 0)) {
           cmd.consume("attack");
           this.activeFollowUpAttack = null;
+          this.activeBackSlash = null;
           this._startNormalAttack(this.comboStep + 1, opponent, cmd, game);
           return;
         }
@@ -564,6 +660,7 @@
 
       if (this.stateTimer >= this.stateDuration) {
         this.activeFollowUpAttack = null;
+        this.activeBackSlash = null;
         this.state = "idle";
         this.stateTimer = 0;
       }
@@ -578,6 +675,7 @@
       this.stateTimer = 0;
       this.stateDuration = spec.duration;
       this.activeFollowUpAttack = null;
+      this.activeBackSlash = null;
       this.currentHitTargets.clear();
       this.skillFired = false;
       this.skillPhase2Done = false;
@@ -1011,6 +1109,12 @@
           }
           game.effects.spawnRing(this.x + this.facing * 36, this.y, this.z + 44, 48, spec.projectile.color, 0.55, 0.18);
         }
+        // 影牙飞盘命中挂标后，允许在技能后摇直接按普攻瞬移背后斩击
+        if (this.skillFired && this.shadowMarkTimer > 0 && cmd && cmd.attack) {
+          cmd.consume("attack");
+          this._startNormalAttack(0, opponent, cmd, game);
+          return;
+        }
       } else if (spec.type === "leap_slam") {
         // 磐岳一技能：重装霸体裂地砸（腾空前跃 + 落地三连路面碎岩冲击波）
         if (this.stateTimer < spec.leapDuration) {
@@ -1127,6 +1231,12 @@
             game.effects.addShake(5.5, 0.14);
             if (game.audio && !game.onCover) game.audio.playSwing(true);
           }
+        }
+        // 影牙影刃命中挂标后，允许在技能后摇直接按普攻瞬移背后斩击
+        if (this.skillFired && this.shadowMarkTimer > 0 && cmd && cmd.attack) {
+          cmd.consume("attack");
+          this._startNormalAttack(0, opponent, cmd, game);
+          return;
         }
       } else if (spec.type === "aoe_burst") {
         if (this.stateTimer >= spec.startup && this.stateTimer <= spec.activeEnd) {
@@ -1624,6 +1734,8 @@
       game.effects.spawnEscapeDecoy(this.x, this.y, this.z);
 
       // 闪现至对手身后（若靠近墙边则闪现至对手前方，避免穿墙卡边）
+      this.markedByShadowTimer = 0;
+      if (opponent) opponent.shadowMarkTimer = 0;
       let targetX = opponent.x - opponent.facing * combat.escapeTeleportOffsetX;
       if (targetX < arena.xMin + 12 || targetX > arena.xMax - 12) {
         targetX = opponent.x + opponent.facing * combat.escapeTeleportOffsetX;
@@ -1721,6 +1833,7 @@
       }
 
       this.activeFollowUpAttack = null;
+      this.activeBackSlash = null;
       this.skill1Enhanced = false;
       this.skill2Enhanced = false;
       this.grabSuccess = false;
@@ -1907,7 +2020,7 @@
      */
     getDebugActiveHitbox() {
       if (this.state === "attack") {
-        const step = this.activeFollowUpAttack || this.config.normalCombo[this.comboStep];
+        const step = this.activeBackSlash || this.activeFollowUpAttack || this.config.normalCombo[this.comboStep];
         if (this.stateTimer >= step.startup && this.stateTimer <= step.activeEnd) {
           return this._buildWorldHitbox(step.hitbox);
         }
@@ -1959,6 +2072,9 @@
         fua: this.activeFollowUpAttack ? 1 : 0,
         fbT: Math.round(this.flameBuffTimer * 100) / 100,
         uSt: this.ultStage || 0,
+        smT: Math.round(this.shadowMarkTimer * 100) / 100,
+        mbT: Math.round(this.markedByShadowTimer * 100) / 100,
+        sbs: this.activeBackSlash ? 1 : 0,
       };
     }
 
@@ -2003,6 +2119,9 @@
           : null;
       this.flameBuffTimer = s.fbT || 0;
       this.ultStage = s.uSt || 0;
+      this.shadowMarkTimer = s.smT || 0;
+      this.markedByShadowTimer = s.mbT || 0;
+      this.activeBackSlash = s.sbs && this.config.shadowBackSlash ? this.config.shadowBackSlash : null;
     }
   }
 

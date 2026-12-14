@@ -624,7 +624,7 @@
         backArmY = -46 - wCos * 4;
         weaponAngle = -0.35 + wCycle * 0.22;
       } else if (fighter.state === "attack") {
-        const stepSpec = fighter.activeFollowUpAttack || fighter.config.normalCombo[fighter.comboStep] || {};
+        const stepSpec = fighter.activeBackSlash || fighter.activeFollowUpAttack || fighter.config.normalCombo[fighter.comboStep] || {};
         const inWindup = fighter.stateTimer < (stepSpec.startup || 0.06);
         const inActive = !inWindup && fighter.stateTimer <= (stepSpec.activeEnd || 0.16);
         const pose = stepSpec.animPose || (fighter.comboStep === 0 ? "jab" : fighter.comboStep === 1 ? "kick" : fighter.comboStep === 2 ? "uppercut" : "heavySmash");
@@ -1313,6 +1313,52 @@
         ctx.fillStyle = blinkOn ? "#facc15" : "#ef4444";
         ctx.fillRect(bx - barW * 0.5 + 1, by + 2, Math.round((barW - 2) * ratio), 4);
       }
+
+      // 影牙专属：可触发普攻瞬移背后斩击头顶像素提示条
+      if (fighter.shadowMarkTimer > 0) {
+        const ratio = Math.max(0, Math.min(1, fighter.shadowMarkTimer / (fighter.shadowMarkMax || 1.8)));
+        const bx = Math.round(screenX);
+        const by = Math.round(screenY - 122);
+        const barW = 80;
+        const blinkOn = Math.floor(fighter.animTime * 16) % 2 === 0;
+
+        ctx.fillStyle = "#120918";
+        ctx.fillRect(bx - barW * 0.5 - 3, by - 14, barW + 6, 22);
+        ctx.strokeStyle = blinkOn ? "#f3e8ff" : "#c084fc";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(bx - barW * 0.5 - 2, by - 13, barW + 4, 20);
+
+        ctx.font = '900 11px "Consolas", "Courier New", "Microsoft YaHei", monospace';
+        ctx.fillStyle = blinkOn ? "#f3e8ff" : "#d8b4fe";
+        ctx.fillText("普攻·背斩!", bx, by - 2);
+
+        ctx.fillStyle = "#241338";
+        ctx.fillRect(bx - barW * 0.5 + 1, by + 2, barW - 2, 4);
+        ctx.fillStyle = blinkOn ? "#f3e8ff" : "#a855f7";
+        ctx.fillRect(bx - barW * 0.5 + 1, by + 2, Math.round((barW - 2) * ratio), 4);
+      }
+
+      // 被影牙挂上影标的对手身上：绘制旋转紫色像素菱形「影标」准星
+      if (fighter.markedByShadowTimer > 0) {
+        const mx = Math.round(screenX);
+        const my = Math.round(screenY - 52);
+        const rot = this.envTime * 5.5;
+        ctx.save();
+        ctx.translate(mx, my);
+        ctx.rotate(rot);
+        ctx.strokeStyle = "#c084fc";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(-16, -16, 32, 32);
+        ctx.strokeStyle = "#f3e8ff";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(-10, -10, 20, 20);
+        ctx.fillStyle = "#e879f9";
+        ctx.fillRect(-3, -22, 6, 8);
+        ctx.fillRect(-3, 14, 6, 8);
+        ctx.fillRect(-22, -3, 8, 6);
+        ctx.fillRect(14, -3, 8, 6);
+        ctx.restore();
+      }
       ctx.restore();
 
       // 调试判定框层（按 H 开启：绿=受击框、红=攻击判定框）
@@ -1387,6 +1433,33 @@
           ctx.fillRect(21, -3, 4, 2.5);
           ctx.restore();
         }
+      } else if (proj.spec.style === "shadow_blade") {
+        // 影牙一技能：高速紫电追魂影刃（带尖锐刀身、暗紫残影尾焰与像素描边）
+        ctx.scale(proj.facing, 1);
+        // 紫色疾速尾流
+        ctx.fillStyle = "rgba(168, 85, 247, 0.45)";
+        ctx.fillRect(-58, -7, 46, 14);
+        ctx.fillStyle = "rgba(243, 232, 255, 0.72)";
+        ctx.fillRect(-44, -3, 36, 6);
+        // 暗影飞刃主体
+        ctx.fillStyle = "#160d1f";
+        ctx.beginPath();
+        ctx.moveTo(34, 0);
+        ctx.lineTo(-10, -14);
+        ctx.lineTo(-22, 0);
+        ctx.lineTo(-10, 14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = proj.spec.color;
+        ctx.beginPath();
+        ctx.moveTo(29, 0);
+        ctx.lineTo(-8, -10);
+        ctx.lineTo(-17, 0);
+        ctx.lineTo(-8, 10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = proj.spec.accentColor;
+        ctx.fillRect(-10, -3, 32, 6);
       } else if (proj.spec.style === "neon_disc") {
         // 街头霓虹光环飞盘渲染
         ctx.rotate(proj.age * 20 * proj.facing);

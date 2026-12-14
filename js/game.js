@@ -1315,6 +1315,9 @@
           if (landed) {
             proj.markHit(target);
             proj.owner.registerComboHit();
+            if (proj.spec.appliesShadowMark && proj.owner.applyShadowMark) {
+              proj.owner.applyShadowMark(target, this);
+            }
             if (proj.spec.pullStrength) {
               target.x += (proj.x - target.x) * proj.spec.pullStrength;
               target.y += (proj.y - target.y) * proj.spec.pullStrength;
@@ -1509,6 +1512,9 @@
           if (landed) {
             proj.markHit(target);
             proj.owner.registerComboHit();
+            if (proj.spec.appliesShadowMark && proj.owner.applyShadowMark) {
+              proj.owner.applyShadowMark(target, this);
+            }
             if (proj.energyGainOnHit > 0 && !proj.energyGroup.granted) {
               proj.energyGroup.granted = true;
               proj.owner.gainEnergy(proj.energyGainOnHit);
@@ -1718,18 +1724,26 @@
       this._setMask(d.skill1Mask, fighter.skill1Cd);
       this._setMask(d.skill2Mask, fighter.skill2Cd);
 
-      // 一技能 1 秒高亮窗口（苍岚）& 5 秒燃焰强化态（赤焰）：同步点亮 PC 端技能与大招强化提示
+      // 一技能 1 秒高亮窗口（苍岚）、5 秒燃焰强化态（赤焰）& 影标背后瞬移斩（影牙）
       const enhanceActive = fighter.skill1EnhanceTimer > 0;
       const flameActive = fighter.flameBuffTimer > 0;
+      const shadowMarkActive = fighter.shadowMarkTimer > 0 && !!fighter.config.shadowBackSlash;
       const hasFollowUp = !!(fighter.config.skill1 && fighter.config.skill1.followUpAttack);
       const hasEnhancedS1 = !!(fighter.config.skill1 && fighter.config.skill1.enhancedShortName);
       const hasEnhancedS2 = !!(fighter.config.skill2 && fighter.config.skill2.enhancedProjectile);
       if (d.attackSlot) {
         d.attackSlot.classList.toggle("enhanced", enhanceActive && hasFollowUp);
         d.attackSlot.classList.toggle("flame-enhanced", flameActive);
+        d.attackSlot.classList.toggle("shadow-enhanced", shadowMarkActive);
       }
       if (d.attackName) {
-        d.attackName.textContent = enhanceActive && hasFollowUp ? "突进斩!" : flameActive ? "速攻🔥" : "普攻";
+        d.attackName.textContent = shadowMarkActive
+          ? "背刺瞬斩!"
+          : enhanceActive && hasFollowUp
+          ? "突进斩!"
+          : flameActive
+          ? "速攻🔥"
+          : "普攻";
       }
       if (d.skill1Slot) {
         d.skill1Slot.classList.toggle("flame-enhanced", flameActive && hasEnhancedS1 && fighter.skill1Cd <= 0);

@@ -248,6 +248,7 @@
       if (!this.enabled || !fighter) return;
       const enhanceActive = fighter.skill1EnhanceTimer > 0;
       const flameActive = fighter.flameBuffTimer > 0;
+      const shadowMarkActive = fighter.shadowMarkTimer > 0 && !!fighter.config.shadowBackSlash;
       const hasFollowUp = !!(fighter.config.skill1 && fighter.config.skill1.followUpAttack);
       const hasEnhancedS1 = !!(fighter.config.skill1 && fighter.config.skill1.enhancedShortName);
       const hasEnhancedS2 = !!(fighter.config.skill2 && fighter.config.skill2.enhancedProjectile);
@@ -265,9 +266,16 @@
       if (this.dom.btnAttack) {
         this.dom.btnAttack.classList.toggle("enhanced", enhanceActive && hasFollowUp);
         this.dom.btnAttack.classList.toggle("flame-enhanced", flameActive);
+        this.dom.btnAttack.classList.toggle("shadow-enhanced", shadowMarkActive);
       }
       if (this.dom.attackLabel) {
-        this.dom.attackLabel.textContent = enhanceActive && hasFollowUp ? "突进斩!" : flameActive ? "速攻🔥" : "普攻";
+        this.dom.attackLabel.textContent = shadowMarkActive
+          ? "背刺瞬斩!"
+          : enhanceActive && hasFollowUp
+          ? "突进斩!"
+          : flameActive
+          ? "速攻🔥"
+          : "普攻";
       }
       if (this.dom.btnSkill1) {
         this.dom.btnSkill1.classList.toggle("flame-enhanced", flameActive && hasEnhancedS1 && fighter.skill1Cd <= 0);

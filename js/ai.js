@@ -55,14 +55,21 @@
 
       // 正在打普攻时自动连段或取消接技能
       if (self.state === "attack") {
-        const step = self.activeFollowUpAttack || self.config.normalCombo[self.comboStep];
+        const step = self.activeBackSlash || self.activeFollowUpAttack || self.config.normalCombo[self.comboStep];
         if (step && self.stateTimer >= step.cancelFrom && absX < 135 && absY < 48) {
           if (self.comboStep >= 2 && self.skill2Cd <= 0 && Math.random() < 0.45) {
             cmd.skill2 = true;
-          } else if (self.comboStep < self.config.normalCombo.length - 1) {
+          } else if (self.comboStep < self.config.normalCombo.length - 1 || self.shadowMarkTimer > 0) {
             cmd.attack = true;
           }
         }
+        return cmd;
+      }
+
+      // 影牙专属：技能或飞行物挂上影标后，果断按普攻瞬移到对手背后斩击！
+      if (self.shadowMarkTimer > 0 && self.config.shadowBackSlash && !target.isInvulnerable() && this.thinkTimer <= 0) {
+        cmd.attack = true;
+        this.thinkTimer = 0.22;
         return cmd;
       }
 
