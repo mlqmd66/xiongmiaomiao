@@ -712,6 +712,11 @@
         this.vx = 0;
         this.vy = 0;
         game.effects.spawnRing(this.x, this.y, 16, 72, spec.vfx.color, 0.44, 0.28);
+      } else if (spec.type === "greatblade_dash") {
+        // 磐岳二技能：凭空幻化巨型能量大刀，准备高速突进斩击
+        this.dashDirY = cmd ? Math.max(-1, Math.min(1, cmd.moveY || 0)) : 0;
+        game.effects.spawnRing(this.x + this.facing * 12, this.y, 44, 68, spec.vfx.trailColor, 0.44, 0.24);
+        game.effects.spawnHitSparks(this.x + this.facing * 18, this.y, 56, spec.vfx.color, 12, this.facing);
       } else if (spec.type === "grab_flame_combo") {
         this.grabSuccess = false;
         this.grabTime = 0;
@@ -1220,6 +1225,68 @@
               if (hit) this.skillHitSteps.add("energy");
             }
           }
+        }
+      } else if (spec.type === "greatblade_dash") {
+        // 磐岳二技能：幻化大刀向前突进斩击（蓄刃幻化 -> 高速突进拖刀斩 -> 终点大刀重劈）
+        if (this.stateTimer >= spec.dashStart && this.stateTimer <= spec.dashEnd) {
+          this.vx = this.facing * spec.dashSpeedX;
+          this.vy = (this.dashDirY || 0) * (spec.dashSpeedY || 165);
+          this.afterimageTimer -= dt;
+          if (this.afterimageTimer <= 0) {
+            this.afterimageTimer = 0.036;
+            game.effects.spawnAfterimage(this, spec.vfx.color);
+          }
+        } else {
+          this.vx *= 0.72;
+          this.vy *= 0.72;
+        }
+
+        if (this.stateTimer >= spec.hit1Start && this.stateTimer <= spec.hit1End) {
+          if (!this.vfxPlayed) {
+            this.vfxPlayed = true;
+            game.effects.spawnSlash(this.x + this.facing * 64, this.y, this.z + 52, this.facing, 108, spec.vfx.color, "slash");
+            game.effects.spawnRing(this.x + this.facing * 36, this.y, 18, 72, spec.vfx.trailColor, 0.4, 0.22);
+            if (game.audio && !game.onCover) game.audio.playSwing(true);
+          }
+          const hb1 = this._buildWorldHitbox(spec.hitbox1);
+          const hit1 = game.checkMeleeHit(this, opponent, hb1, {
+            damage: spec.damage1,
+            hitstun: spec.hitstun,
+            knockbackX: spec.knockbackX1,
+            launchZ: spec.launchZ1,
+            hitstop: 0.048,
+            shake: 7.5,
+            sweepGround: spec.sweepGround,
+            energyGain: this.skillHitSteps.has("energy") ? 0 : spec.energyGainOnHit,
+            sparkColor: spec.vfx.color,
+          });
+          if (hit1) this.skillHitSteps.add("energy");
+        } else if (this.stateTimer >= spec.hit2Start && this.stateTimer <= spec.hit2End) {
+          if (!this.skillPhase2Done) {
+            this.skillPhase2Done = true;
+            this.currentHitTargets.clear();
+            const sx = this.x + this.facing * 92;
+            game.effects.spawnSlash(sx, this.y, this.z + 62, this.facing, 146, spec.vfx.trailColor, "heavySlash");
+            game.effects.spawnSlash(sx - this.facing * 18, this.y, this.z + 54, this.facing, 126, spec.vfx.color, "upperSlash");
+            game.effects.spawnRing(sx, this.y, 18, 124, spec.vfx.color, 0.44, 0.3);
+            game.effects.spawnImpactFlash(sx, this.y, this.z + 58, spec.vfx.trailColor, true);
+            game.effects.spawnHitSparks(sx, this.y, this.z + 54, spec.vfx.trailColor, 20, this.facing);
+            game.effects.addShake(spec.shake, 0.2);
+            if (game.audio && !game.onCover) game.audio.playSwing(true);
+          }
+          const hb2 = this._buildWorldHitbox(spec.hitbox2);
+          const hit2 = game.checkMeleeHit(this, opponent, hb2, {
+            damage: spec.damage2,
+            hitstun: spec.hitstun,
+            knockbackX: spec.knockbackX2,
+            launchZ: spec.launchZ2,
+            hitstop: spec.hitstop,
+            shake: spec.shake,
+            sweepGround: spec.sweepGround,
+            energyGain: this.skillHitSteps.has("energy") ? 0 : spec.energyGainOnHit,
+            sparkColor: spec.vfx.trailColor,
+          });
+          if (hit2) this.skillHitSteps.add("energy");
         }
       } else if (spec.type === "uppercut_rush") {
         // 磐岳二技能：钢铁升龙破（1段极速升龙挑飞 + 2段空中重劈砸地）
@@ -2025,6 +2092,7 @@
         activeSkillSpec &&
         (activeSkillSpec.type === "dash_strike" ||
           activeSkillSpec.type === "multi_dash" ||
+          activeSkillSpec.type === "greatblade_dash" ||
           activeSkillSpec.type === "lightning_charge" ||
           activeSkillSpec.type === "leap_slam");
       if (this.state !== "move" && !isControlledDash) {
@@ -2136,6 +2204,14 @@
           this.stateTimer <= spec.counterActiveEnd
         ) {
           return this._buildWorldHitbox(spec.counterHitbox);
+        }
+        if (spec.type === "greatblade_dash") {
+          if (this.stateTimer >= spec.hit1Start && this.stateTimer <= spec.hit1End) {
+            return this._buildWorldHitbox(spec.hitbox1);
+          }
+          if (this.stateTimer >= spec.hit2Start && this.stateTimer <= spec.hit2End) {
+            return this._buildWorldHitbox(spec.hitbox2);
+          }
         }
         if (
           spec.hitbox &&

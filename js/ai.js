@@ -157,10 +157,15 @@
             return cmd;
           }
         }
-        // 中近距离：二技能控场/破霸抓取起手
+        // 中近距离：二技能控场/破霸抓取/幻刃突斩起手
         const isGrab = self.config.skill2 && self.config.skill2.type === "grab_flame_combo";
-        if (absX < (isGrab ? 260 : 170) && absY < 52 && self.skill2Cd <= 0 && Math.random() < (isGrab ? 0.55 : 0.45)) {
+        const isGreatblade = self.config.skill2 && self.config.skill2.type === "greatblade_dash";
+        const s2RangeX = isGreatblade ? 290 : isGrab ? 260 : 170;
+        if (absX < s2RangeX && absY < 54 && self.skill2Cd <= 0 && Math.random() < (isGrab || isGreatblade ? 0.55 : 0.45)) {
           cmd.moveX = dx >= 0 ? 1 : -1;
+          if (isGreatblade && absY > 14) {
+            cmd.moveY = dy > 0 ? 1 : -1;
+          }
           cmd.skill2 = true;
           this.thinkTimer = 0.42;
           return cmd;

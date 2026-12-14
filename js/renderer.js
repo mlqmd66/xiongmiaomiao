@@ -878,6 +878,49 @@
           frontLegY = inAir ? -16 : -4;
           backLegX = -16;
           weaponAngle = inAir ? -1.8 : 0.85;
+        } else if (spec.type === "greatblade_dash") {
+          // 磐岳二技能：幻化巨型大刀 -> 高速前冲拖刀斩 -> 终点大刀顺劈重斩
+          const t = fighter.stateTimer;
+          if (t < spec.dashStart) {
+            isWindupGlint = true;
+            torsoLean = -0.22;
+            bodyOffsetY = 5;
+            scaleX = 0.94;
+            scaleY = 1.06;
+            frontArmX = -10;
+            frontArmY = -74;
+            backArmX = 16;
+            backArmY = -56;
+            frontLegX = 14;
+            backLegX = -18;
+            weaponAngle = -2.25;
+          } else if (t < spec.hit2Start) {
+            const p1 = Math.max(0, Math.min(1, (t - spec.dashStart) / Math.max(0.01, spec.hit2Start - spec.dashStart)));
+            torsoLean = 0.42;
+            bodyOffsetY = 7;
+            scaleX = 1.18;
+            scaleY = 0.88;
+            frontArmX = 36;
+            frontArmY = -48;
+            backArmX = -22;
+            backArmY = -50;
+            frontLegX = 24;
+            backLegX = -24;
+            weaponAngle = -0.45 + p1 * 0.72;
+          } else {
+            const p2 = Math.max(0, Math.min(1, (t - spec.hit2Start) / 0.16));
+            torsoLean = 0.36;
+            bodyOffsetY = 5;
+            scaleX = 1.16;
+            scaleY = 0.9;
+            frontArmX = 40;
+            frontArmY = -46 + p2 * 8;
+            backArmX = -24;
+            backArmY = -50;
+            frontLegX = 24;
+            backLegX = -22;
+            weaponAngle = -1.15 + p2 * 1.65;
+          }
         } else if (spec.type === "uppercut_rush") {
           const inHit2 = fighter.stateTimer >= spec.hit2Start;
           torsoLean = inHit2 ? 0.28 : -0.14;
@@ -1212,6 +1255,107 @@
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
+      }
+      // 磐岳二技能：手中幻化出巨型翠绿耀金像素大刀（聚形 -> 突进挥斩 -> 消散）
+      if (
+        fighter.state === "skill2" &&
+        fighter.config.skill2 &&
+        fighter.config.skill2.type === "greatblade_dash"
+      ) {
+        const gSpec = fighter.config.skill2;
+        const gt = fighter.stateTimer;
+        const dur = gSpec.duration || 0.56;
+        const fadeIn = Math.min(1, gt / Math.max(0.01, gSpec.dashStart));
+        const fadeOut = gt > dur - 0.12 ? Math.max(0, (dur - gt) / 0.12) : 1;
+        const bladeAlpha = Math.max(0, Math.min(1, fadeIn * fadeOut));
+        const lenScale = gt < gSpec.dashStart ? 0.35 + 0.65 * fadeIn : gt >= gSpec.hit2Start && gt <= gSpec.hit2End ? 1.1 : 1.0;
+
+        ctx.save();
+        ctx.globalAlpha = bladeAlpha;
+        ctx.scale(lenScale, 1);
+
+        // 突进/劈斩期间的半透能量刀光残影尾迹
+        if (gt >= gSpec.hit1Start && gt <= gSpec.hit2End + 0.04) {
+          ctx.fillStyle = "rgba(74, 222, 128, 0.34)";
+          ctx.beginPath();
+          ctx.moveTo(8, -22);
+          ctx.lineTo(116, -28);
+          ctx.lineTo(126, -6);
+          ctx.lineTo(10, 4);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // 像素大刀深色硬轮廓（刀柄 + 护手 + 宽刃大刀身）
+        ctx.fillStyle = ink;
+        ctx.fillRect(-20, -5, 22, 10);
+        ctx.fillRect(-3, -17, 11, 34);
+        ctx.beginPath();
+        ctx.moveTo(6, -11);
+        ctx.lineTo(96, -15);
+        ctx.lineTo(124, -4);
+        ctx.lineTo(106, 15);
+        ctx.lineTo(6, 11);
+        ctx.closePath();
+        ctx.fill();
+
+        // 刀柄与金环刀首
+        ctx.fillStyle = "#1f2937";
+        ctx.fillRect(-16, -3, 14, 6);
+        ctx.fillStyle = "#facc15";
+        ctx.fillRect(-20, -4, 5, 8);
+
+        // 宽大像素护手
+        ctx.fillStyle = "#166534";
+        ctx.fillRect(-1, -15, 7, 30);
+        ctx.fillStyle = "#fef08a";
+        ctx.fillRect(1, -13, 3, 26);
+
+        // 宽阔翠绿能量刀身（经典大刀宽背弧刃造型）
+        ctx.fillStyle = "#15803d";
+        ctx.beginPath();
+        ctx.moveTo(8, -9);
+        ctx.lineTo(94, -12);
+        ctx.lineTo(119, -4);
+        ctx.lineTo(104, 12);
+        ctx.lineTo(8, 9);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = "#4ade80";
+        ctx.beginPath();
+        ctx.moveTo(10, -4);
+        ctx.lineTo(96, -7);
+        ctx.lineTo(116, -2);
+        ctx.lineTo(102, 10);
+        ctx.lineTo(10, 7);
+        ctx.closePath();
+        ctx.fill();
+
+        // 耀金亮白锋利刃口 + 刀身能量符文像素块
+        ctx.fillStyle = "#fef08a";
+        ctx.beginPath();
+        ctx.moveTo(12, 4);
+        ctx.lineTo(101, 6);
+        ctx.lineTo(116, -2);
+        ctx.lineTo(103, 10);
+        ctx.lineTo(12, 8);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = "#fffbeb";
+        ctx.fillRect(18, -6, 12, 3);
+        ctx.fillRect(42, -7, 14, 3);
+        ctx.fillRect(68, -8, 16, 3);
+
+        // 幻化能量溢出像素火花
+        const sparkOff = Math.sin(fighter.animTime * 28) * 3;
+        ctx.fillStyle = "#fef08a";
+        ctx.fillRect(30, -19 + sparkOff, 4, 4);
+        ctx.fillRect(76, 14 - sparkOff, 4, 4);
+        ctx.fillStyle = "#86efac";
+        ctx.fillRect(98, -18 - sparkOff, 5, 5);
+        ctx.restore();
       }
       // 技能前摇武器/拳头蓄力亮点（十字像素星芒）
       if (isWindupGlint) {
