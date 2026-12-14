@@ -157,10 +157,10 @@
             return cmd;
           }
         }
-        // 磐岳爆体真身期间：按目标方向跨 Y 轴瞬移位移后巨剑重斩（可用 3 次）
-        if (self.burstModeTimer > 0 && self.burstSkill2Charges > 0 && self.skill2Cd <= 0 && absX < 340 && Math.random() < 0.72) {
+        // 磐岳爆体期间：在约 1 个身位 Y 差内拉方向跨 Y 瞬移对准后沿 X 轴重斩（可用 3 次）
+        if (self.burstModeTimer > 0 && self.burstSkill2Charges > 0 && self.skill2Cd <= 0 && absX < 280 && absY < 72 && Math.random() < 0.72) {
           cmd.moveX = dx >= 0 ? 1 : -1;
-          if (absY > 12) {
+          if (absY > 16) {
             cmd.moveY = dy > 0 ? 1 : -1;
           }
           cmd.skill2 = true;
