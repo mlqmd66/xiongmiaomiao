@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="format-detection" content="telephone=no, email=no" />
+  <title>街头竞技场 - 1v1 2.5D 格斗对战</title>
+  <link rel="stylesheet" href="css/style.css?v=20261214" />
+</head>
+<body>
+  <div id="app">
+    <!-- 纯净主机级游戏主舞台（去除网页后台顶栏/底栏） -->
+    <main class="stage-wrapper">
+      <div class="stage-container menu-mode">
+        <canvas id="gameCanvas" width="1200" height="620"></canvas>
+
+        <!-- 浮动极简设置与全屏入口、联机徽章 -->
+        <div class="stage-floating-tools">
+          <span id="onlineBadge" class="online-badge hidden">房间 ---- · 0ms</span>
+          <button id="btnFullscreen" class="console-icon-btn" title="全屏切换" aria-label="全屏切换">⛶</button>
+          <button id="btnSettings" class="console-icon-btn" title="游戏设置 (Esc)" aria-label="游戏设置">⚙</button>
+        </div>
+
+        <!-- 顶部战斗 HUD（血条、能量豆、倒计时、脱身冷却） -->
+        <div class="hud-top">
+          <!-- 1P 状态 -->
+          <div class="fighter-hud p1">
+            <div class="portrait-box" id="p1Portrait">风</div>
+            <div class="bars-box">
+              <div class="name-row">
+                <span class="fighter-name" id="p1Name">疾风滑手 · 苍岚</span>
+                <span class="escape-cd-badge" id="p1EscapeBadge">脱身 就绪</span>
+              </div>
+              <div class="hp-bar-bg">
+                <div class="hp-bar-trail" id="p1HpTrail"></div>
+                <div class="hp-bar-fill" id="p1HpFill"></div>
+                <span class="hp-text" id="p1HpText">1000 / 1000</span>
+              </div>
+              <div class="energy-row">
+                <span class="energy-label">能量豆</span>
+                <div class="energy-orbs" id="p1EnergyOrbs">
+                  <span class="orb"></span>
+                  <span class="orb"></span>
+                  <span class="orb"></span>
+                </div>
+                <div class="combo-tag" id="p1Combo"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 中央倒计时 -->
+          <div class="timer-box">
+            <div class="round-label" id="modeLabel">1P VS AI</div>
+            <div class="timer-value" id="timerValue">60</div>
+          </div>
+
+          <!-- 2P 状态 -->
+          <div class="fighter-hud p2">
+            <div class="bars-box">
+              <div class="name-row">
+                <span class="escape-cd-badge" id="p2EscapeBadge">脱身 就绪</span>
+                <span class="fighter-name" id="p2Name">爆裂拳手 · 赤焰</span>
+              </div>
+              <div class="hp-bar-bg">
+                <div class="hp-bar-trail" id="p2HpTrail"></div>
+                <div class="hp-bar-fill" id="p2HpFill"></div>
+                <span class="hp-text" id="p2HpText">1000 / 1000</span>
+              </div>
+              <div class="energy-row">
+                <div class="combo-tag" id="p2Combo"></div>
+                <div class="energy-orbs" id="p2EnergyOrbs">
+                  <span class="orb"></span>
+                  <span class="orb"></span>
+                  <span class="orb"></span>
+                </div>
+                <span class="energy-label">能量豆</span>
+              </div>
+            </div>
+            <div class="portrait-box" id="p2Portrait">烈</div>
+          </div>
+        </div>
+
+        <!-- 底部技能盘 HUD（左右对称街机技能槽） -->
+        <div class="hud-bottom">
+          <!-- 1P 技能槽 -->
+          <div class="skill-dock p1">
+            <div class="skill-slot escape" id="p1EscapeSlot">
+              <div class="skill-key">K</div>
+              <div class="skill-name">脱身</div>
+              <div class="skill-cd-mask" id="p1EscapeMask"></div>
+            </div>
+            <div class="skill-slot item" id="p1ItemSlot">
+              <div class="skill-key">L</div>
+              <div class="skill-name" id="p1ItemName">雷塔</div>
+              <div class="skill-cd-mask" id="p1ItemMask"></div>
+            </div>
+            <div class="skill-slot pet" id="p1PetSlot">
+              <div class="skill-key">Space</div>
+              <div class="skill-name"><span class="sm-title" id="p1PetName">斗蛙</span><span id="p1PetCharges">3</span></div>
+              <div class="skill-cd-mask" id="p1PetMask"></div>
+            </div>
+            <div class="skill-slot attack" id="p1AttackSlot">
+              <div class="skill-key">J</div>
+              <div class="skill-name" id="p1AttackName">普攻</div>
+            </div>
+            <div class="skill-slot" id="p1Skill1Slot">
+              <div class="skill-key">U</div>
+              <div class="skill-name" id="p1Skill1Name">一技能</div>
+              <div class="skill-cd-mask" id="p1Skill1Mask"></div>
+            </div>
+            <div class="skill-slot" id="p1Skill2Slot">
+              <div class="skill-key">I</div>
+              <div class="skill-name" id="p1Skill2Name">二技能</div>
+              <div class="skill-cd-mask" id="p1Skill2Mask"></div>
+            </div>
+            <div class="skill-slot ult" id="p1UltSlot">
+              <div class="skill-key">O</div>
+              <div class="skill-name" id="p1UltName">大招</div>
+              <div class="skill-cd-mask" id="p1UltMask"></div>
+            </div>
+          </div>
+
+          <!-- 2P 技能槽 -->
+          <div class="skill-dock p2">
+            <div class="skill-slot ult" id="p2UltSlot">
+              <div class="skill-key">.</div>
+              <div class="skill-name" id="p2UltName">大招</div>
+              <div class="skill-cd-mask" id="p2UltMask"></div>
+            </div>
+            <div class="skill-slot" id="p2Skill2Slot">
+              <div class="skill-key">,</div>
+              <div class="skill-name" id="p2Skill2Name">二技能</div>
+              <div class="skill-cd-mask" id="p2Skill2Mask"></div>
+            </div>
+            <div class="skill-slot" id="p2Skill1Slot">
+              <div class="skill-key">M</div>
+              <div class="skill-name" id="p2Skill1Name">一技能</div>
+              <div class="skill-cd-mask" id="p2Skill1Mask"></div>
+            </div>
+            <div class="skill-slot attack" id="p2AttackSlot">
+              <div class="skill-key">N</div>
+              <div class="skill-name" id="p2AttackName">普攻</div>
+            </div>
+            <div class="skill-slot pet" id="p2PetSlot">
+              <div class="skill-key">Num0</div>
+              <div class="skill-name"><span class="sm-title" id="p2PetName">斗蛙</span><span id="p2PetCharges">3</span></div>
+              <div class="skill-cd-mask" id="p2PetMask"></div>
+            </div>
+            <div class="skill-slot item" id="p2ItemSlot">
+              <div class="skill-key">Num3</div>
+              <div class="skill-name" id="p2ItemName">雷塔</div>
+              <div class="skill-cd-mask" id="p2ItemMask"></div>
+            </div>
+            <div class="skill-slot escape" id="p2EscapeSlot">
+              <div class="skill-key">/</div>
+              <div class="skill-name">脱身</div>
+              <div class="skill-cd-mask" id="p2EscapeMask"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 主机风格实时动态封面菜单（直接透出底层 60FPS 街头竞技场实时 AI 演示对战） -->
+        <div class="cover-screen" id="coverScreen">
+          <div class="cover-vignette"></div>
+
+          <div class="cover-top-strip">
+            <span class="cover-pill"><span class="live-dot"></span>ARCADE '96 · 古早像素老街实景</span>
+            <div class="cover-versus-tags">
+              <span class="vs-chip p1">16-BIT 实时演武</span>
+            </div>
+          </div>
+
+          <div class="cover-console-layout">
+            <div class="cover-title-block">
+              <div class="cover-kicker">RETRO PIXEL STREET FIGHTER '96</div>
+              <div class="cover-title-wrap">
+                <span class="cover-seal">斗</span>
+                <h2 class="cover-title" data-text="街头竞技场">街头竞技场</h2>
+              </div>
+              <div class="cover-features">
+                <span>2.5D 三身位博弈</span>
+                <span>4 斗士 8 差异技能</span>
+                <span>道具 + 3 顺序宠物</span>
+                <span>3 能量豆极限反打</span>
+              </div>
+            </div>
+
+            <nav class="cover-menu-list" id="coverMenuList" aria-label="主菜单">
+              <button type="button" class="cover-btn primary focused" data-start-mode="ai" data-menu-idx="0">
+                <span class="menu-cursor">▸</span>
+                <span class="menu-text">
+                  <span class="btn-main">开始决斗</span>
+                  <span class="btn-sub">SINGLE DUEL · 1P VS AI</span>
+                </span>
+              </button>
+              <button type="button" class="cover-btn online" id="btnCoverOnline" data-menu-idx="1">
+                <span class="menu-cursor">▸</span>
+                <span class="menu-text">
+                  <span class="btn-main">联机对战</span>
+                  <span class="btn-sub">ONLINE 1V1 · 房间号 / 匹配</span>
+                </span>
+              </button>
+              <button type="button" class="cover-btn secondary" data-start-mode="pvp" data-menu-idx="2">
+                <span class="menu-cursor">▸</span>
+                <span class="menu-text">
+                  <span class="btn-main">双人同屏</span>
+                  <span class="btn-sub">LOCAL VERSUS · 1P VS 2P</span>
+                </span>
+              </button>
+              <button type="button" class="cover-btn ghost" data-start-mode="training" data-menu-idx="3">
+                <span class="menu-cursor">▸</span>
+                <span class="menu-text">
+                  <span class="btn-main">训练场</span>
+                  <span class="btn-sub">TRAINING · 满豆连招试招</span>
+                </span>
+              </button>
+            </nav>
+          </div>
+
+          <div class="cover-bottom-bar">
+            <span class="cover-hint">键盘 <kbd>↑</kbd><kbd>↓</kbd> 选择 · <kbd>Enter</kbd> 确认 · 手机点击直接开战</span>
+            <span class="cover-audio-hint" id="coverAudioTip">🔊 复古街机手感与动态音效已启用</span>
+          </div>
+        </div>
+
+        <!-- 统一备战界面：人物高清特写 + 选斗士 / 选道具 / 选宠物 同屏切换 -->
+        <div class="char-select-screen hidden" id="charSelectScreen">
+          <!-- 全屏人物大特写背景层 -->
+          <div class="cs-hero-backdrop">
+            <img id="csHeroPortrait" class="cs-hero-img" src="assets/char_wind_blade.png" alt="角色特写" />
+            <div class="cs-hero-vignette"></div>
+            <div class="cs-hero-watermark" id="csHeroWatermark">风</div>
+          </div>
+
+          <!-- 顶部栏：模式 + 双人盲选切槽 + 三大备战页签（选斗士 / 选道具 / 选宠物） -->
+          <div class="cs-header">
+            <div class="cs-title-group">
+              <span class="cs-mode-pill" id="csModePill">1P VS AI · 备战</span>
+              <div class="cs-slot-tabs" id="csSlotTabs">
+                <button type="button" class="cs-tab active" data-cs-slot="p1">1P 盲选</button>
+                <button type="button" class="cs-tab" data-cs-slot="p2">2P 盲选</button>
+              </div>
+            </div>
+
+            <div class="cs-prep-tabs" id="csPrepTabs">
+              <button type="button" class="prep-tab active" data-prep-tab="char">1. 选斗士</button>
+              <button type="button" class="prep-tab" data-prep-tab="item">2. 选道具</button>
+              <button type="button" class="prep-tab" data-prep-tab="pet">3. 选宠物 ×3</button>
+            </div>
+          </div>
+
+          <!-- 中部人物特写展示区（左侧留白完整展示人物立绘特写，右侧展示情报与当前搭配） -->
+          <div class="cs-hero-stage">
+            <div class="cs-hero-spacer"></div>
+            <div class="cs-hero-info">
+              <div class="cs-hero-badge-row">
+                <span class="cs-self-pill" id="csSelfPill">1P 出战斗士</span>
+                <span class="cs-vs-mystery">VS 神秘对手 (?)</span>
+              </div>
+              <div class="cs-hero-name-row">
+                <div class="cs-emblem" id="csHeroBadge">风</div>
+                <div>
+                  <h3 class="cs-hero-name" id="csHeroName">疾风滑手 · 苍岚</h3>
+                  <div class="cs-tagline" id="csHeroTag">街区速攻 · 音速二连斩</div>
+                </div>
+              </div>
+              <div class="cs-stats" id="csHeroStats"></div>
+              <div class="cs-skills" id="csHeroSkills"></div>
+              <div class="cs-loadout-strip" id="csLoadoutStrip"></div>
+            </div>
+          </div>
+
+          <!-- 底部同屏切换选区（斗士 / 道具 / 顺序宠物） -->
+          <div class="cs-bottom-dock">
+            <div class="prep-pane" id="prepPaneChar">
+              <div class="cs-roster-grid" id="charRosterGrid"></div>
+            </div>
+
+            <div class="prep-pane hidden" id="prepPaneItem">
+              <div class="lo-card-grid" id="itemOptionGrid"></div>
+            </div>
+
+            <div class="prep-pane hidden" id="prepPanePet">
+              <div class="lo-pet-bar">
+                <span class="lo-badge pet-b">出战顺序</span>
+                <div class="lo-order-slots" id="petOrderSlots"></div>
+              </div>
+              <div class="lo-card-grid four-cols" id="petOptionGrid"></div>
+            </div>
+
+            <div class="cs-footer">
+              <button type="button" class="btn-overlay" id="btnCsBack">返回封面</button>
+              <button type="button" class="btn-overlay" id="btnCsRandom">随机搭配</button>
+              <button type="button" class="btn-overlay primary cs-confirm-btn" id="btnCsConfirm">确认出战 · 3秒开打</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 移动端虚拟摇杆 + 街机扇形技能轮盘 -->
+        <div class="mobile-controls" id="mobileControls">
+          <div class="touch-joy-zone" id="touchJoyZone">
+            <div class="touch-joy-base" id="touchJoyBase">
+              <div class="touch-joy-arrows">
+                <span class="arr up">▲</span>
+                <span class="arr down">▼</span>
+                <span class="arr left">◀</span>
+                <span class="arr right">▶</span>
+              </div>
+              <div class="touch-joy-knob" id="touchJoyKnob"></div>
+            </div>
+          </div>
+
+          <div class="touch-skill-pad">
+            <!-- 外弧：脱身(一技能左侧) -> 道具 -> 宠物 -->
+            <button type="button" class="touch-btn escape" id="touchBtnEscape">
+              <span class="t-label">脱身</span>
+              <span class="t-mask" id="touchEscapeMask"></span>
+            </button>
+            <button type="button" class="touch-btn item" id="touchBtnItem">
+              <span class="t-label">道具</span>
+              <span class="t-subtag" id="touchItemName">雷塔</span>
+              <span class="t-mask" id="touchItemMask"></span>
+            </button>
+            <button type="button" class="touch-btn pet" id="touchBtnPet">
+              <span class="t-label" id="touchPetName">斗蛙</span>
+              <span class="t-charges" id="touchPetCharges">×3</span>
+              <span class="t-mask" id="touchPetMask"></span>
+            </button>
+
+            <!-- 内弧：一技能 -> 二技能 -> 大招 + 右下普攻大键 -->
+            <button type="button" class="touch-btn ult" id="touchBtnUlt">
+              <span class="t-label" id="touchUltName">大招</span>
+              <span class="t-mask" id="touchUltMask"></span>
+            </button>
+            <button type="button" class="touch-btn skill2" id="touchBtnSkill2">
+              <span class="t-label" id="touchSkill2Name">二技能</span>
+              <span class="t-mask" id="touchSkill2Mask"></span>
+            </button>
+            <button type="button" class="touch-btn skill1" id="touchBtnSkill1">
+              <span class="t-label" id="touchSkill1Name">一技能</span>
+              <span class="t-mask" id="touchSkill1Mask"></span>
+            </button>
+            <button type="button" class="touch-btn attack" id="touchBtnAttack">
+              <span class="t-label">普攻</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 联机对战大厅弹窗 -->
+        <div class="overlay hidden" id="onlineModal">
+          <div class="overlay-card online-card">
+            <div class="overlay-subtitle">ONLINE 1V1 LOBBY</div>
+            <h2 class="online-title">联机决斗大厅</h2>
+
+            <div class="online-field">
+              <label for="serverUrlInput">联机服务器地址 (WebSocket)</label>
+              <input id="serverUrlInput" type="text" placeholder="ws://192.168.1.10:3000" />
+            </div>
+
+            <div id="onlineLobbyActions" class="online-lobby-actions">
+              <div class="online-btn-row">
+                <button id="btnQuickMatch" class="btn-overlay primary">快速匹配</button>
+                <button id="btnCreateRoom" class="btn-overlay secondary">创建房间</button>
+              </div>
+              <div class="online-join-row">
+                <input id="roomCodeInput" type="text" maxlength="6" placeholder="输入 4 位房间号" />
+                <button id="btnJoinRoom" class="btn-overlay">加入房间</button>
+              </div>
+            </div>
+
+            <div id="onlineWaitingBox" class="online-waiting hidden">
+              <div class="waiting-label">房间号（发给好友或另一台手机输入）</div>
+              <div class="room-code-display" id="roomCodeDisplay">----</div>
+              <div class="waiting-tip">等待 2P 对手加入中...</div>
+              <button id="btnCancelRoom" class="btn-overlay">取消等待</button>
+            </div>
+
+            <div id="onlineStatusMsg" class="online-status">提示：运行 node server.js 后，手机与电脑连同一 Wi-Fi 打开局域网地址即可联机</div>
+
+            <div class="overlay-actions">
+              <button id="btnCloseOnline" class="btn-overlay">关闭</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 游戏设置弹窗（统一收纳模式切换、操控开关与对局操作） -->
+        <div class="overlay hidden" id="settingsModal">
+          <div class="overlay-card settings-card">
+            <div class="overlay-subtitle">GAME SETTINGS</div>
+            <h2 class="settings-title">游戏设置</h2>
+
+            <div class="settings-group">
+              <label class="settings-label" for="modeSelect">对战模式</label>
+              <select id="modeSelect" class="settings-select" title="选择对战模式">
+                <option value="ai">单人对战 (1P vs AI)</option>
+                <option value="pvp">双人同屏 (1P vs 2P)</option>
+                <option value="training">训练场 (满豆 / 快速CD / 练连招)</option>
+              </select>
+            </div>
+
+            <div class="settings-group">
+              <div class="settings-label">显示、触控与音效</div>
+              <div class="settings-grid-3">
+                <button id="btnToggleAudio" class="btn-tool settings-btn active" title="开关界面与战斗音效">音效: 开</button>
+                <button id="btnToggleTouch" class="btn-tool settings-btn" title="手机触控虚拟摇杆与按键">触控: 关</button>
+                <button id="btnToggleHitbox" class="btn-tool settings-btn" title="快捷键 H">判定框: 关</button>
+              </div>
+            </div>
+
+            <div class="settings-group">
+              <div class="settings-label">对局与备战</div>
+              <div class="settings-grid-2">
+                <button id="btnOnlineLobby" class="btn-tool online-btn settings-btn">联机对战大厅</button>
+                <button id="btnCharSelect" class="btn-tool settings-btn">换斗士 / 道具 / 宠物</button>
+                <button id="btnRestart" class="btn-tool settings-btn">重新开局 (R)</button>
+                <button id="btnPause" class="btn-tool settings-btn">暂停 (P)</button>
+                <button id="btnBackToCover" class="btn-tool settings-btn settings-span-2">返回主菜单</button>
+              </div>
+            </div>
+
+            <div class="settings-keyguide">
+              <div><strong>1P</strong>：<kbd>WASD</kbd> 移 · <kbd>J</kbd> 普攻 · <kbd>U</kbd>/<kbd>I</kbd> 技能 · <kbd>O</kbd> 大招 · <kbd>K</kbd> 脱身 · <kbd>L</kbd> 道具 · <kbd>Space</kbd> 宠物</div>
+              <div><strong>2P</strong>：<kbd>↑↓←→</kbd> 移 · <kbd>N</kbd> 普攻 · <kbd>M</kbd>/<kbd>,</kbd> 技能 · <kbd>.</kbd> 大招 · <kbd>/</kbd> 脱身 · <kbd>'</kbd> 道具 · <kbd>RShift</kbd> 宠物</div>
+            </div>
+
+            <div class="overlay-actions">
+              <button id="btnCloseSettings" class="btn-overlay primary">完成</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 胜负/暂停覆盖层 -->
+        <div class="overlay hidden" id="gameOverlay">
+          <div class="overlay-card">
+            <div class="overlay-subtitle" id="overlaySubtitle">ARENA RESULT</div>
+            <h2 id="overlayTitle">K.O.</h2>
+            <p id="overlayDesc">疾风滑手 · 苍岚 获胜！</p>
+            <div class="overlay-actions">
+              <button id="btnOverlayResume" class="btn-overlay hidden">继续战斗</button>
+              <button id="btnOverlayRestart" class="btn-overlay primary">再来一局 (R)</button>
+              <button id="btnOverlayCharSelect" class="btn-overlay">换角色</button>
+              <button id="btnOverlayCover" class="btn-overlay">返回封面</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- 模块按依赖顺序加载，直接双击 index.html 也能本地运行 -->
+  <script src="js/config.js?v=20261214"></script>
+  <script src="js/audio.js?v=20261214"></script>
+  <script src="js/characters.js?v=20261214"></script>
+  <script src="js/input.js?v=20261214"></script>
+  <script src="js/touch.js?v=20261214"></script>
+  <script src="js/net.js?v=20261214"></script>
+  <script src="js/effects.js?v=20261214"></script>
+  <script src="js/projectile.js?v=20261214"></script>
+  <script src="js/fighter.js?v=20261214"></script>
+  <script src="js/ai.js?v=20261214"></script>
+  <script src="js/renderer.js?v=20261214"></script>
+  <script src="js/game.js?v=20261214"></script>
+</body>
+</html>

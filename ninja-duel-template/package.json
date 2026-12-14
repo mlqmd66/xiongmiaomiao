@@ -1,0 +1,12 @@
+{
+  "name": "street-arena-brawl",
+  "version": "1.0.0",
+  "description": "街头竞技场 - 原创 1v1 2.5D 格斗对战游戏（含手机触控与 WebSocket 联机）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
