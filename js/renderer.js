@@ -81,8 +81,9 @@
       // 背景与古早 90s 街机老街地板（3 身位 Y 轴）
       this._drawArenaBackground(ctx, game, worldW, worldH);
 
-      // 地面光环与残影
+      // 地面光环、碎地裂隙与残影
       this._drawGroundRings(ctx, game.effects.rings);
+      this._drawGroundCracks(ctx, game.effects.groundCracks);
       this._drawAfterimages(ctx, game.effects.afterimages);
 
       // 收集并按 Y 纵深排序渲染实体（斗士 + 飞行道具 + 脱身警示桶 + 宠物 + 岩柱）
@@ -108,9 +109,10 @@
         item.draw();
       }
 
-      // 落雷、斩击弧光、命中爆裂星光、粒子、暖光微尘与伤害飘字
+      // 落雷、斩击弧光、巨型火拳、命中爆裂星光、粒子、暖光微尘与伤害飘字
       this._drawLightningBolts(ctx, game.effects.bolts);
       this._drawSlashes(ctx, game.effects.slashes);
+      this._drawGiantFists(ctx, game.effects.giantFists);
       this._drawImpactFlashes(ctx, game.effects.impactFlashes);
       this._drawParticles(ctx, game.effects.particles);
       this._drawAmbientForeground(ctx, worldW, worldH);
@@ -756,7 +758,57 @@
         const inWindup = fighter.stateTimer < startup;
         isWindupGlint = inWindup;
 
-        if (spec.type === "omni_dash_stance") {
+        if (spec.type === "ground_shatter_punch") {
+          // 赤焰一技能：高举火拳蓄力 -> 猛砸前方地面轰碎路面
+          const st = fighter.skill1Enhanced ? spec.enhancedStartup : spec.startup;
+          const wind = fighter.stateTimer < st;
+          isWindupGlint = wind;
+          torsoLean = wind ? -0.24 : 0.42;
+          bodyOffsetY = wind ? -6 : 10;
+          scaleX = wind ? 0.94 : 1.22;
+          scaleY = wind ? 1.1 : 0.82;
+          frontArmX = wind ? 8 : 38;
+          frontArmY = wind ? -94 : -14;
+          backArmX = wind ? -14 : -18;
+          backArmY = wind ? -72 : -54;
+          frontLegX = 22;
+          backLegX = -20;
+          weaponAngle = wind ? -1.8 : 1.05;
+        } else if (spec.type === "grab_flame_combo") {
+          // 赤焰二技能：前冲抓取 -> 燃焰连续三记爆燃重拳
+          if (!fighter.grabSuccess) {
+            torsoLean = 0.34;
+            bodyOffsetY = 4;
+            frontArmX = 36; frontArmY = -56;
+            backArmX = 24; backArmY = -48;
+            frontLegX = 20; backLegX = -20;
+            weaponAngle = 0.05;
+          } else {
+            const p3Time = spec.punches[2].time;
+            const p2Time = spec.punches[1].time;
+            if (fighter.stateTimer >= p3Time) {
+              // 第3拳：爆炎升龙重拳
+              torsoLean = -0.14;
+              bodyOffsetY = -8;
+              scaleX = 0.92; scaleY = 1.16;
+              frontArmX = 34; frontArmY = -88;
+              backArmX = -16; backArmY = -44;
+              weaponAngle = -1.4;
+            } else if (fighter.stateTimer >= p2Time) {
+              // 第2拳：左拳横扫爆击
+              torsoLean = 0.28;
+              frontArmX = -10; frontArmY = -52;
+              backArmX = 38; backArmY = -54;
+              weaponAngle = 0.1;
+            } else {
+              // 第1拳：右拳直轰
+              torsoLean = 0.28;
+              frontArmX = 38; frontArmY = -54;
+              backArmX = -12; backArmY = -48;
+              weaponAngle = 0.08;
+            }
+          }
+        } else if (spec.type === "omni_dash_stance") {
           // 苍岚一技能：疾风滑步（低重心高速滑行 + 球棒横收腰侧蓄势）
           isWindupGlint = true;
           torsoLean = 0.36;
@@ -818,7 +870,35 @@
       } else if (fighter.state === "ultimate") {
         const ultStyle = fighter.config.ultimate.style || "dash_flurry";
         const flurry = Math.sin(fighter.animTime * 36);
-        if (ultStyle === "clone_flurry") {
+        if (ultStyle === "grab_giant_fist") {
+          // 赤焰两阶段大招：一阶段前冲擒拿 -> 蓄力聚火 -> 二阶段直轰巨型火拳
+          if (fighter.ultStage === 0) {
+            torsoLean = 0.42;
+            bodyOffsetY = 6;
+            scaleX = 1.18; scaleY = 0.88;
+            frontArmX = 40; frontArmY = -54;
+            backArmX = 26; backArmY = -46;
+            frontLegX = 24; backLegX = -24;
+            weaponAngle = 0.05;
+          } else if (fighter.ultStage === 1) {
+            isWindupGlint = true;
+            torsoLean = -0.26;
+            bodyOffsetY = 5;
+            scaleX = 0.94; scaleY = 1.06;
+            frontArmX = -16; frontArmY = -52 + flurry * 3;
+            backArmX = 26; backArmY = -58;
+            frontLegX = 18; backLegX = -22;
+            weaponAngle = -2.4;
+          } else {
+            torsoLean = 0.36;
+            bodyOffsetY = 3;
+            scaleX = 1.2; scaleY = 0.88;
+            frontArmX = 44; frontArmY = -54;
+            backArmX = -22; backArmY = -48;
+            frontLegX = 24; backLegX = -22;
+            weaponAngle = 0.05;
+          }
+        } else if (ultStyle === "clone_flurry") {
           // 苍岚：分身残影乱舞本体压阵架势（前段蓄势分身连发，终结段挥棒收招）
           const isFinish = prog > 0.72;
           torsoLean = isFinish ? 0.34 : 0.24;
@@ -936,6 +1016,17 @@
       ctx.arc(backArmX, backArmY, 5.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+
+      // 燃焰强化态：后拳套熊熊冒火
+      if (fighter.flameBuffTimer > 0) {
+        const fl = Math.sin(fighter.animTime * 28) * 3;
+        ctx.fillStyle = "#ef4444";
+        ctx.fillRect(backArmX - 8, backArmY - 11 - fl, 16, 15);
+        ctx.fillStyle = "#f97316";
+        ctx.fillRect(backArmX - 6, backArmY - 14 + fl * 0.5, 12, 13);
+        ctx.fillStyle = "#fef08a";
+        ctx.fillRect(backArmX - 3, backArmY - 9, 6, 8);
+      }
 
       // 双腿（工装运动裤 + 锐利描边）
       ctx.strokeStyle = ink;
@@ -1098,7 +1189,34 @@
         ctx.fillRect(2, -2, 14, 4);
         ctx.fillRect(7, -7, 4, 14);
       }
+      // 燃焰强化态：前拳套熊熊燃烧像素烈焰！
+      if (fighter.flameBuffTimer > 0) {
+        const f1 = Math.sin(fighter.animTime * 32) * 3.5;
+        const f2 = Math.cos(fighter.animTime * 26) * 3;
+        ctx.fillStyle = "rgba(239, 68, 68, 0.88)";
+        ctx.fillRect(-5, -15 - f1, 22, 24);
+        ctx.fillStyle = "#f97316";
+        ctx.fillRect(-2, -18 + f2, 18, 22);
+        ctx.fillStyle = "#facc15";
+        ctx.fillRect(2, -12 - f2, 12, 14);
+        ctx.fillStyle = "#fff8e6";
+        ctx.fillRect(5, -7, 6, 8);
+      }
       ctx.restore();
+
+      // 燃焰强化态：角色全身跳动火焰气焰（肩背与躯干周身冒火）
+      if (fighter.flameBuffTimer > 0) {
+        for (let i = 0; i < 6; i++) {
+          const phase = fighter.animTime * 22 + i * 1.3;
+          const fx = -16 + i * 6.4 + Math.sin(phase) * 2;
+          const fy = -64 - Math.abs(Math.sin(phase)) * 18 - (i % 2) * 8;
+          const fh = 12 + Math.abs(Math.cos(phase)) * 12;
+          ctx.fillStyle = i % 2 === 0 ? "rgba(239, 68, 68, 0.82)" : "rgba(249, 115, 22, 0.88)";
+          ctx.fillRect(Math.round(fx), Math.round(fy), 6, Math.round(fh));
+          ctx.fillStyle = "#fef08a";
+          ctx.fillRect(Math.round(fx + 1), Math.round(fy + 4), 4, Math.round(fh * 0.45));
+        }
+      }
 
       // 护盾药剂金色霸体光圈
       if (fighter.superArmorTimer > 0) {
@@ -1168,6 +1286,30 @@
         ctx.fillStyle = "#291b38";
         ctx.fillRect(bx - barW * 0.5 + 1, by + 2, barW - 2, 4);
         ctx.fillStyle = blinkOn ? "#ffe99e" : "#38bdf8";
+        ctx.fillRect(bx - barW * 0.5 + 1, by + 2, Math.round((barW - 2) * ratio), 4);
+      }
+
+      // 5 秒燃焰强化头顶像素进度条（赤焰）
+      if (fighter.flameBuffTimer > 0) {
+        const ratio = Math.max(0, Math.min(1, fighter.flameBuffTimer / (fighter.flameBuffMax || 5.0)));
+        const bx = Math.round(screenX);
+        const by = Math.round(screenY - 122);
+        const barW = 78;
+        const blinkOn = Math.floor(fighter.animTime * 14) % 2 === 0;
+
+        ctx.fillStyle = "#120918";
+        ctx.fillRect(bx - barW * 0.5 - 3, by - 14, barW + 6, 22);
+        ctx.strokeStyle = blinkOn ? "#fef08a" : "#f97316";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(bx - barW * 0.5 - 2, by - 13, barW + 4, 20);
+
+        ctx.font = '900 11px "Consolas", "Courier New", "Microsoft YaHei", monospace';
+        ctx.fillStyle = blinkOn ? "#fef08a" : "#fb923c";
+        ctx.fillText(`燃焰 ${fighter.flameBuffTimer.toFixed(1)}s`, bx, by - 2);
+
+        ctx.fillStyle = "#2b1218";
+        ctx.fillRect(bx - barW * 0.5 + 1, by + 2, barW - 2, 4);
+        ctx.fillStyle = blinkOn ? "#facc15" : "#ef4444";
         ctx.fillRect(bx - barW * 0.5 + 1, by + 2, Math.round((barW - 2) * ratio), 4);
       }
       ctx.restore();
@@ -1612,6 +1754,120 @@
         ctx.beginPath();
         ctx.ellipse(r.x, r.y - r.z, r.radius, r.radius * r.depthRatio, 0, 0, Math.PI * 2);
         ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    _drawGroundCracks(ctx, cracks) {
+      if (!cracks || !cracks.length) return;
+      for (const c of cracks) {
+        const alpha = Math.min(1, (c.life / c.maxLife) * 2.4);
+        const radX = c.enhanced ? 52 : 40;
+        const radY = c.enhanced ? 20 : 15;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(Math.round(c.x), Math.round(c.y));
+
+        // 焦黑轰碎地坑底色
+        ctx.fillStyle = "#160d18";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, radX, radY, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 锯齿状烈焰地裂纹（橙红 + 亮黄岩浆芯）
+        ctx.strokeStyle = c.enhanced ? "#facc15" : "#f97316";
+        ctx.lineWidth = c.enhanced ? 3.5 : 2.5;
+        const spokes = [
+          [-radX * 0.9, -radY * 0.4, -radX * 0.35, -radY * 0.1],
+          [radX * 0.9, radY * 0.35, radX * 0.3, radY * 0.1],
+          [-radX * 0.65, radY * 0.7, -radX * 0.2, radY * 0.2],
+          [radX * 0.65, -radY * 0.65, radX * 0.22, -radY * 0.2],
+          [0, -radY * 0.9, 4, -radY * 0.25],
+          [0, radY * 0.85, -4, radY * 0.25],
+        ];
+        for (const [x1, y1, x2, y2] of spokes) {
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(x2, y2);
+          ctx.lineTo(x1, y1);
+          ctx.stroke();
+        }
+
+        // 炽亮熔岩裂缝核心与碎石块
+        ctx.fillStyle = "#fef08a";
+        ctx.fillRect(-10, -3, 20, 6);
+        ctx.fillStyle = "#4d3538";
+        ctx.fillRect(-radX * 0.72, -radY * 0.6, 8, 6);
+        ctx.fillRect(radX * 0.55, radY * 0.3, 9, 6);
+        ctx.fillRect(-radX * 0.35, radY * 0.5, 7, 5);
+        ctx.restore();
+      }
+    }
+
+    _drawGiantFists(ctx, fists) {
+      if (!fists || !fists.length) return;
+      for (const f of fists) {
+        const progress = 1 - f.life / f.maxLife;
+        const alpha = Math.min(1, (f.life / f.maxLife) * 3.0);
+        const travel = Math.min(1, progress * 2.6) * (f.enhanced ? 245 : 205);
+        const scale = (f.enhanced ? 1.22 : 1.0) * (0.78 + Math.min(1, progress * 3.5) * 0.34);
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(Math.round(f.x + f.facing * travel), Math.round(f.y - f.z));
+        ctx.scale(f.facing * scale, scale);
+
+        // 后方超长烈焰冲刺尾流 + 破空音爆环
+        ctx.fillStyle = "rgba(239, 68, 68, 0.55)";
+        ctx.fillRect(-210, -42, 165, 84);
+        ctx.fillStyle = "rgba(249, 115, 22, 0.72)";
+        ctx.fillRect(-185, -30, 145, 60);
+        ctx.fillStyle = "rgba(254, 240, 138, 0.85)";
+        ctx.fillRect(-150, -14, 115, 28);
+
+        // 破空白色冲击圆环
+        ctx.strokeStyle = "rgba(255, 248, 220, 0.88)";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.ellipse(-36, 0, 18, 62, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // 复古高清像素巨型烈焰拳头
+        const ink = "#160d1f";
+        ctx.fillStyle = ink;
+        ctx.fillRect(-56, -50, 128, 100);
+        ctx.fillStyle = "#c9382b";
+        ctx.fillRect(-52, -46, 120, 92);
+        ctx.fillStyle = "#f97316";
+        ctx.fillRect(-44, -40, 106, 78);
+        ctx.fillStyle = "#facc15";
+        ctx.fillRect(-26, -34, 84, 34);
+
+        // 前方 4 块重装烈焰像素指关节
+        for (let k = 0; k < 4; k++) {
+          const ky = -42 + k * 21;
+          ctx.fillStyle = ink;
+          ctx.fillRect(34, ky, 38, 19);
+          ctx.fillStyle = f.enhanced ? "#fff8e6" : "#fef08a";
+          ctx.fillRect(38, ky + 3, 30, 13);
+          ctx.fillStyle = "#f97316";
+          ctx.fillRect(38, ky + 11, 30, 5);
+        }
+
+        // 下方扣紧的大拇指像素块
+        ctx.fillStyle = ink;
+        ctx.fillRect(-6, 18, 52, 28);
+        ctx.fillStyle = "#facc15";
+        ctx.fillRect(-2, 22, 44, 20);
+        ctx.fillStyle = "#fff8e6";
+        ctx.fillRect(2, 24, 34, 7);
+
+        // 拳头前沿炽热火焰尖刺
+        ctx.fillStyle = f.enhanced ? "#fff8e6" : "#fef08a";
+        ctx.fillRect(68, -28, 14, 10);
+        ctx.fillRect(72, -6, 18, 12);
+        ctx.fillRect(66, 16, 14, 10);
+
         ctx.restore();
       }
     }

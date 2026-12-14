@@ -16,6 +16,8 @@
       this.pets = []; // 宠物实体出场特效
       this.pillars = []; // 裂地碎岩柱特效
       this.impactFlashes = []; // 命中爆裂十字星与起手蓄力闪光
+      this.groundCracks = []; // 赤焰碎地轰拳地面烈焰裂隙
+      this.giantFists = []; // 赤焰大招二阶段巨型火拳特效
       this.cutIn = null;
       this.shakeTimer = 0;
       this.shakeIntensity = 0;
@@ -33,6 +35,8 @@
       this.pets = [];
       this.pillars = [];
       this.impactFlashes = [];
+      this.groundCracks = [];
+      this.giantFists = [];
       this.cutIn = null;
       this.shakeTimer = 0;
       this.shakeIntensity = 0;
@@ -62,6 +66,8 @@
         case "pet": this.spawnPetAttack(a[0], a[1], a[2], a[3]); break;
         case "pillar": this.spawnRockPillar(a[0], a[1], a[2]); break;
         case "impact": this.spawnImpactFlash(a[0], a[1], a[2], a[3], a[4]); break;
+        case "crack": this.spawnGroundCrack(a[0], a[1], !!a[2]); break;
+        case "giantFist": this.spawnGiantFist(a[0], a[1], a[2], a[3], !!a[4]); break;
         case "clone":
           this.spawnAfterimage(
             { x: a[0], y: a[1], z: a[2], facing: a[3] },
@@ -302,6 +308,30 @@
       });
     }
 
+    spawnGroundCrack(x, y, enhanced = false) {
+      this._emit("crack", [Math.round(x), Math.round(y), enhanced ? 1 : 0]);
+      this.groundCracks.push({
+        x,
+        y,
+        enhanced: !!enhanced,
+        life: enhanced ? 1.1 : 0.85,
+        maxLife: enhanced ? 1.1 : 0.85,
+      });
+    }
+
+    spawnGiantFist(x, y, z, facing, enhanced = false) {
+      this._emit("giantFist", [Math.round(x), Math.round(y), Math.round(z), facing, enhanced ? 1 : 0]);
+      this.giantFists.push({
+        x,
+        y,
+        z,
+        facing,
+        enhanced: !!enhanced,
+        life: enhanced ? 0.56 : 0.48,
+        maxLife: enhanced ? 0.56 : 0.48,
+      });
+    }
+
     triggerCutIn(fighter, title, color, duration) {
       this._emit("cutIn", [fighter.config.name, fighter.config.badge, title, color, fighter.slot, duration]);
       this.cutIn = {
@@ -410,6 +440,16 @@
       for (let i = this.impactFlashes.length - 1; i >= 0; i--) {
         this.impactFlashes[i].life -= dt;
         if (this.impactFlashes[i].life <= 0) this.impactFlashes.splice(i, 1);
+      }
+
+      for (let i = this.groundCracks.length - 1; i >= 0; i--) {
+        this.groundCracks[i].life -= dt;
+        if (this.groundCracks[i].life <= 0) this.groundCracks.splice(i, 1);
+      }
+
+      for (let i = this.giantFists.length - 1; i >= 0; i--) {
+        this.giantFists[i].life -= dt;
+        if (this.giantFists[i].life <= 0) this.giantFists.splice(i, 1);
       }
     }
 

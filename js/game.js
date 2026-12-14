@@ -222,6 +222,7 @@
         escapeBadge: document.getElementById(`${prefix}EscapeBadge`),
         attackSlot: document.getElementById(`${prefix}AttackSlot`),
         attackName: document.getElementById(`${prefix}AttackName`),
+        skill1Slot: document.getElementById(`${prefix}Skill1Slot`),
         skill1Name: document.getElementById(`${prefix}Skill1Name`),
         skill1Mask: document.getElementById(`${prefix}Skill1Mask`),
         skill2Slot: document.getElementById(`${prefix}Skill2Slot`),
@@ -1717,15 +1718,25 @@
       this._setMask(d.skill1Mask, fighter.skill1Cd);
       this._setMask(d.skill2Mask, fighter.skill2Cd);
 
-      // 一技能 1 秒高亮窗口：同步点亮 PC 端普攻「突进斩!」与二技能「极速气旋」联动强化提示
+      // 一技能 1 秒高亮窗口（苍岚）& 5 秒燃焰强化态（赤焰）：同步点亮 PC 端技能与大招强化提示
       const enhanceActive = fighter.skill1EnhanceTimer > 0;
+      const flameActive = fighter.flameBuffTimer > 0;
       const hasFollowUp = !!(fighter.config.skill1 && fighter.config.skill1.followUpAttack);
+      const hasEnhancedS1 = !!(fighter.config.skill1 && fighter.config.skill1.enhancedShortName);
       const hasEnhancedS2 = !!(fighter.config.skill2 && fighter.config.skill2.enhancedProjectile);
       if (d.attackSlot) {
         d.attackSlot.classList.toggle("enhanced", enhanceActive && hasFollowUp);
+        d.attackSlot.classList.toggle("flame-enhanced", flameActive);
       }
       if (d.attackName) {
-        d.attackName.textContent = enhanceActive && hasFollowUp ? "突进斩!" : "普攻";
+        d.attackName.textContent = enhanceActive && hasFollowUp ? "突进斩!" : flameActive ? "速攻🔥" : "普攻";
+      }
+      if (d.skill1Slot) {
+        d.skill1Slot.classList.toggle("flame-enhanced", flameActive && hasEnhancedS1 && fighter.skill1Cd <= 0);
+      }
+      if (d.skill1Name) {
+        d.skill1Name.textContent =
+          flameActive && hasEnhancedS1 ? fighter.config.skill1.enhancedShortName : fighter.config.skill1.shortName;
       }
       if (d.skill2Slot) {
         d.skill2Slot.classList.toggle("enhanced", enhanceActive && hasEnhancedS2 && fighter.skill2Cd <= 0);
@@ -1756,6 +1767,13 @@
 
       const ultReady = fighter.energy >= fighter.config.ultimate.energyCost;
       d.ultSlot.classList.toggle("ready", ultReady);
+      d.ultSlot.classList.toggle("flame-enhanced", flameActive && ultReady);
+      if (d.ultName) {
+        d.ultName.textContent =
+          flameActive && fighter.config.ultimate.enhancedShortName
+            ? fighter.config.ultimate.enhancedShortName
+            : fighter.config.ultimate.shortName;
+      }
       if (!ultReady) {
         d.ultMask.textContent = `${fighter.energy}/${fighter.config.ultimate.energyCost}`;
         d.ultMask.classList.add("visible");

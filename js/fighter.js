@@ -89,7 +89,19 @@
       this.dashDirX = this.startFacing;
       this.dashDirY = 0;
       this.activeFollowUpAttack = null;
+      this.skill1Enhanced = false;
       this.skill2Enhanced = false;
+
+      // 赤焰 5 秒燃焰强化状态 & 破霸抓取 / 两阶段大招状态
+      this.flameBuffTimer = 0;
+      this.flameBuffMax = 5.0;
+      this.flameParticleTimer = 0;
+      this.grabSuccess = false;
+      this.grabTarget = null;
+      this.grabPunchSteps = new Set();
+      this.ultEnhanced = false;
+      this.ultGrabbed = false;
+      this.ultStage = 0;
 
       // 受击、保护与无敌/增益状态
       this.invulnTimer = 0;
@@ -191,6 +203,30 @@
       if (this.skill1EnhanceTimer > 0 && this.state !== "skill1") {
         this.skill1EnhanceTimer = Math.max(0, this.skill1EnhanceTimer - dt);
       }
+      if (this.flameBuffTimer > 0) {
+        this.flameBuffTimer = Math.max(0, this.flameBuffTimer - dt);
+        // 燃焰强化期间：拳头与全身持续冒出上升像素火焰火花
+        this.flameParticleTimer -= dt;
+        if (this.flameParticleTimer <= 0 && game && game.effects) {
+          this.flameParticleTimer = 0.045;
+          const colors = ["#ff4500", "#f97316", "#facc15", "#fff8d6"];
+          for (let k = 0; k < 2; k++) {
+            game.effects.particles.push({
+              x: this.x + (Math.random() - 0.5) * 30 + (k === 0 ? this.facing * 14 : 0),
+              y: this.y + (Math.random() - 0.5) * 10,
+              z: this.z + 24 + Math.random() * 52,
+              vx: (Math.random() - 0.5) * 35,
+              vy: (Math.random() - 0.5) * 12,
+              vz: 110 + Math.random() * 90,
+              size: 3 + Math.random() * 3.5,
+              color: colors[Math.floor(Math.random() * colors.length)],
+              life: 0.22 + Math.random() * 0.14,
+              maxLife: 0.36,
+              gravity: -80,
+            });
+          }
+        }
+      }
 
       if (this.comboDisplayTimer > 0) {
         this.comboDisplayTimer -= dt;
@@ -224,7 +260,9 @@
         return;
       }
 
-      this.stateTimer += dt;
+      // 燃焰强化期间普攻动作提速 28%（更干脆凶猛）
+      const stateDt = this.state === "attack" && this.flameBuffTimer > 0 ? dt * 1.28 : dt;
+      this.stateTimer += stateDt;
 
       switch (this.state) {
         case "idle":
@@ -307,7 +345,9 @@
         my *= 0.78;
       }
 
-      const speedMul = this.speedBoostTimer > 0 ? 1.25 : 1.0;
+      const speedMul =
+        (this.speedBoostTimer > 0 ? 1.25 : 1.0) *
+        (this.flameBuffTimer > 0 ? 1.2 : 1.0);
       this.vx = mx * this.config.speedX * speedMul;
       this.vy = my * this.config.speedY * speedMul;
 
@@ -546,8 +586,9 @@
       this.vx = 0;
       this.vy = 0;
 
-      // 检查是否触发「一技能高亮窗口 → 联动强化二技能」
+      // 检查是否触发「一技能高亮窗口 → 联动强化二技能」或「燃焰 5 秒强化 → 一技能提速加强」
       let isLinkedSkill2 = false;
+      let isFlameSkill1 = false;
       if (skillKey === "skill2" && this.skill1EnhanceTimer > 0 && spec.enhancedProjectile) {
         isLinkedSkill2 = true;
         this.skill2Enhanced = true;
@@ -558,8 +599,20 @@
       } else if (skillKey === "skill2") {
         this.skill2Enhanced = false;
       }
+      if (skillKey === "skill1" && spec.type === "ground_shatter_punch" && this.flameBuffTimer > 0) {
+        isFlameSkill1 = true;
+        this.skill1Enhanced = true;
+        this.stateDuration = spec.enhancedDuration || spec.duration;
+        game.effects.spawnRing(this.x, this.y, 14, 72, "#facc15", 0.44, 0.22);
+      } else if (skillKey === "skill1") {
+        this.skill1Enhanced = false;
+      }
 
-      if (spec.type === "omni_dash_stance") {
+      if (spec.type === "grab_flame_combo") {
+        this.grabSuccess = false;
+        this.grabTarget = null;
+        this.grabPunchSteps.clear();
+      } else if (spec.type === "omni_dash_stance") {
         // 苍岚一技能：向任意输入方向位移一小段，并开启 1 秒普攻突斩/强化二技能高亮窗口
         const mx = cmd ? cmd.moveX : 0;
         const my = cmd ? cmd.moveY : 0;
@@ -597,10 +650,11 @@
       }
 
       // 技能前摇起手蓄力闪光 + 音效反馈（让起手更清晰有力量感）
-      const fxColor = isLinkedSkill2
-        ? "#ffe99e"
-        : (spec.vfx && spec.vfx.color) || (spec.projectile && spec.projectile.color) || this.config.colors.primary;
-      game.effects.spawnImpactFlash(this.x + this.facing * 14, this.y, this.z + 52, fxColor, isLinkedSkill2);
+      const fxColor =
+        isLinkedSkill2 || isFlameSkill1
+          ? "#ffe99e"
+          : (spec.vfx && spec.vfx.color) || (spec.projectile && spec.projectile.color) || this.config.colors.primary;
+      game.effects.spawnImpactFlash(this.x + this.facing * 14, this.y, this.z + 52, fxColor, isLinkedSkill2 || isFlameSkill1);
       if (game.audio && !game.onCover) {
         game.audio.playSkillCast();
       }
@@ -609,14 +663,164 @@
         this.x,
         this.y,
         this.z + 20,
-        isLinkedSkill2 ? "疾风联动·极速气旋!" : spec.shortName,
-        isLinkedSkill2 ? "#ffe99e" : this.config.colors.accent,
-        isLinkedSkill2 ? 1.08 : 0.95
+        isLinkedSkill2 ? "疾风联动·极速气旋!" : isFlameSkill1 ? "燃焰强化·炎狱碎地!" : spec.shortName,
+        isLinkedSkill2 || isFlameSkill1 ? "#ffe99e" : this.config.colors.accent,
+        isLinkedSkill2 || isFlameSkill1 ? 1.08 : 0.95
       );
     }
 
     _updateSkill(dt, spec, skillKey, opponent, game, cmd) {
-      if (spec.type === "omni_dash_stance") {
+      if (spec.type === "ground_shatter_punch") {
+        // 赤焰一技能：重拳轰碎前方一段距离地面（燃焰强化期间提速、范围加长、伤害加强）
+        const enhanced = this.skill1Enhanced;
+        const startup = enhanced ? spec.enhancedStartup : spec.startup;
+        const activeEnd = enhanced ? spec.enhancedActiveEnd : spec.activeEnd;
+        const arena = StreetArena.CONFIG.arena;
+        this.vx *= 0.72;
+
+        if (!this.vfxPlayed && this.stateTimer >= startup) {
+          this.vfxPlayed = true;
+          const offsets = enhanced ? spec.enhancedCrackOffsets : spec.crackOffsets;
+          for (let i = 0; i < offsets.length; i++) {
+            const px = Math.max(arena.xMin, Math.min(arena.xMax, this.x + this.facing * offsets[i]));
+            game.effects.spawnGroundCrack(px, this.y, enhanced);
+            game.effects.spawnRockPillar(px, this.y, enhanced ? "#facc15" : spec.vfx.color);
+          }
+          game.effects.spawnRing(this.x + this.facing * 42, this.y, 6, enhanced ? 115 : 88, spec.vfx.color, 0.42, 0.3);
+          game.effects.spawnImpactFlash(this.x + this.facing * 48, this.y, 14, "#fef08a", true);
+          game.effects.addShake(enhanced ? spec.shake + 4 : spec.shake, 0.22);
+          if (game.audio && !game.onCover) game.audio.playHit(true);
+        }
+
+        if (this.stateTimer >= startup && this.stateTimer <= activeEnd) {
+          const hb = this._buildWorldHitbox(enhanced ? spec.enhancedHitbox : spec.hitbox);
+          game.checkMeleeHit(this, opponent, hb, {
+            damage: enhanced ? spec.enhancedDamage : spec.damage,
+            hitstun: spec.hitstun,
+            knockbackX: spec.knockbackX,
+            launchZ: enhanced ? spec.enhancedLaunchZ : spec.launchZ,
+            hitstop: spec.hitstop,
+            shake: enhanced ? spec.shake + 3 : spec.shake,
+            sweepGround: spec.sweepGround,
+            energyGain: spec.energyGainOnHit,
+            sparkColor: enhanced ? "#fef08a" : spec.vfx.color,
+          });
+        }
+      } else if (spec.type === "grab_flame_combo") {
+        // 赤焰二技能：前冲破霸抓取敌人 -> 立刻强化本体 5 秒 + 连续打出三拳！
+        if (!this.grabSuccess) {
+          if (this.stateTimer >= spec.grabStart && this.stateTimer <= spec.grabEnd) {
+            this.vx = this.facing * spec.dashSpeedX;
+            this.afterimageTimer -= dt;
+            if (this.afterimageTimer <= 0) {
+              this.afterimageTimer = 0.04;
+              game.effects.spawnAfterimage(this, spec.vfx.color);
+            }
+            const grabBox = this._buildWorldHitbox(spec.grabHitbox);
+            const canGrab = !opponent.isInvulnerable();
+            const oppBox = opponent.getHurtbox();
+            const hitOverlap =
+              canGrab &&
+              grabBox.x1 <= oppBox.x2 &&
+              grabBox.x2 >= oppBox.x1 &&
+              Math.abs(grabBox.y - oppBox.y) <= grabBox.depthY + oppBox.depthY &&
+              grabBox.minZ <= oppBox.maxZ &&
+              grabBox.maxZ >= oppBox.minZ;
+            if (hitOverlap) {
+              this.grabSuccess = true;
+              this.grabTarget = opponent;
+              this.stateDuration = spec.comboDuration;
+              this.vx = 0;
+              this.vy = 0;
+
+              // 破霸体抓取！
+              const brokeArmor = opponent.superArmorTimer > 0;
+              opponent.superArmorTimer = 0;
+              opponent.activeFollowUpAttack = null;
+              opponent.x = this.x + this.facing * 64;
+              opponent.y = this.y;
+              opponent.z = 0;
+              opponent.vx = 0;
+              opponent.vy = 0;
+              opponent.vz = 0;
+              opponent.clampToArena();
+              opponent.facing = -this.facing;
+              opponent.state = "hitstun";
+              opponent.stateTimer = 0;
+              opponent.stateDuration = 0.74;
+              opponent.hitFlashTimer = 0.14;
+
+              // 强化本体 5 秒：拳头与全身冒火、移速+20%、普攻/技能/大招提速加强！
+              this.flameBuffTimer = spec.buffDuration || 5.0;
+              this.flameBuffMax = this.flameBuffTimer;
+
+              game.effects.spawnRing(this.x, this.y, 18, 92, "#f97316", 0.45, 0.34);
+              game.effects.spawnRing(this.x, this.y, 34, 72, "#fef08a", 0.45, 0.28);
+              game.effects.spawnImpactFlash(opponent.x, opponent.y, 50, "#fef08a", true);
+              game.effects.spawnHitSparks(opponent.x, opponent.y, 48, "#f97316", 18, this.facing);
+              game.effects.addShake(8, 0.16);
+              if (game.audio && !game.onCover) game.audio.playHit(true);
+              game.effects.spawnFloatingText(
+                this.x,
+                this.y,
+                this.z + 34,
+                brokeArmor ? "破霸抓取·烈焰强化!" : "烈焰强化 5s!",
+                "#fef08a",
+                1.08
+              );
+            }
+          } else {
+            this.vx *= 0.72;
+          }
+        } else {
+          // 抓取成功：若对手未交脱身瞬移走，则稳稳控在前方连续轰出三记烈焰重拳
+          this.vx = 0;
+          const stillHeld =
+            this.grabTarget &&
+            Math.abs(this.grabTarget.x - this.x) < 130 &&
+            (this.grabTarget.state === "hitstun" || this.grabTarget.state === "airborne");
+          if (stillHeld && this.stateTimer < spec.punches[spec.punches.length - 1].time) {
+            this.grabTarget.x = this.x + this.facing * 64;
+            this.grabTarget.y = this.y;
+            this.grabTarget.z = Math.min(this.grabTarget.z, 10);
+            this.grabTarget.vx = 0;
+            this.grabTarget.clampToArena();
+          }
+
+          for (let i = 0; i < spec.punches.length; i++) {
+            const punch = spec.punches[i];
+            if (!this.grabPunchSteps.has(i) && this.stateTimer >= punch.time) {
+              this.grabPunchSteps.add(i);
+              this.currentHitTargets.clear();
+              const px = this.x + this.facing * 56;
+              game.effects.spawnSlash(
+                px,
+                this.y,
+                this.z + 52,
+                this.facing,
+                punch.heavy ? 98 : 74,
+                punch.heavy ? "#fef08a" : "#f97316",
+                punch.heavy ? "heavySlash" : i === 1 ? "upperSlash" : "slash"
+              );
+              game.effects.spawnRing(px, this.y, 16, punch.heavy ? 96 : 62, "#f97316", 0.44, 0.24);
+              const hb = this._buildWorldHitbox({ offsetX: 60, width: 128, depthY: 54, minZ: -10, maxZ: 145 });
+              const hit = game.checkMeleeHit(this, opponent, hb, {
+                damage: punch.damage,
+                hitstun: spec.hitstun,
+                knockbackX: punch.knockbackX,
+                launchZ: punch.launchZ,
+                hitstop: punch.hitstop,
+                shake: punch.shake,
+                sweepGround: spec.sweepGround,
+                ignoreSuperArmor: true,
+                energyGain: this.skillHitSteps.has("energy") ? 0 : spec.energyGainOnHit,
+                sparkColor: punch.heavy ? "#fef08a" : "#f97316",
+              });
+              if (hit) this.skillHitSteps.add("energy");
+            }
+          }
+        }
+      } else if (spec.type === "omni_dash_stance") {
         // 苍岚一技能：任意方向高速短距滑步（带青色疾风残影，中后段可直接派生普攻突斩或加速二技能）
         if (this.stateTimer <= (spec.dashEnd || 0.17)) {
           this.vx = this.dashDirX * spec.dashSpeedX;
@@ -945,7 +1149,12 @@
       if (this.stateTimer >= this.stateDuration) {
         this.state = "idle";
         this.stateTimer = 0;
-        if (skillKey === "skill2") this.skill2Enhanced = false;
+        if (skillKey === "skill1") this.skill1Enhanced = false;
+        if (skillKey === "skill2") {
+          this.skill2Enhanced = false;
+          this.grabSuccess = false;
+          this.grabTarget = null;
+        }
         if (spec.type === "leap_slam") this.z = 0;
       }
     }
@@ -957,8 +1166,11 @@
       this._applyInputFacing(cmd);
       this.state = "ultimate";
       this.stateTimer = 0;
-      this.stateDuration = ult.duration;
+      this.ultEnhanced = ult.style === "grab_giant_fist" && this.flameBuffTimer > 0;
+      this.stateDuration = this.ultEnhanced && ult.enhancedDuration ? ult.enhancedDuration : ult.duration;
       this.ultTriggeredHits.clear();
+      this.ultGrabbed = false;
+      this.ultStage = 0;
       this.vx = 0;
       this.vy = 0;
 
@@ -968,6 +1180,153 @@
     _updateUltimate(dt, opponent, game) {
       const ult = this.config.ultimate;
       const arena = StreetArena.CONFIG.arena;
+
+      // 赤焰专属两阶段大招：一阶段前冲破霸抓取敌人 -> 二阶段轰出巨型火拳终结
+      if (ult.style === "grab_giant_fist") {
+        const enh = this.ultEnhanced;
+        const dashEnd = enh ? ult.enhancedDashEnd : ult.dashEnd;
+        const dashSpeed = enh ? ult.enhancedDashSpeedX : ult.dashSpeedX;
+        const fistTime = enh ? ult.enhancedFistTime : ult.fistTime;
+        const burstTime = enh ? ult.enhancedFistBurstTime : ult.fistBurstTime;
+
+        // 阶段一：高速烈焰突进抓取（可抓霸体）
+        if (this.ultStage === 0 && this.stateTimer < dashEnd) {
+          this.vx = this.facing * dashSpeed;
+          this.afterimageTimer -= dt;
+          if (this.afterimageTimer <= 0) {
+            this.afterimageTimer = 0.032;
+            game.effects.spawnAfterimage(this, enh ? "#fef08a" : ult.color);
+            game.effects.spawnHitSparks(this.x, this.y, 40, ult.color, 4, -this.facing);
+          }
+          const gBox = this._buildWorldHitbox(ult.grabHitbox);
+          const oppBox = opponent.getHurtbox();
+          const grabbed =
+            !opponent.isInvulnerable() &&
+            gBox.x1 <= oppBox.x2 &&
+            gBox.x2 >= oppBox.x1 &&
+            Math.abs(gBox.y - oppBox.y) <= gBox.depthY + oppBox.depthY &&
+            gBox.minZ <= oppBox.maxZ &&
+            gBox.maxZ >= oppBox.minZ;
+          if (grabbed) {
+            this.ultGrabbed = true;
+            this.ultStage = 1;
+            this.vx = 0;
+            this.currentHitTargets.clear();
+            opponent.superArmorTimer = 0;
+            opponent.x = this.x + this.facing * 78;
+            opponent.y = this.y;
+            opponent.z = 12;
+            opponent.clampToArena();
+            game.checkMeleeHit(this, opponent, gBox, {
+              damage: enh ? ult.enhancedGrabDamage : ult.grabDamage,
+              hitstun: 0.72,
+              knockbackX: 0,
+              launchZ: 0,
+              hitstop: 0.06,
+              shake: 10,
+              sweepGround: true,
+              ignoreSuperArmor: true,
+              ignoreProtection: true,
+              energyGain: 0,
+              sparkColor: ult.accentColor,
+            });
+            game.effects.spawnRing(opponent.x, opponent.y, 24, 96, "#f97316", 0.45, 0.3);
+            game.effects.spawnFloatingText(this.x, this.y, 34, "一阶段·烈焰擒拿!", "#fef08a", 1.05);
+            this.stateTimer = Math.max(this.stateTimer, dashEnd);
+          }
+        } else {
+          if (this.ultStage === 0) {
+            this.ultStage = 1;
+          }
+          this.vx *= 0.72;
+          // 阶段二蓄力期间，将已抓取的敌人稳稳定在前方迎接巨型火拳！
+          if (this.ultGrabbed && this.stateTimer < fistTime && Math.abs(opponent.x - this.x) < 160) {
+            opponent.x = this.x + this.facing * 86;
+            opponent.y = this.y;
+            opponent.z = 18;
+            opponent.vx = 0;
+            opponent.vz = 0;
+            opponent.clampToArena();
+          }
+          if (this.stateTimer < fistTime) {
+            this.afterimageTimer -= dt;
+            if (this.afterimageTimer <= 0) {
+              this.afterimageTimer = 0.09;
+              game.effects.spawnRing(this.x, this.y, 28, enh ? 84 : 66, "#fef08a", 0.45, 0.18);
+            }
+          }
+        }
+
+        // 阶段二·第一击：轰出巨型烈焰火拳！
+        if (!this.ultTriggeredHits.has(1) && this.stateTimer >= fistTime) {
+          this.ultTriggeredHits.add(1);
+          this.ultStage = 2;
+          this.currentHitTargets.clear();
+          const fistStartX = this.x + this.facing * 42;
+          game.effects.spawnGiantFist(fistStartX, this.y, this.z + 54, this.facing, enh);
+          game.effects.spawnRing(this.x + this.facing * 120, this.y, 36, enh ? 165 : 135, "#f97316", 0.48, 0.36);
+          game.effects.spawnHitSparks(this.x + this.facing * 150, this.y, 56, "#fef08a", 24, this.facing);
+          game.effects.addShake(enh ? 16 : 13, 0.24);
+          if (game.audio && !game.onCover) game.audio.playUltimateBoom();
+          game.effects.spawnFloatingText(
+            this.x + this.facing * 80,
+            this.y,
+            48,
+            enh ? "燃焰巨拳·破天!" : "巨型火拳终结!",
+            "#fef08a",
+            1.15
+          );
+          const fBox = this._buildWorldHitbox(enh ? ult.enhancedFistHitbox : ult.fistHitbox);
+          game.checkMeleeHit(this, opponent, fBox, {
+            damage: enh ? ult.enhancedFistDamage1 : ult.fistDamage1,
+            hitstun: 0.56,
+            knockbackX: 40,
+            launchZ: 240,
+            hitstop: 0.06,
+            shake: 13,
+            sweepGround: true,
+            ignoreSuperArmor: true,
+            ignoreProtection: true,
+            energyGain: 0,
+            sparkColor: "#fef08a",
+          });
+        }
+
+        // 阶段二·爆破终结：巨型火拳轰碎爆裂高飞！
+        if (!this.ultTriggeredHits.has(2) && this.stateTimer >= burstTime) {
+          this.ultTriggeredHits.add(2);
+          this.currentHitTargets.clear();
+          const boomX = Math.max(arena.xMin, Math.min(arena.xMax, this.x + this.facing * 200));
+          game.effects.spawnRing(boomX, this.y, 34, enh ? 220 : 185, "#fef08a", 0.46, 0.42);
+          game.effects.spawnRing(boomX, this.y, 20, enh ? 175 : 145, "#ef4444", 0.42, 0.38);
+          game.effects.spawnImpactFlash(boomX, this.y, 60, "#fef08a", true);
+          game.effects.spawnHitSparks(boomX, this.y, 58, "#f97316", 36, this.facing);
+          game.effects.addShake(enh ? 22 : 19, 0.32);
+          const fBox = this._buildWorldHitbox(enh ? ult.enhancedFistHitbox : ult.fistHitbox);
+          game.checkMeleeHit(this, opponent, fBox, {
+            damage: enh ? ult.enhancedFistDamage2 : ult.fistDamage2,
+            hitstun: 0.66,
+            knockbackX: 460,
+            launchZ: 600,
+            hitstop: 0.13,
+            shake: 20,
+            sweepGround: true,
+            ignoreSuperArmor: true,
+            energyGain: 0,
+            sparkColor: "#fef08a",
+          });
+        }
+
+        if (this.stateTimer >= this.stateDuration) {
+          this.state = "idle";
+          this.stateTimer = 0;
+          this.ultEnhanced = false;
+          this.ultGrabbed = false;
+          this.ultStage = 0;
+          this.z = 0;
+        }
+        return;
+      }
 
       // 磐岳大招起手跃空蓄力抛物线
       if (ult.style === "seismic_quake" && this.stateTimer < 0.24) {
@@ -1348,13 +1707,19 @@
         return true;
       }
 
-      // 霸体状态（道具·护盾药剂）：扣血但免疫硬直、击退与浮空
-      if (this.superArmorTimer > 0) {
+      // 霸体状态（道具·护盾药剂 / 霸体普攻）：扣血但免疫硬直、击退与浮空；破霸抓取（ignoreSuperArmor）可直接抓破霸体！
+      if (this.superArmorTimer > 0 && !hitInfo.ignoreSuperArmor) {
         return true;
+      }
+      if (hitInfo.ignoreSuperArmor && this.superArmorTimer > 0) {
+        this.superArmorTimer = 0;
       }
 
       this.activeFollowUpAttack = null;
+      this.skill1Enhanced = false;
       this.skill2Enhanced = false;
+      this.grabSuccess = false;
+      this.grabTarget = null;
 
       // 连招黄保护判定（单套连招累计伤害达到最大血量的 60% 时触发，并立即半空无敌）
       const ratio = StreetArena.CONFIG.combat.protectionHpRatio || 0.6;
@@ -1586,6 +1951,8 @@
         cc: this.comboCount,
         enT: Math.round(this.skill1EnhanceTimer * 100) / 100,
         fua: this.activeFollowUpAttack ? 1 : 0,
+        fbT: Math.round(this.flameBuffTimer * 100) / 100,
+        uSt: this.ultStage || 0,
       };
     }
 
@@ -1628,6 +1995,8 @@
         s.fua && this.config.skill1 && this.config.skill1.followUpAttack
           ? this.config.skill1.followUpAttack
           : null;
+      this.flameBuffTimer = s.fbT || 0;
+      this.ultStage = s.uSt || 0;
     }
   }
 

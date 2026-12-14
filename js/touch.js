@@ -247,20 +247,30 @@
     syncHud(fighter) {
       if (!this.enabled || !fighter) return;
       const enhanceActive = fighter.skill1EnhanceTimer > 0;
+      const flameActive = fighter.flameBuffTimer > 0;
       const hasFollowUp = !!(fighter.config.skill1 && fighter.config.skill1.followUpAttack);
+      const hasEnhancedS1 = !!(fighter.config.skill1 && fighter.config.skill1.enhancedShortName);
       const hasEnhancedS2 = !!(fighter.config.skill2 && fighter.config.skill2.enhancedProjectile);
 
-      this.dom.skill1Name.textContent = fighter.config.skill1.shortName;
+      this.dom.skill1Name.textContent =
+        flameActive && hasEnhancedS1 ? fighter.config.skill1.enhancedShortName : fighter.config.skill1.shortName;
       this.dom.skill2Name.textContent =
         enhanceActive && hasEnhancedS2 && fighter.config.skill2.enhancedShortName
           ? fighter.config.skill2.enhancedShortName
           : fighter.config.skill2.shortName;
-      this.dom.ultName.textContent = fighter.config.ultimate.shortName;
+      this.dom.ultName.textContent =
+        flameActive && fighter.config.ultimate.enhancedShortName
+          ? fighter.config.ultimate.enhancedShortName
+          : fighter.config.ultimate.shortName;
       if (this.dom.btnAttack) {
         this.dom.btnAttack.classList.toggle("enhanced", enhanceActive && hasFollowUp);
+        this.dom.btnAttack.classList.toggle("flame-enhanced", flameActive);
       }
       if (this.dom.attackLabel) {
-        this.dom.attackLabel.textContent = enhanceActive && hasFollowUp ? "突进斩!" : "普攻";
+        this.dom.attackLabel.textContent = enhanceActive && hasFollowUp ? "突进斩!" : flameActive ? "速攻🔥" : "普攻";
+      }
+      if (this.dom.btnSkill1) {
+        this.dom.btnSkill1.classList.toggle("flame-enhanced", flameActive && hasEnhancedS1 && fighter.skill1Cd <= 0);
       }
       if (this.dom.btnSkill2) {
         this.dom.btnSkill2.classList.toggle("enhanced", enhanceActive && hasEnhancedS2 && fighter.skill2Cd <= 0);
@@ -296,6 +306,7 @@
 
       const ultReady = fighter.energy >= fighter.config.ultimate.energyCost;
       this.dom.btnUlt.classList.toggle("ready", ultReady);
+      this.dom.btnUlt.classList.toggle("flame-enhanced", flameActive && ultReady);
       if (!ultReady) {
         this.dom.ultMask.textContent = `${fighter.energy}/${fighter.config.ultimate.energyCost}`;
         this.dom.ultMask.classList.add("visible");
