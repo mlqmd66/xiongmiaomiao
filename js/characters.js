@@ -912,7 +912,7 @@
         },
       ],
 
-      // 一技能：重装·铁壁招架（原地防御招架 1.0 秒，期间受到攻击免疫伤害并立刻触发反击，对前方一大片区域轰出重装地震波）
+      // 一技能：重装·铁壁招架（原地招架防御 1.0 秒：启动 0.2 秒内触发为「完美防反·爆体」，之后触发为普通防反）
       skill1: {
         name: "重装 · 铁壁招架",
         shortName: "铁壁招架",
@@ -920,8 +920,9 @@
         cooldown: 8,
         energyGainOnHit: 1,
         duration: 1.0, // 原地招架防御持续 1 秒
-        burstDuration: 5.0, // 防反成功后进入 5 秒爆体真身模式
-        burstSkill2Charges: 3, // 爆体期间二技能变为跨 Y 轴斩击，可用 3 次
+        perfectParryWindow: 0.2, // 启动 0.2 秒内受击触发完美防反进入爆体模式
+        burstDuration: 5.0, // 完美防反成功后进入 5 秒爆体强化模式
+        burstSkill2Charges: 3, // 爆体期间二技能变为跨 Y 位移瞬斩，可用 3 次
         counterDuration: 0.52, // 触发反击后的大范围轰击动作时长
         counterStartup: 0.08,
         counterActiveEnd: 0.28,

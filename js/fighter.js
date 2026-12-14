@@ -2030,6 +2030,10 @@
 
     _triggerCounterAttack(attacker, game) {
       const spec = this.config.skill1;
+      // 启动招架 0.2 秒内受击 -> 完美防反（进入 5 秒爆体强化）；超过 0.2 秒 -> 普通防反
+      const perfectWindow = spec.perfectParryWindow || 0.2;
+      const isPerfectParry = this.stateTimer <= perfectWindow;
+
       this.counterTriggered = true;
       this.stateTimer = 0;
       this.stateDuration = spec.counterDuration || 0.52;
@@ -2045,23 +2049,38 @@
       this.invulnTimer = Math.max(this.invulnTimer, 0.26);
       this.superArmorTimer = Math.max(this.superArmorTimer, this.stateDuration);
 
-      // 防反成功：立刻进入 5 秒「爆体真身」模式，全身金绿流光 + 手持大剑 + 背后金色武魂真身幻影，二技能变为跨 Y 轴斩击可用 3 次！
-      const burstDur = spec.burstDuration || 5.0;
-      this.burstModeTimer = burstDur;
-      this.burstModeMax = burstDur;
-      this.burstSkill2Charges = spec.burstSkill2Charges || 3;
-      this.burstSkill2Used = false;
-      this.burstSkill2EnergyGranted = false;
-      this.skill2Cd = 0;
+      if (isPerfectParry) {
+        // 0.2 秒内完美防反：进入 5 秒爆体强化（金绿流光 + 大剑长距普攻 + 20% 吸血 + 3 次跨 Y 位移斩击）
+        const burstDur = spec.burstDuration || 5.0;
+        this.burstModeTimer = burstDur;
+        this.burstModeMax = burstDur;
+        this.burstSkill2Charges = spec.burstSkill2Charges || 3;
+        this.burstSkill2Used = false;
+        this.burstSkill2EnergyGranted = false;
+        this.skill2Cd = 0;
+      }
 
       if (game) {
-        game.hitstopTimer = Math.max(game.hitstopTimer, 0.085);
-        game.effects.spawnImpactFlash(this.x + this.facing * 18, this.y, this.z + 52, "#fef08a", true);
-        game.effects.spawnRing(this.x, this.y, 28, 128, "#facc15", 0.48, 0.34);
-        game.effects.spawnRing(this.x, this.y, 44, 96, "#4ade80", 0.48, 0.28);
-        game.effects.spawnHitSparks(this.x + this.facing * 14, this.y, 50, "#fef08a", 22, this.facing);
-        game.effects.addShake(11, 0.2);
-        game.effects.spawnFloatingText(this.x, this.y, this.z + 36, "爆体反击!", "#fef08a", 1.2);
+        game.hitstopTimer = Math.max(game.hitstopTimer, isPerfectParry ? 0.105 : 0.08);
+        game.effects.spawnImpactFlash(
+          this.x + this.facing * 18,
+          this.y,
+          this.z + 52,
+          isPerfectParry ? "#fef08a" : "#86efac",
+          true
+        );
+        if (isPerfectParry) {
+          game.effects.spawnRing(this.x, this.y, 28, 134, "#facc15", 0.48, 0.34);
+          game.effects.spawnRing(this.x, this.y, 44, 98, "#4ade80", 0.48, 0.28);
+          game.effects.spawnHitSparks(this.x + this.facing * 14, this.y, 50, "#fef08a", 24, this.facing);
+          game.effects.addShake(12, 0.22);
+          game.effects.spawnFloatingText(this.x, this.y, this.z + 36, "完美防反·爆体!", "#fef08a", 1.24);
+        } else {
+          game.effects.spawnRing(this.x, this.y, 28, 96, "#4ade80", 0.46, 0.26);
+          game.effects.spawnHitSparks(this.x + this.facing * 14, this.y, 50, "#86efac", 14, this.facing);
+          game.effects.addShake(8, 0.14);
+          game.effects.spawnFloatingText(this.x, this.y, this.z + 34, "普通防反!", "#86efac", 1.08);
+        }
         if (game.audio && !game.onCover) game.audio.playHit(true);
       }
     }

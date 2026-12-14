@@ -1529,25 +1529,25 @@
         ctx.restore();
       }
 
-      // 磐岳一技能：原地招架防御期间前方展开翠绿耀金铁壁光盾
+      // 磐岳一技能：原地招架防御期间前方展开光盾（前 0.2s 完美防反窗口耀金闪光，之后翠绿常态护盾）
       if (
         fighter.state === "skill1" &&
         fighter.config.skill1 &&
         fighter.config.skill1.type === "counter_stance" &&
         !fighter.counterTriggered
       ) {
-        const pulse = 0.72 + Math.sin(fighter.animTime * 18) * 0.25;
+        const inPerfect = fighter.stateTimer <= (fighter.config.skill1.perfectParryWindow || 0.2);
+        const pulse = inPerfect ? 0.96 : 0.72 + Math.sin(fighter.animTime * 18) * 0.22;
         ctx.save();
         ctx.globalAlpha = pulse;
-        // 像素深边 + 翠绿半透铁壁护盾光墙 + 耀金棱线
         ctx.fillStyle = "#160d1f";
-        ctx.fillRect(19, -90, 14, 84);
-        ctx.fillStyle = "rgba(74, 222, 128, 0.78)";
-        ctx.fillRect(21, -88, 10, 80);
-        ctx.fillStyle = "#fef08a";
+        ctx.fillRect(19, -90, inPerfect ? 16 : 14, 84);
+        ctx.fillStyle = inPerfect ? "rgba(254, 240, 138, 0.94)" : "rgba(74, 222, 128, 0.76)";
+        ctx.fillRect(21, -88, inPerfect ? 12 : 10, 80);
+        ctx.fillStyle = inPerfect ? "#ffffff" : "#fef08a";
         ctx.fillRect(24, -84, 4, 72);
-        ctx.fillRect(18, -56, 16, 4);
-        ctx.fillRect(18, -36, 16, 4);
+        ctx.fillRect(18, -56, 18, 4);
+        ctx.fillRect(18, -36, 18, 4);
         ctx.restore();
       }
 
@@ -1670,7 +1670,7 @@
         ctx.fillRect(bx - barW * 0.5 + 1, by + 2, Math.round((barW - 2) * ratio), 4);
       }
 
-      // 磐岳一技能：原地 1 秒招架防御头顶像素倒计时条
+      // 磐岳一技能：原地 1 秒招架防御头顶像素倒计时条（前 0.2s 耀金提示「完美招架」）
       if (
         fighter.state === "skill1" &&
         fighter.config.skill1 &&
@@ -1678,26 +1678,26 @@
         !fighter.counterTriggered
       ) {
         const dur = fighter.config.skill1.duration || 1.0;
+        const inPerfect = fighter.stateTimer <= (fighter.config.skill1.perfectParryWindow || 0.2);
         const rem = Math.max(0, dur - fighter.stateTimer);
         const ratio = Math.max(0, Math.min(1, rem / dur));
         const bx = Math.round(screenX);
         const by = Math.round(screenY - 122);
-        const barW = 82;
-        const blinkOn = Math.floor(fighter.animTime * 12) % 2 === 0;
+        const barW = 86;
 
         ctx.fillStyle = "#120918";
         ctx.fillRect(bx - barW * 0.5 - 3, by - 14, barW + 6, 22);
-        ctx.strokeStyle = blinkOn ? "#fef08a" : "#4ade80";
+        ctx.strokeStyle = inPerfect ? "#fef08a" : "#4ade80";
         ctx.lineWidth = 2;
         ctx.strokeRect(bx - barW * 0.5 - 2, by - 13, barW + 4, 20);
 
         ctx.font = '900 11px "Consolas", "Courier New", "Microsoft YaHei", monospace';
-        ctx.fillStyle = blinkOn ? "#fef08a" : "#86efac";
-        ctx.fillText(`招架 ${rem.toFixed(1)}s`, bx, by - 2);
+        ctx.fillStyle = inPerfect ? "#fef08a" : "#86efac";
+        ctx.fillText(inPerfect ? `完美 ${rem.toFixed(1)}s` : `招架 ${rem.toFixed(1)}s`, bx, by - 2);
 
         ctx.fillStyle = "#14291d";
         ctx.fillRect(bx - barW * 0.5 + 1, by + 2, barW - 2, 4);
-        ctx.fillStyle = blinkOn ? "#fef08a" : "#4ade80";
+        ctx.fillStyle = inPerfect ? "#facc15" : "#4ade80";
         ctx.fillRect(bx - barW * 0.5 + 1, by + 2, Math.round((barW - 2) * ratio), 4);
       }
 
