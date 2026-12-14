@@ -55,8 +55,8 @@
 
       // 正在打普攻时自动连段或取消接技能
       if (self.state === "attack") {
-        const step = self.config.normalCombo[self.comboStep];
-        if (self.stateTimer >= step.cancelFrom && absX < 135 && absY < 48) {
+        const step = self.activeFollowUpAttack || self.config.normalCombo[self.comboStep];
+        if (step && self.stateTimer >= step.cancelFrom && absX < 135 && absY < 48) {
           if (self.comboStep >= 2 && self.skill2Cd <= 0 && Math.random() < 0.45) {
             cmd.skill2 = true;
           } else if (self.comboStep < self.config.normalCombo.length - 1) {
@@ -64,6 +64,21 @@
           }
         }
         return cmd;
+      }
+
+      // 若处于一技能 1 秒强化窗口（如苍岚疾风步后）：优先联动加速二技能或突进斩追击！
+      if (self.skill1EnhanceTimer > 0 && !target.isInvulnerable()) {
+        cmd.moveX = dx >= 0 ? 1 : -1;
+        if (self.skill2Cd <= 0 && absX < 360 && absY < 56 && Math.random() < 0.52) {
+          cmd.skill2 = true;
+          this.thinkTimer = 0.35;
+          return cmd;
+        }
+        if (absX < 215 && absY < 48) {
+          cmd.attack = true;
+          this.thinkTimer = 0.2;
+          return cmd;
+        }
       }
 
       this.thinkTimer -= dt;
@@ -110,11 +125,15 @@
 
       // 4. 技能起手与近战普攻判断（AI 自己拉方向面向目标，不依赖引擎自动锁敌）
       if (this.thinkTimer <= 0) {
-        // 远中距离：尝试一技能（火球/突刺）摸奖起手
-        if (absX > 135 && absX < 380 && absY < 32 && self.skill1Cd <= 0 && Math.random() < 0.55) {
+        // 远中距离：尝试一技能（火球/突刺/八向疾风滑步）摸奖或拉近起手
+        const isOmniDash = self.config.skill1 && self.config.skill1.type === "omni_dash_stance";
+        if (absX > 120 && absX < 380 && (isOmniDash ? absY < 85 : absY < 32) && self.skill1Cd <= 0 && Math.random() < 0.55) {
           cmd.moveX = dx >= 0 ? 1 : -1;
+          if (isOmniDash && absY > 18) {
+            cmd.moveY = dy > 0 ? 1 : -1;
+          }
           cmd.skill1 = true;
-          this.thinkTimer = 0.42;
+          this.thinkTimer = isOmniDash ? 0.16 : 0.42;
           return cmd;
         }
         // 中近距离：二技能控场/范围起手

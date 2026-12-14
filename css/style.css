@@ -457,6 +457,29 @@ body {
   background: linear-gradient(180deg, #1f536e 0%, #122436 100%);
 }
 
+.skill-slot.attack {
+  width: 56px;
+  height: 56px;
+  border-color: #d9823b;
+  background: linear-gradient(180deg, #4f2524 0%, #211018 100%);
+}
+
+.skill-slot.enhanced {
+  border-color: #ffe99e;
+  background: linear-gradient(180deg, #5cc4d6 0%, #1d5785 62%, #132c4d 100%);
+  box-shadow: 0 0 0 2px #120918, 0 0 18px rgba(125, 211, 252, 0.95), 0 0 28px rgba(255, 233, 158, 0.72);
+  animation: enhanceSlotPulse 0.42s ease-in-out infinite alternate;
+}
+
+.skill-slot.enhanced .skill-name {
+  color: #fff8c4;
+}
+
+@keyframes enhanceSlotPulse {
+  from { transform: translateY(0) scale(1); filter: brightness(1.04); }
+  to { transform: translateY(-3px) scale(1.08); filter: brightness(1.24); }
+}
+
 .skill-slot.pet .skill-name span {
   margin-left: 2px;
   color: #ffe99e;
@@ -2231,6 +2254,18 @@ kbd {
   box-shadow: 0 0 22px rgba(52, 211, 153, 0.98);
   border-color: #ecfdf5;
   animation: escapePulse 0.65s ease-in-out infinite alternate;
+}
+
+.touch-btn.enhanced {
+  background: radial-gradient(circle at 32% 32%, #fff8d6 0%, #38bdf8 55%, #1d4ed8 100%);
+  border-color: #ffe99e;
+  box-shadow: 0 4px 0 #120918, 0 0 22px rgba(125, 211, 252, 0.96), 0 0 32px rgba(255, 233, 158, 0.8);
+  animation: enhanceTouchPulse 0.42s ease-in-out infinite alternate;
+}
+
+@keyframes enhanceTouchPulse {
+  from { transform: scale(1); filter: brightness(1.05); }
+  to { transform: scale(1.1); filter: brightness(1.25); }
 }
 
 @keyframes escapePulse {

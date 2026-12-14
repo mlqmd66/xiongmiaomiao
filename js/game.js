@@ -220,8 +220,11 @@
         energyOrbs: Array.from(document.querySelectorAll(`#${prefix}EnergyOrbs .orb`)),
         combo: document.getElementById(`${prefix}Combo`),
         escapeBadge: document.getElementById(`${prefix}EscapeBadge`),
+        attackSlot: document.getElementById(`${prefix}AttackSlot`),
+        attackName: document.getElementById(`${prefix}AttackName`),
         skill1Name: document.getElementById(`${prefix}Skill1Name`),
         skill1Mask: document.getElementById(`${prefix}Skill1Mask`),
+        skill2Slot: document.getElementById(`${prefix}Skill2Slot`),
         skill2Name: document.getElementById(`${prefix}Skill2Name`),
         skill2Mask: document.getElementById(`${prefix}Skill2Mask`),
         ultSlot: document.getElementById(`${prefix}UltSlot`),
@@ -1713,6 +1716,26 @@
 
       this._setMask(d.skill1Mask, fighter.skill1Cd);
       this._setMask(d.skill2Mask, fighter.skill2Cd);
+
+      // 一技能 1 秒高亮窗口：同步点亮 PC 端普攻「突进斩!」与二技能「极速气旋」联动强化提示
+      const enhanceActive = fighter.skill1EnhanceTimer > 0;
+      const hasFollowUp = !!(fighter.config.skill1 && fighter.config.skill1.followUpAttack);
+      const hasEnhancedS2 = !!(fighter.config.skill2 && fighter.config.skill2.enhancedProjectile);
+      if (d.attackSlot) {
+        d.attackSlot.classList.toggle("enhanced", enhanceActive && hasFollowUp);
+      }
+      if (d.attackName) {
+        d.attackName.textContent = enhanceActive && hasFollowUp ? "突进斩!" : "普攻";
+      }
+      if (d.skill2Slot) {
+        d.skill2Slot.classList.toggle("enhanced", enhanceActive && hasEnhancedS2 && fighter.skill2Cd <= 0);
+      }
+      if (d.skill2Name) {
+        d.skill2Name.textContent =
+          enhanceActive && hasEnhancedS2 && fighter.config.skill2.enhancedShortName
+            ? fighter.config.skill2.enhancedShortName
+            : fighter.config.skill2.shortName;
+      }
       if (fighter.escapeCd > 0.05) {
         this._setMask(d.escapeMask, fighter.escapeCd);
       } else if (fighter.energy < escapeCost) {

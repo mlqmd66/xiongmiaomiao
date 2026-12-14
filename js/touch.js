@@ -38,6 +38,7 @@
         joyBase: document.getElementById("touchJoyBase"),
         joyKnob: document.getElementById("touchJoyKnob"),
         btnAttack: document.getElementById("touchBtnAttack"),
+        attackLabel: document.querySelector("#touchBtnAttack .t-label"),
         btnSkill1: document.getElementById("touchBtnSkill1"),
         btnSkill2: document.getElementById("touchBtnSkill2"),
         btnUlt: document.getElementById("touchBtnUlt"),
@@ -245,9 +246,25 @@
      */
     syncHud(fighter) {
       if (!this.enabled || !fighter) return;
+      const enhanceActive = fighter.skill1EnhanceTimer > 0;
+      const hasFollowUp = !!(fighter.config.skill1 && fighter.config.skill1.followUpAttack);
+      const hasEnhancedS2 = !!(fighter.config.skill2 && fighter.config.skill2.enhancedProjectile);
+
       this.dom.skill1Name.textContent = fighter.config.skill1.shortName;
-      this.dom.skill2Name.textContent = fighter.config.skill2.shortName;
+      this.dom.skill2Name.textContent =
+        enhanceActive && hasEnhancedS2 && fighter.config.skill2.enhancedShortName
+          ? fighter.config.skill2.enhancedShortName
+          : fighter.config.skill2.shortName;
       this.dom.ultName.textContent = fighter.config.ultimate.shortName;
+      if (this.dom.btnAttack) {
+        this.dom.btnAttack.classList.toggle("enhanced", enhanceActive && hasFollowUp);
+      }
+      if (this.dom.attackLabel) {
+        this.dom.attackLabel.textContent = enhanceActive && hasFollowUp ? "突进斩!" : "普攻";
+      }
+      if (this.dom.btnSkill2) {
+        this.dom.btnSkill2.classList.toggle("enhanced", enhanceActive && hasEnhancedS2 && fighter.skill2Cd <= 0);
+      }
       if (this.dom.itemName && fighter.itemSpec) {
         this.dom.itemName.textContent = fighter.itemSpec.shortName;
       }

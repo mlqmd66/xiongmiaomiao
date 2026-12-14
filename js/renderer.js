@@ -622,12 +622,26 @@
         backArmY = -46 - wCos * 4;
         weaponAngle = -0.35 + wCycle * 0.22;
       } else if (fighter.state === "attack") {
-        const stepSpec = fighter.config.normalCombo[fighter.comboStep] || {};
+        const stepSpec = fighter.activeFollowUpAttack || fighter.config.normalCombo[fighter.comboStep] || {};
         const inWindup = fighter.stateTimer < (stepSpec.startup || 0.06);
         const inActive = !inWindup && fighter.stateTimer <= (stepSpec.activeEnd || 0.16);
         const pose = stepSpec.animPose || (fighter.comboStep === 0 ? "jab" : fighter.comboStep === 1 ? "kick" : fighter.comboStep === 2 ? "uppercut" : "heavySmash");
 
-        if (pose === "jab") {
+        if (pose === "dashSlash") {
+          // 苍岚一技能派生：疾风突斩（极速贴地突进 + 大弧度顺劈斩）
+          isWindupGlint = inWindup;
+          torsoLean = inWindup ? -0.18 : inActive ? 0.42 : 0.16;
+          bodyOffsetY = inActive ? 6 : 2;
+          scaleX = inActive ? 1.2 : 1.02;
+          scaleY = inActive ? 0.86 : 0.98;
+          frontArmX = inWindup ? -10 : inActive ? 42 : 28;
+          frontArmY = inWindup ? -68 : inActive ? -48 : -52;
+          backArmX = -24;
+          backArmY = -48;
+          frontLegX = 24;
+          backLegX = -22;
+          weaponAngle = inWindup ? -2.3 : inActive ? 0.25 : 0.55;
+        } else if (pose === "jab") {
           torsoLean = inWindup ? -0.1 : inActive ? 0.18 : 0.06;
           frontArmX = inWindup ? 4 : inActive ? 34 : 20;
           frontArmY = -54;
@@ -742,7 +756,23 @@
         const inWindup = fighter.stateTimer < startup;
         isWindupGlint = inWindup;
 
-        if (spec.type === "multi_dash" || spec.type === "lightning_charge") {
+        if (spec.type === "omni_dash_stance") {
+          // 苍岚一技能：疾风滑步（低重心高速滑行 + 球棒横收腰侧蓄势）
+          isWindupGlint = true;
+          torsoLean = 0.36;
+          bodyOffsetY = 9;
+          scaleX = 1.16;
+          scaleY = 0.88;
+          frontLegX = 22;
+          frontLegY = -4;
+          backLegX = -26;
+          backLegY = -10;
+          frontArmX = 14;
+          frontArmY = -44;
+          backArmX = -24;
+          backArmY = -52;
+          weaponAngle = -2.45;
+        } else if (spec.type === "multi_dash" || spec.type === "lightning_charge") {
           const inPhase2 = spec.type === "multi_dash" && fighter.stateTimer >= spec.secondHitStart;
           torsoLean = inWindup ? -0.2 : inPhase2 ? -0.18 : 0.36;
           bodyOffsetY = inWindup ? 6 : 4;
@@ -1065,6 +1095,21 @@
         ctx.stroke();
       }
 
+      // 一技能高亮联动强化光环（1 秒内提示可普攻突进斩 / 强化二技能加速）
+      if (fighter.skill1EnhanceTimer > 0) {
+        const pulse = 0.65 + Math.sin(fighter.animTime * 28) * 0.35;
+        ctx.strokeStyle = `rgba(125, 211, 252, ${pulse.toFixed(2)})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, -48, 34 + Math.sin(fighter.animTime * 22) * 4, fighter.animTime * 10, fighter.animTime * 10 + Math.PI * 1.35);
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(255, 233, 158, ${(pulse * 0.9).toFixed(2)})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, -48, 41, -fighter.animTime * 12, -fighter.animTime * 12 + Math.PI * 1.1);
+        ctx.stroke();
+      }
+
       // 技能能量光晕
       if (fighter.state === "skill1" || fighter.state === "skill2" || fighter.state === "ultimate") {
         ctx.strokeStyle = colors.primary;
@@ -1084,6 +1129,33 @@
       ctx.fillText(fighter.slot.toUpperCase(), Math.round(screenX) + 2, Math.round(screenY - 100) + 2);
       ctx.fillStyle = fighter.slot === "p1" ? "#8be3f5" : "#ffd27d";
       ctx.fillText(fighter.slot.toUpperCase(), Math.round(screenX), Math.round(screenY - 100));
+
+      // 1 秒内高亮普攻突斩 & 联动二技能头顶像素提示条
+      if (fighter.skill1EnhanceTimer > 0) {
+        const ratio = Math.max(0, Math.min(1, fighter.skill1EnhanceTimer / (fighter.skill1EnhanceMax || 1.0)));
+        const bx = Math.round(screenX);
+        const by = Math.round(screenY - 122);
+        const barW = 76;
+        const blinkOn = Math.floor(fighter.animTime * 16) % 2 === 0;
+
+        // 像素底板与金青描边
+        ctx.fillStyle = "#120918";
+        ctx.fillRect(bx - barW * 0.5 - 3, by - 14, barW + 6, 22);
+        ctx.strokeStyle = blinkOn ? "#ffe99e" : "#5cc4d6";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(bx - barW * 0.5 - 2, by - 13, barW + 4, 20);
+
+        // 提示文字：普攻突斩!
+        ctx.font = '900 11px "Consolas", "Courier New", "Microsoft YaHei", monospace';
+        ctx.fillStyle = blinkOn ? "#ffe99e" : "#bae6fd";
+        ctx.fillText("普攻·突斩!", bx, by - 2);
+
+        // 1 秒实时倒计时条
+        ctx.fillStyle = "#291b38";
+        ctx.fillRect(bx - barW * 0.5 + 1, by + 2, barW - 2, 4);
+        ctx.fillStyle = blinkOn ? "#ffe99e" : "#38bdf8";
+        ctx.fillRect(bx - barW * 0.5 + 1, by + 2, Math.round((barW - 2) * ratio), 4);
+      }
       ctx.restore();
 
       // 调试判定框层（按 H 开启：绿=受击框、红=攻击判定框）
@@ -1177,6 +1249,36 @@
         ctx.beginPath();
         ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
         ctx.fill();
+      } else if (proj.spec.style === "tornado_fast") {
+        // 苍岚一技能联动强化版：极速狂风气旋（双层金青暴风环 + 拖尾横拉速度线）
+        const dir = proj.facing;
+        ctx.strokeStyle = "rgba(255, 233, 158, 0.78)";
+        ctx.lineWidth = 3;
+        for (let s = 0; s < 5; s++) {
+          const ly = -30 + s * 14 + Math.sin(proj.age * 42 + s) * 3;
+          const tailLen = 38 + (s % 2) * 26;
+          ctx.beginPath();
+          ctx.moveTo(-dir * 12, ly);
+          ctx.lineTo(-dir * (12 + tailLen), ly);
+          ctx.stroke();
+        }
+        ctx.fillStyle = "rgba(186, 230, 253, 0.44)";
+        ctx.beginPath();
+        ctx.moveTo(-34, -38);
+        ctx.lineTo(34, -38);
+        ctx.lineTo(13, 36);
+        ctx.lineTo(-13, 36);
+        ctx.closePath();
+        ctx.fill();
+        for (let i = 0; i < 5; i++) {
+          const offsetY = 30 - i * 16;
+          const radiusX = 18 + i * 8 + Math.sin(proj.age * 46 + i * 1.4) * 5;
+          ctx.strokeStyle = i % 2 === 0 ? "#ffe99e" : "#38bdf8";
+          ctx.lineWidth = i % 2 === 0 ? 3.5 : 4.5;
+          ctx.beginPath();
+          ctx.ellipse(0, offsetY, radiusX, 9, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
       } else {
         // 风刃旋风渲染
         ctx.strokeStyle = proj.spec.color;

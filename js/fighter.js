@@ -83,6 +83,14 @@
       this.ultTriggeredHits = new Set();
       this.afterimageTimer = 0;
 
+      // 一技能派生强化窗口（如苍岚：滑步后 1 秒内普攻突进斩 / 联动加速二技能）
+      this.skill1EnhanceTimer = 0;
+      this.skill1EnhanceMax = 1.0;
+      this.dashDirX = this.startFacing;
+      this.dashDirY = 0;
+      this.activeFollowUpAttack = null;
+      this.skill2Enhanced = false;
+
       // 受击、保护与无敌/增益状态
       this.invulnTimer = 0;
       this.hitFlashTimer = 0;
@@ -180,6 +188,9 @@
       if (this.landSquashTimer > 0) this.landSquashTimer = Math.max(0, this.landSquashTimer - dt);
       if (this.superArmorTimer > 0) this.superArmorTimer = Math.max(0, this.superArmorTimer - dt);
       if (this.speedBoostTimer > 0) this.speedBoostTimer = Math.max(0, this.speedBoostTimer - dt);
+      if (this.skill1EnhanceTimer > 0 && this.state !== "skill1") {
+        this.skill1EnhanceTimer = Math.max(0, this.skill1EnhanceTimer - dt);
+      }
 
       if (this.comboDisplayTimer > 0) {
         this.comboDisplayTimer -= dt;
@@ -224,10 +235,10 @@
           this._updateNormalAttack(dt, cmd, opponent, game);
           break;
         case "skill1":
-          this._updateSkill(dt, this.config.skill1, "skill1", opponent, game);
+          this._updateSkill(dt, this.config.skill1, "skill1", opponent, game, cmd);
           break;
         case "skill2":
-          this._updateSkill(dt, this.config.skill2, "skill2", opponent, game);
+          this._updateSkill(dt, this.config.skill2, "skill2", opponent, game, cmd);
           break;
         case "ultimate":
           this._updateUltimate(dt, opponent, game);
@@ -318,18 +329,52 @@
     }
 
     _startNormalAttack(stepIndex, opponent, cmd, game) {
-      const step = this.config.normalCombo[stepIndex];
+      // 若处于一技能强化高亮窗口内（例如苍岚疾风步后 1 秒），点击普攻直接触发向人物方向突进斩！
+      const followUp =
+        stepIndex === 0 &&
+        this.skill1EnhanceTimer > 0 &&
+        this.config.skill1 &&
+        this.config.skill1.followUpAttack
+          ? this.config.skill1.followUpAttack
+          : null;
+
       // 按玩家当前推的方向转向（不推方向则保持角色原本朝向，不强制锁定对手）
       this._applyInputFacing(cmd);
       this.state = "attack";
       this.comboStep = stepIndex;
       this.stateTimer = 0;
-      this.stateDuration = step.duration;
       this.currentHitTargets.clear();
       this.vfxPlayed = false;
       this.afterimageTimer = 0;
-      this.vx = this.facing * step.moveX;
       this.vy = 0;
+
+      if (followUp) {
+        this.skill1EnhanceTimer = 0;
+        this.activeFollowUpAttack = followUp;
+        this.stateDuration = followUp.duration;
+        this.vx = this.facing * followUp.dashSpeedX;
+        if (game) {
+          game.effects.spawnRing(this.x, this.y, 12, 68, followUp.vfx.color, 0.44, 0.22);
+          game.effects.spawnAfterimage(this, followUp.vfx.color);
+          game.effects.spawnFloatingText(
+            this.x,
+            this.y,
+            this.z + 28,
+            followUp.name + "!",
+            followUp.vfx.accentColor || "#fff8e6",
+            1.02
+          );
+          if (game.audio && !game.onCover) {
+            game.audio.playSwing(true);
+          }
+        }
+        return;
+      }
+
+      this.activeFollowUpAttack = null;
+      const step = this.config.normalCombo[stepIndex];
+      this.stateDuration = step.duration;
+      this.vx = this.facing * step.moveX;
 
       // 角色差异化普攻特效：短暂霸体（如磐岳 3A）/ 瞬影切入（如影牙 4A）
       if (game && step.armorDuration) {
@@ -351,13 +396,28 @@
     }
 
     _updateNormalAttack(dt, cmd, opponent, game) {
-      const step = this.config.normalCombo[this.comboStep];
+      const step = this.activeFollowUpAttack || this.config.normalCombo[this.comboStep];
+      const isFollowUp = !!this.activeFollowUpAttack;
+
+      // 一技能派生「疾风突斩」：前段高速突进 + 末尾急停，伴随密集残影
+      if (isFollowUp) {
+        if (this.stateTimer <= (step.dashEnd || 0.16)) {
+          this.vx = this.facing * step.dashSpeedX;
+          this.afterimageTimer -= dt;
+          if (this.afterimageTimer <= 0) {
+            this.afterimageTimer = 0.032;
+            game.effects.spawnAfterimage(this, step.vfx.color);
+          }
+        } else {
+          this.vx *= 0.72;
+        }
+      }
 
       // 攻击判定帧开始时播放斩击弧光 + 差异化冲击环 / 派生小飞行道具
       if (!this.vfxPlayed && this.stateTimer >= step.startup) {
         this.vfxPlayed = true;
         game.effects.spawnSlash(
-          this.x + this.facing * 42,
+          this.x + this.facing * (isFollowUp ? 56 : 42),
           this.y,
           this.z + 52,
           this.facing,
@@ -365,6 +425,17 @@
           step.vfx.color,
           step.vfx.type
         );
+        if (isFollowUp) {
+          game.effects.spawnSlash(
+            this.x + this.facing * 44,
+            this.y,
+            this.z + 48,
+            this.facing,
+            step.vfx.radius * 0.78,
+            step.vfx.accentColor || "#fff8e6",
+            "slash"
+          );
+        }
         if (step.ringVfx) {
           game.effects.spawnRing(
             this.x + this.facing * 32,
@@ -386,7 +457,7 @@
       }
 
       // 滑步/瞬袭普攻段生成速度残影
-      if (step.afterimage && this.stateTimer >= step.startup && this.stateTimer <= step.activeEnd) {
+      if (!isFollowUp && step.afterimage && this.stateTimer >= step.startup && this.stateTimer <= step.activeEnd) {
         this.afterimageTimer -= dt;
         if (this.afterimageTimer <= 0) {
           this.afterimageTimer = 0.045;
@@ -405,7 +476,7 @@
           hitstop: step.hitstop,
           shake: step.shake,
           sweepGround: step.sweepGround,
-          energyGain: 0,
+          energyGain: isFollowUp ? step.energyGainOnHit || 0 : 0,
           sparkColor: step.vfx.color,
         });
       }
@@ -414,37 +485,44 @@
       if (this.stateTimer >= step.cancelFrom) {
         if (cmd.ultimate && this.energy >= this.config.ultimate.energyCost) {
           cmd.consume("ultimate");
+          this.activeFollowUpAttack = null;
           this._startUltimate(opponent, game, cmd);
           return;
         }
         if (cmd.pet && this.petCd <= 0 && this.petCharges > 0) {
           cmd.consume("pet");
+          this.activeFollowUpAttack = null;
           this._startSpecialCast("pet", game, cmd);
           return;
         }
         if (cmd.item && this.itemCd <= 0) {
           cmd.consume("item");
+          this.activeFollowUpAttack = null;
           this._startSpecialCast("item", game, cmd);
           return;
         }
         if (cmd.skill1 && this.skill1Cd <= 0) {
           cmd.consume("skill1");
+          this.activeFollowUpAttack = null;
           this._startSkill("skill1", opponent, game, cmd);
           return;
         }
         if (cmd.skill2 && this.skill2Cd <= 0) {
           cmd.consume("skill2");
+          this.activeFollowUpAttack = null;
           this._startSkill("skill2", opponent, game, cmd);
           return;
         }
         if (cmd.attack && this.comboStep < this.config.normalCombo.length - 1) {
           cmd.consume("attack");
+          this.activeFollowUpAttack = null;
           this._startNormalAttack(this.comboStep + 1, opponent, cmd, game);
           return;
         }
       }
 
       if (this.stateTimer >= this.stateDuration) {
+        this.activeFollowUpAttack = null;
         this.state = "idle";
         this.stateTimer = 0;
       }
@@ -458,6 +536,7 @@
       this.state = skillKey;
       this.stateTimer = 0;
       this.stateDuration = spec.duration;
+      this.activeFollowUpAttack = null;
       this.currentHitTargets.clear();
       this.skillFired = false;
       this.skillPhase2Done = false;
@@ -467,7 +546,39 @@
       this.vx = 0;
       this.vy = 0;
 
-      if (spec.type === "lightning_charge") {
+      // 检查是否触发「一技能高亮窗口 → 联动强化二技能」
+      let isLinkedSkill2 = false;
+      if (skillKey === "skill2" && this.skill1EnhanceTimer > 0 && spec.enhancedProjectile) {
+        isLinkedSkill2 = true;
+        this.skill2Enhanced = true;
+        this.skill1EnhanceTimer = 0;
+        this.stateDuration = spec.enhancedDuration || spec.duration;
+        game.effects.spawnRing(this.x, this.y, 16, 76, "#ffe99e", 0.46, 0.26);
+        game.effects.spawnRing(this.x, this.y, 26, 56, "#38bdf8", 0.44, 0.22);
+      } else if (skillKey === "skill2") {
+        this.skill2Enhanced = false;
+      }
+
+      if (spec.type === "omni_dash_stance") {
+        // 苍岚一技能：向任意输入方向位移一小段，并开启 1 秒普攻突斩/强化二技能高亮窗口
+        const mx = cmd ? cmd.moveX : 0;
+        const my = cmd ? cmd.moveY : 0;
+        const mag = Math.hypot(mx, my);
+        if (mag > 0.12) {
+          this.dashDirX = mx / mag;
+          this.dashDirY = my / mag;
+          if (Math.abs(mx) > 0.12) {
+            this.facing = mx > 0 ? 1 : -1;
+          }
+        } else {
+          this.dashDirX = this.facing;
+          this.dashDirY = 0;
+        }
+        this.skill1EnhanceTimer = spec.buffDuration || 1.0;
+        this.skill1EnhanceMax = this.skill1EnhanceTimer;
+        game.effects.spawnRing(this.x, this.y, 8, 56, spec.vfx.color, 0.36, 0.22);
+        game.effects.spawnAfterimage(this, spec.vfx.trailColor);
+      } else if (spec.type === "lightning_charge") {
         this.superArmorTimer = Math.max(this.superArmorTimer, 0.36);
         game.effects.spawnRing(this.x, this.y, 18, 66, spec.vfx.color, 0.44, 0.24);
       } else if (spec.type === "shadow_blink") {
@@ -486,8 +597,10 @@
       }
 
       // 技能前摇起手蓄力闪光 + 音效反馈（让起手更清晰有力量感）
-      const fxColor = (spec.vfx && spec.vfx.color) || (spec.projectile && spec.projectile.color) || this.config.colors.primary;
-      game.effects.spawnImpactFlash(this.x + this.facing * 14, this.y, this.z + 52, fxColor, false);
+      const fxColor = isLinkedSkill2
+        ? "#ffe99e"
+        : (spec.vfx && spec.vfx.color) || (spec.projectile && spec.projectile.color) || this.config.colors.primary;
+      game.effects.spawnImpactFlash(this.x + this.facing * 14, this.y, this.z + 52, fxColor, isLinkedSkill2);
       if (game.audio && !game.onCover) {
         game.audio.playSkillCast();
       }
@@ -496,14 +609,48 @@
         this.x,
         this.y,
         this.z + 20,
-        spec.shortName,
-        this.config.colors.accent,
-        0.95
+        isLinkedSkill2 ? "疾风联动·极速气旋!" : spec.shortName,
+        isLinkedSkill2 ? "#ffe99e" : this.config.colors.accent,
+        isLinkedSkill2 ? 1.08 : 0.95
       );
     }
 
-    _updateSkill(dt, spec, skillKey, opponent, game) {
-      if (spec.type === "dash_strike") {
+    _updateSkill(dt, spec, skillKey, opponent, game, cmd) {
+      if (spec.type === "omni_dash_stance") {
+        // 苍岚一技能：任意方向高速短距滑步（带青色疾风残影，中后段可直接派生普攻突斩或加速二技能）
+        if (this.stateTimer <= (spec.dashEnd || 0.17)) {
+          this.vx = this.dashDirX * spec.dashSpeedX;
+          this.vy = this.dashDirY * spec.dashSpeedY;
+          this.afterimageTimer -= dt;
+          if (this.afterimageTimer <= 0) {
+            this.afterimageTimer = 0.036;
+            game.effects.spawnAfterimage(this, spec.vfx.trailColor);
+            game.effects.spawnHitSparks(this.x, this.y, this.z + 18, spec.vfx.color, 3);
+          }
+        } else {
+          this.vx *= 0.65;
+          this.vy *= 0.65;
+        }
+
+        // 滑步过半后支持丝滑取消衔接：普攻突斩 / 联动极速二技能 / 大招
+        if (cmd && this.stateTimer >= (spec.cancelFrom || 0.11)) {
+          if (cmd.ultimate && this.energy >= this.config.ultimate.energyCost) {
+            cmd.consume("ultimate");
+            this._startUltimate(opponent, game, cmd);
+            return;
+          }
+          if (cmd.skill2 && this.skill2Cd <= 0) {
+            cmd.consume("skill2");
+            this._startSkill("skill2", opponent, game, cmd);
+            return;
+          }
+          if (cmd.attack) {
+            cmd.consume("attack");
+            this._startNormalAttack(0, opponent, cmd, game);
+            return;
+          }
+        }
+      } else if (spec.type === "dash_strike") {
         if (this.stateTimer >= spec.startup && this.stateTimer <= spec.activeEnd) {
           this.vx = this.facing * spec.dashSpeedX;
           this.afterimageTimer -= dt;
@@ -750,11 +897,27 @@
           this.vx *= 0.75;
         }
       } else if (spec.type === "projectile") {
-        if (!this.skillFired && this.stateTimer >= spec.fireTime) {
+        const isEnhanced = skillKey === "skill2" && this.skill2Enhanced && spec.enhancedProjectile;
+        const fireTime = isEnhanced ? (spec.enhancedFireTime || spec.fireTime * 0.5) : spec.fireTime;
+        const projSpec = isEnhanced ? spec.enhancedProjectile : spec.projectile;
+        if (!this.skillFired && this.stateTimer >= fireTime) {
           this.skillFired = true;
-          const proj = new StreetArena.Projectile(this, spec.projectile, spec.energyGainOnHit);
+          const proj = new StreetArena.Projectile(this, projSpec, spec.energyGainOnHit);
           game.projectiles.push(proj);
-          game.effects.spawnRing(this.x + this.facing * 38, this.y, this.z + 44, 46, spec.projectile.color, 0.55, 0.18);
+          game.effects.spawnRing(
+            this.x + this.facing * 38,
+            this.y,
+            this.z + 44,
+            isEnhanced ? 72 : 46,
+            projSpec.color,
+            0.55,
+            isEnhanced ? 0.24 : 0.18
+          );
+          if (isEnhanced) {
+            game.effects.spawnSlash(this.x + this.facing * 48, this.y, this.z + 50, this.facing, 90, "#ffe99e", "heavySlash");
+            game.effects.addShake(5.5, 0.14);
+            if (game.audio && !game.onCover) game.audio.playSwing(true);
+          }
         }
       } else if (spec.type === "aoe_burst") {
         if (this.stateTimer >= spec.startup && this.stateTimer <= spec.activeEnd) {
@@ -782,6 +945,7 @@
       if (this.stateTimer >= this.stateDuration) {
         this.state = "idle";
         this.stateTimer = 0;
+        if (skillKey === "skill2") this.skill2Enhanced = false;
         if (spec.type === "leap_slam") this.z = 0;
       }
     }
@@ -1126,6 +1290,9 @@
 
       // 击杀判定
       if (this.hp <= 0) {
+        this.activeFollowUpAttack = null;
+        this.skill2Enhanced = false;
+        this.skill1EnhanceTimer = 0;
         this.state = "dead";
         this.stateTimer = 0;
         this.vx = hitDir * 290;
@@ -1138,6 +1305,9 @@
       if (this.superArmorTimer > 0) {
         return true;
       }
+
+      this.activeFollowUpAttack = null;
+      this.skill2Enhanced = false;
 
       // 连招黄保护判定（单套连招累计伤害达到最大血量的 60% 时触发，并立即半空无敌）
       const ratio = StreetArena.CONFIG.combat.protectionHpRatio || 0.6;
@@ -1319,7 +1489,7 @@
      */
     getDebugActiveHitbox() {
       if (this.state === "attack") {
-        const step = this.config.normalCombo[this.comboStep];
+        const step = this.activeFollowUpAttack || this.config.normalCombo[this.comboStep];
         if (this.stateTimer >= step.startup && this.stateTimer <= step.activeEnd) {
           return this._buildWorldHitbox(step.hitbox);
         }
@@ -1367,6 +1537,8 @@
         hf: Math.round(this.hitFlashTimer * 100) / 100,
         pr: this.isProtected ? 1 : 0,
         cc: this.comboCount,
+        enT: Math.round(this.skill1EnhanceTimer * 100) / 100,
+        fua: this.activeFollowUpAttack ? 1 : 0,
       };
     }
 
@@ -1404,6 +1576,11 @@
       this.hitFlashTimer = s.hf;
       this.isProtected = !!s.pr;
       this.comboCount = s.cc;
+      this.skill1EnhanceTimer = s.enT || 0;
+      this.activeFollowUpAttack =
+        s.fua && this.config.skill1 && this.config.skill1.followUpAttack
+          ? this.config.skill1.followUpAttack
+          : null;
     }
   }
 
