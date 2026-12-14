@@ -872,6 +872,13 @@
         this.vx = 0;
         this.vy = 0;
         if (!this.counterTriggered) {
+          // 招架期间按普攻可立刻结束招架并转为普通攻击
+          if (cmd && cmd.attack && this.stateTimer >= 0.05) {
+            cmd.consume("attack");
+            this.counterTriggered = false;
+            this._startNormalAttack(0, opponent, cmd, game);
+            return;
+          }
           this.afterimageTimer -= dt;
           if (this.afterimageTimer <= 0) {
             this.afterimageTimer = 0.45;
