@@ -109,8 +109,9 @@
         item.draw();
       }
 
-      // 落雷、斩击弧光、跨 Y 轴大剑裂空斩、巨型火拳、命中爆裂星光、粒子、暖光微尘与伤害飘字
+      // 落雷、道具专属像素爆发、斩击弧光、跨 Y 轴大剑裂空斩、巨型火拳、命中爆裂星光、粒子、暖光微尘与伤害飘字
       this._drawLightningBolts(ctx, game.effects.bolts);
+      this._drawItemFx(ctx, game.effects.itemFx);
       this._drawSlashes(ctx, game.effects.slashes);
       this._drawCrossYSlashes(ctx, game.effects.crossYSlashes);
       this._drawGiantFists(ctx, game.effects.giantFists);
@@ -1551,13 +1552,48 @@
         ctx.restore();
       }
 
-      // 护盾药剂金色霸体光圈
+      // 护盾药剂：复古像素金色六角能量护盾（旋转护甲光片 + 霸体角标）
       if (fighter.superArmorTimer > 0) {
-        ctx.strokeStyle = "rgba(255, 224, 125, 0.92)";
-        ctx.lineWidth = 3.5;
+        const sp = 0.78 + Math.sin(fighter.animTime * 16) * 0.2;
+        ctx.save();
+        ctx.globalAlpha = sp;
+        ctx.strokeStyle = "#160d1f";
+        ctx.lineWidth = 5;
         ctx.beginPath();
-        ctx.ellipse(0, -44, 34, 48, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, -45, 36, 50, 0, 0, Math.PI * 2);
         ctx.stroke();
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.strokeStyle = "#fef08a";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(0, -45, 31, 44, 0, fighter.animTime * 5, fighter.animTime * 5 + Math.PI * 1.4);
+        ctx.stroke();
+        // 环绕旋转的 4 枚像素金盾节点
+        for (let i = 0; i < 4; i++) {
+          const ang = fighter.animTime * 4.5 + (i * Math.PI) / 2;
+          const sx = Math.round(Math.cos(ang) * 36);
+          const sy = Math.round(-45 + Math.sin(ang) * 48);
+          ctx.fillStyle = "#160d1f";
+          ctx.fillRect(sx - 4, sy - 4, 8, 8);
+          ctx.fillStyle = "#fef08a";
+          ctx.fillRect(sx - 2, sy - 2, 4, 4);
+        }
+        ctx.restore();
+      }
+
+      // 震荡气罐 2.5s 加速：脚底与身后拉出青白疾风像素流线
+      if (fighter.speedBoostTimer > 0) {
+        ctx.save();
+        for (let i = 0; i < 4; i++) {
+          const phase = (fighter.animTime * 28 + i * 7) % 28;
+          const ly = -16 - i * 16;
+          const len = 18 + (i % 2) * 14;
+          ctx.fillStyle = i % 2 === 0 ? "rgba(56, 189, 248, 0.82)" : "rgba(224, 242, 254, 0.88)";
+          ctx.fillRect(Math.round(-22 - phase * 0.9 - len), ly, len, 3);
+        }
+        ctx.restore();
       }
 
       // 一技能高亮联动强化光环（1 秒内提示可普攻突进斩 / 强化二技能加速）
@@ -1786,39 +1822,64 @@
         ctx.arc(0, 0, 38, 0, Math.PI * 2);
         ctx.fill();
       } else if (proj.spec.style === "hounds") {
-        // 宠物·机械猎犬小队高速冲锋渲染（3 只并排突袭）
+        // 宠物·机械猎犬小队高速冲锋渲染（3 只复古像素重装机械猎犬 + 喷射尾焰）
         ctx.scale(proj.facing, 1);
+        const ink = "#160d1f";
         const offsets = [
-          { dx: 18, dy: 0 },
-          { dx: -16, dy: -16 },
-          { dx: -12, dy: 16 },
+          { dx: 22, dy: 0, scale: 1.08 },
+          { dx: -18, dy: -18, scale: 0.94 },
+          { dx: -14, dy: 18, scale: 0.96 },
         ];
         for (let i = 0; i < offsets.length; i++) {
           const o = offsets[i];
-          const bounce = Math.sin(proj.age * 28 + i * 1.8) * 4;
+          const runPhase = proj.age * 32 + i * 2.1;
+          const bounce = Math.sin(runPhase) * 4;
+          const legSwing = Math.sin(runPhase) * 7;
           ctx.save();
           ctx.translate(o.dx, o.dy + bounce);
-          // 速度残影线
-          ctx.strokeStyle = "rgba(254, 240, 138, 0.65)";
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.moveTo(-42, 4);
-          ctx.lineTo(-16, 4);
-          ctx.stroke();
-          // 猎犬躯干
-          ctx.fillStyle = "#92400e";
-          ctx.beginPath();
-          ctx.ellipse(0, 6, 20, 11, 0, 0, Math.PI * 2);
-          ctx.fill();
-          // 猎犬头与项圈
-          ctx.fillStyle = "#b45309";
-          ctx.beginPath();
-          ctx.arc(18, 0, 10, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = "#dc2626";
-          ctx.fillRect(10, 4, 5, 8);
+          ctx.scale(o.scale, o.scale);
+
+          // 喷射推进尾焰 + 金色速度线
+          ctx.fillStyle = "rgba(251, 146, 60, 0.72)";
+          ctx.fillRect(-46 - (i % 2) * 8, -2, 26, 8);
           ctx.fillStyle = "#fef08a";
-          ctx.fillRect(21, -3, 4, 2.5);
+          ctx.fillRect(-38, 0, 18, 4);
+          ctx.fillStyle = "rgba(254, 240, 138, 0.65)";
+          ctx.fillRect(-56, -8, 22, 2);
+          ctx.fillRect(-52, 10, 20, 2);
+
+          // 机械奔跑四肢（深色描边）
+          ctx.fillStyle = ink;
+          ctx.fillRect(-16 + legSwing, 8, 8, 12);
+          ctx.fillRect(8 - legSwing, 8, 8, 12);
+          ctx.fillStyle = "#94a3b8";
+          ctx.fillRect(-14 + legSwing, 10, 4, 8);
+          ctx.fillRect(10 - legSwing, 10, 4, 8);
+
+          // 重装猎犬像素躯干（深边 + 橙钢护甲 + 发光核心）
+          ctx.fillStyle = ink;
+          ctx.fillRect(-22, -9, 38, 20);
+          ctx.fillStyle = "#334155";
+          ctx.fillRect(-20, -7, 34, 16);
+          ctx.fillStyle = "#f97316";
+          ctx.fillRect(-16, -7, 24, 9);
+          ctx.fillStyle = "#fef08a";
+          ctx.fillRect(-10, -5, 10, 3);
+
+          // 机械犬头 + 尖耳 + 绯红电子目镜 + 金属獠牙
+          ctx.fillStyle = ink;
+          ctx.fillRect(10, -14, 20, 18);
+          ctx.fillRect(12, -20, 6, 8);
+          ctx.fillStyle = "#ea580c";
+          ctx.fillRect(12, -12, 16, 14);
+          ctx.fillStyle = "#cbd5e1";
+          ctx.fillRect(14, -18, 3, 6);
+          ctx.fillStyle = "#fef08a";
+          ctx.fillRect(20, -9, 7, 4);
+          ctx.fillStyle = "#ef4444";
+          ctx.fillRect(23, -8, 4, 2);
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(24, 1, 4, 4);
           ctx.restore();
         }
       } else if (proj.spec.style === "shadow_blade") {
@@ -1993,143 +2054,366 @@
     }
 
     _drawLightningBolts(ctx, bolts) {
+      const ink = "#160d1f";
       for (const b of bolts) {
-        const alpha = Math.max(0, b.life / b.maxLife);
+        const progress = 1 - b.life / b.maxLife;
+        const alpha = Math.max(0, Math.min(1, (b.life / b.maxLife) * 1.6));
         ctx.save();
         ctx.globalAlpha = alpha;
-        ctx.strokeStyle = b.color;
-        ctx.shadowColor = b.color;
-        ctx.shadowBlur = 22;
-        ctx.lineWidth = 7 * alpha + 2;
-        ctx.lineCap = "round";
 
-        // 锯齿状天雷柱
+        // 1. 地面高压焦痕与像素电磁场圆环
+        ctx.fillStyle = "rgba(18, 9, 24, 0.62)";
         ctx.beginPath();
-        ctx.moveTo(b.x, b.y - 380);
-        const steps = 8;
-        for (let i = 1; i <= steps; i++) {
-          const ty = b.y - 380 + (380 * i) / steps;
-          const jitter = i === steps ? 0 : (i % 2 === 0 ? -18 : 18) * alpha;
-          ctx.lineTo(b.x + jitter, ty);
-        }
+        ctx.ellipse(b.x, b.y + 3, 52, 16, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = b.color;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(b.x, b.y + 2, 44 + progress * 22, 13 + progress * 6, 0, 0, Math.PI * 2);
         ctx.stroke();
 
-        // 中心亮白雷芯
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 3 * alpha + 1;
-        ctx.stroke();
+        // 2. 街头复古像素电磁雷塔（砸落插入地面 + 铜线圈 + 顶球放电）
+        const dropOffset = progress < 0.16 ? (1 - progress / 0.16) * 120 : 0;
+        const tx = Math.round(b.x);
+        const ty = Math.round(b.y - dropOffset);
+        ctx.fillStyle = ink;
+        ctx.fillRect(tx - 15, ty - 6, 30, 10);
+        ctx.fillRect(tx - 8, ty - 56, 16, 52);
+        ctx.fillRect(tx - 13, ty - 48, 26, 8);
+        ctx.fillRect(tx - 13, ty - 34, 26, 8);
+        ctx.fillStyle = "#475569";
+        ctx.fillRect(tx - 13, ty - 4, 26, 6);
+        ctx.fillRect(tx - 6, ty - 54, 12, 48);
+        ctx.fillStyle = "#f59e0b";
+        ctx.fillRect(tx - 11, ty - 46, 22, 4);
+        ctx.fillRect(tx - 11, ty - 32, 22, 4);
+        // 顶部高压电容球
+        ctx.fillStyle = ink;
+        ctx.fillRect(tx - 11, ty - 72, 22, 18);
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillRect(tx - 9, ty - 70, 18, 14);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(tx - 5, ty - 67, 8, 6);
+
+        // 3. 三道主副像素天雷柱从高空轰击雷塔与周身
+        const forks = [
+          { dx: 0, width: 9, color: b.color },
+          { dx: -24, width: 4.5, color: "#38bdf8" },
+          { dx: 24, width: 4.5, color: "#38bdf8" },
+        ];
+        for (let fIdx = 0; fIdx < forks.length; fIdx++) {
+          const fk = forks[fIdx];
+          ctx.strokeStyle = fk.color;
+          ctx.lineWidth = fk.width * alpha + 1.5;
+          ctx.lineCap = "square";
+          ctx.beginPath();
+          ctx.moveTo(b.x + fk.dx * 1.4, b.y - 380);
+          const steps = 8;
+          for (let i = 1; i <= steps; i++) {
+            const p = i / steps;
+            const px = b.x + fk.dx * (1.4 - p * 0.9);
+            const py = b.y - 380 + (320 * p);
+            const jitter = i === steps ? 0 : (i % 2 === 0 ? -18 : 18) * (fIdx === 0 ? 1 : 0.7) * alpha;
+            ctx.lineTo(px + jitter, py);
+          }
+          ctx.stroke();
+
+          if (fIdx === 0) {
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 3.5 * alpha + 1;
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+    }
+
+    /**
+     * 道具专属像素爆发特效（震荡气罐引爆 + 护盾药剂破碎光甲）
+     */
+    _drawItemFx(ctx, list) {
+      if (!list || !list.length) return;
+      const ink = "#160d1f";
+      for (const fx of list) {
+        const progress = 1 - fx.life / fx.maxLife;
+        const alpha = Math.max(0, 1 - progress * 0.92);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(fx.x, fx.y);
+
+        if (fx.style === "air_canister") {
+          // 脚下像素高压气罐引爆 + 6 道高速旋风像素风刃向外横扫
+          const r = 24 + progress * 108;
+          if (progress < 0.45) {
+            const hop = -Math.sin((progress / 0.45) * Math.PI) * 18;
+            ctx.fillStyle = ink;
+            ctx.fillRect(-10, -24 + hop, 20, 26);
+            ctx.fillStyle = "#38bdf8";
+            ctx.fillRect(-8, -22 + hop, 16, 22);
+            ctx.fillStyle = "#e0f2fe";
+            ctx.fillRect(-6, -18 + hop, 6, 14);
+            ctx.fillStyle = "#facc15";
+            ctx.fillRect(-8, -12 + hop, 16, 4);
+          }
+          for (let i = 0; i < 6; i++) {
+            const ang = progress * 6.5 + (i / 6) * Math.PI * 2;
+            const bx = Math.cos(ang) * r;
+            const by = -32 + Math.sin(ang) * (r * 0.36);
+            ctx.save();
+            ctx.translate(bx, by);
+            ctx.rotate(ang + Math.PI * 0.5);
+            ctx.fillStyle = i % 2 === 0 ? "#38bdf8" : "#e0f2fe";
+            ctx.fillRect(-16, -4, 32, 8);
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(-10, -2, 20, 4);
+            ctx.restore();
+          }
+          ctx.strokeStyle = "#e0f2fe";
+          ctx.lineWidth = Math.max(2, 6 * (1 - progress));
+          ctx.beginPath();
+          ctx.ellipse(0, -24, r * 1.05, r * 0.38, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (fx.style === "shield_serum") {
+          // 护盾药剂炸裂：金色六角护盾块环绕炸开 + 顶部像素药瓶闪影
+          const r = 18 + progress * 72;
+          if (progress < 0.35) {
+            const rise = -46 - progress * 48;
+            ctx.fillStyle = ink;
+            ctx.fillRect(-8, rise - 12, 16, 20);
+            ctx.fillStyle = "#f59e0b";
+            ctx.fillRect(-6, rise - 10, 12, 16);
+            ctx.fillStyle = "#fef08a";
+            ctx.fillRect(-4, rise - 8, 5, 10);
+          }
+          for (let i = 0; i < 6; i++) {
+            const ang = progress * 4 + (i / 6) * Math.PI * 2;
+            const px = Math.round(Math.cos(ang) * r);
+            const py = Math.round(-44 + Math.sin(ang) * r * 0.85);
+            ctx.fillStyle = ink;
+            ctx.fillRect(px - 7, py - 7, 14, 14);
+            ctx.fillStyle = i % 2 === 0 ? "#f59e0b" : "#fef08a";
+            ctx.fillRect(px - 5, py - 5, 10, 10);
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(px - 2, py - 2, 4, 4);
+          }
+        }
         ctx.restore();
       }
     }
 
     _drawPetAttack(ctx, pet) {
-      const alpha = Math.min(1, (pet.life / pet.maxLife) * 2.2);
+      const alpha = Math.min(1, (pet.life / pet.maxLife) * 2.4);
       const progress = 1 - pet.life / pet.maxLife;
+      const ink = "#160d1f";
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.translate(pet.x, pet.y);
 
-      // 地面街头召唤霓虹圈
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
-      ctx.lineWidth = 2.5;
+      // 地面复古街头像素召唤法阵（双层霓虹环 + 像素四角印记）
+      const ringColor =
+        pet.visual === "toxic_lizard"
+          ? "#c084fc"
+          : pet.visual === "neon_python"
+          ? "#22d3ee"
+          : "#38bdf8";
+      ctx.fillStyle = "rgba(18, 9, 24, 0.55)";
       ctx.beginPath();
-      ctx.ellipse(0, 2, 76, 24, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 3, 82, 26, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = ringColor;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(0, 2, 78, 24, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = "#fef08a";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 2, 58, 17, 0, 0, Math.PI * 2);
       ctx.stroke();
 
-      // 宠物实体绘制：街头斗蛙 / 毒雾蜥蜴 / 霓虹巨蟒
+      // 宠物实体绘制：街头斗蛙 / 毒雾蜥蜴 / 霓虹巨蟒（全部升级为高清像素硬描边街机造型）
       ctx.scale(pet.facing, 1);
       if (pet.visual === "neon_python") {
-        // 霓虹巨蟒（破地盘旋冲刺的青蓝巨蟒）
-        const lungeX = 35 + progress * 175;
-        ctx.strokeStyle = "#0891b2";
-        ctx.lineWidth = 24;
-        ctx.lineCap = "round";
-        ctx.beginPath();
-        ctx.moveTo(-20, -6);
-        ctx.quadraticCurveTo(lungeX * 0.45, -74, lungeX, -32);
-        ctx.stroke();
+        // 1. 霓虹巨蟒：破地而出的重甲分段霓虹像素巨蟒 + 张口电光獠牙猛咬
+        const lungeX = 34 + Math.min(1, progress * 1.45) * 185;
+        const segments = 9;
+        for (let s = 0; s < segments; s++) {
+          const t = s / (segments - 1);
+          const sx = -24 + t * (lungeX + 24);
+          const sy = -8 - Math.sin(t * Math.PI) * 66 - Math.sin(progress * 20 + s * 0.9) * 5;
+          const r = 13 + Math.sin(t * Math.PI) * 5;
+          ctx.fillStyle = ink;
+          ctx.fillRect(Math.round(sx - r - 2), Math.round(sy - r - 2), Math.round(r * 2 + 4), Math.round(r * 2 + 4));
+          ctx.fillStyle = s % 2 === 0 ? "#0891b2" : "#0e7490";
+          ctx.fillRect(Math.round(sx - r), Math.round(sy - r), Math.round(r * 2), Math.round(r * 2));
+          ctx.fillStyle = "#22d3ee";
+          ctx.fillRect(Math.round(sx - r + 3), Math.round(sy - r + 2), Math.round(r * 1.5), Math.round(r * 0.9));
+          ctx.fillStyle = "#fef08a";
+          ctx.fillRect(Math.round(sx - 3), Math.round(sy - r + 4), 6, 4);
+        }
 
-        ctx.strokeStyle = "#22d3ee";
-        ctx.lineWidth = 14;
-        ctx.beginPath();
-        ctx.moveTo(-16, -6);
-        ctx.quadraticCurveTo(lungeX * 0.45, -74, lungeX, -32);
-        ctx.stroke();
-
-        // 蛇头与獠牙
+        // 霸气像素巨蟒头部 + 怒张大口 + 霓虹獠牙 + 咬击冲击电弧
+        const hx = Math.round(lungeX + 8);
+        const hy = -34;
+        ctx.fillStyle = ink;
+        ctx.fillRect(hx - 20, hy - 20, 48, 36);
         ctx.fillStyle = "#0e7490";
-        ctx.beginPath();
-        ctx.ellipse(lungeX + 12, -32, 24, 14, 0.15, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = "#fde047";
-        ctx.beginPath();
-        ctx.arc(lungeX + 18, -37, 4, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillRect(hx - 18, hy - 18, 44, 22);
+        ctx.fillStyle = "#22d3ee";
+        ctx.fillRect(hx - 14, hy - 16, 36, 10);
+        // 怒张下颚与猩红口腔
+        ctx.fillStyle = "#9f1239";
+        ctx.fillRect(hx + 2, hy + 2, 22, 10);
+        // 上下锋利像素獠牙
         ctx.fillStyle = "#ffffff";
-        ctx.beginPath();
-        ctx.moveTo(lungeX + 26, -28);
-        ctx.lineTo(lungeX + 36, -20);
-        ctx.lineTo(lungeX + 22, -22);
-        ctx.closePath();
-        ctx.fill();
-      } else if (pet.visual === "toxic_lizard") {
-        // 毒雾蜥蜴（紫色巨型宠物 + 宽范围荧光毒雾）
-        ctx.translate(10, -4);
-        ctx.fillStyle = "#6b21a8";
-        ctx.beginPath();
-        ctx.ellipse(-8, -28, 46, 24, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = "#a855f7";
-        ctx.beginPath();
-        ctx.ellipse(26, -34, 24, 18, 0, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillRect(hx + 16, hy + 2, 5, 9);
+        ctx.fillRect(hx + 6, hy + 2, 4, 7);
+        ctx.fillRect(hx + 18, hy + 8, 4, 6);
+        // 炽亮金眼与额冠
         ctx.fillStyle = "#fde047";
-        ctx.beginPath();
-        ctx.arc(34, -40, 5, 0, Math.PI * 2);
-        ctx.fill();
-
-        if (progress > 0.1 && progress < 0.85) {
-          const mistGrad = ctx.createRadialGradient(110, -32, 16, 110, -32, 128);
-          mistGrad.addColorStop(0, "rgba(216, 180, 254, 0.82)");
-          mistGrad.addColorStop(0.55, "rgba(147, 51, 234, 0.6)");
-          mistGrad.addColorStop(1, "rgba(107, 33, 168, 0)");
-          ctx.fillStyle = mistGrad;
+        ctx.fillRect(hx + 6, hy - 12, 10, 6);
+        ctx.fillStyle = "#160d1f";
+        ctx.fillRect(hx + 11, hy - 11, 3, 4);
+        if (progress > 0.14 && progress < 0.72) {
+          ctx.strokeStyle = "#e0f2fe";
+          ctx.lineWidth = 3;
           ctx.beginPath();
-          ctx.ellipse(110, -32, 128, 54, 0, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.arc(hx + 24, hy + 4, 26 + progress * 30, -0.9, 0.9);
+          ctx.stroke();
+        }
+      } else if (pet.visual === "toxic_lizard") {
+        // 2. 毒雾蜥蜴：朋克荧光背刺巨蜥 + 翻涌像素紫绿毒雾与上升酸泡
+        const puff = Math.sin(Math.min(1, progress * 3) * Math.PI) * 5;
+        ctx.translate(10, -4);
+
+        // 粗壮像素尾与四肢
+        ctx.fillStyle = ink;
+        ctx.fillRect(-62, -24, 30, 14);
+        ctx.fillRect(-38, -14, 16, 18);
+        ctx.fillRect(8, -14, 16, 18);
+        ctx.fillStyle = "#581c87";
+        ctx.fillRect(-60, -22, 26, 10);
+        ctx.fillRect(-36, -12, 12, 14);
+        ctx.fillRect(10, -12, 12, 14);
+
+        // 巨蜥厚实像素躯干 + 荧光绿毒刺背脊
+        ctx.fillStyle = ink;
+        ctx.fillRect(-44, -48 - puff * 0.5, 72, 38);
+        ctx.fillStyle = "#6b21a8";
+        ctx.fillRect(-42, -46 - puff * 0.5, 68, 34);
+        ctx.fillStyle = "#a855f7";
+        ctx.fillRect(-38, -44 - puff * 0.5, 58, 16);
+        // 荧光酸绿背刺
+        for (let sp = 0; sp < 4; sp++) {
+          const spx = -36 + sp * 16;
+          ctx.fillStyle = ink;
+          ctx.fillRect(spx - 1, -58 - puff * 0.5, 10, 12);
+          ctx.fillStyle = "#a3e635";
+          ctx.fillRect(spx + 1, -56 - puff * 0.5, 6, 8);
+        }
+
+        // 巨蜥像素头 + 鼓腮 + 亮黄毒眼 + 分叉毒舌
+        ctx.fillStyle = ink;
+        ctx.fillRect(18, -54, 34, 30);
+        ctx.fillStyle = "#9333ea";
+        ctx.fillRect(20, -52, 30, 26);
+        ctx.fillStyle = "#d8b4fe";
+        ctx.fillRect(22, -50, 22, 9);
+        ctx.fillStyle = "#fde047";
+        ctx.fillRect(36, -46, 9, 7);
+        ctx.fillStyle = ink;
+        ctx.fillRect(40, -45, 3, 5);
+        ctx.fillStyle = "#a3e635";
+        ctx.fillRect(50, -34, 14, 4);
+
+        // 宽范围像素毒雾云团 + 漂浮毒液气泡
+        if (progress > 0.08 && progress < 0.88) {
+          const expand = Math.min(1, (progress - 0.08) / 0.25);
+          const clouds = [
+            { x: 96, y: -38, rx: 46 * expand, ry: 30 * expand, c: "rgba(147, 51, 234, 0.72)" },
+            { x: 152, y: -26, rx: 56 * expand, ry: 34 * expand, c: "rgba(168, 85, 247, 0.68)" },
+            { x: 204, y: -42, rx: 42 * expand, ry: 28 * expand, c: "rgba(192, 132, 252, 0.62)" },
+            { x: 126, y: -54, rx: 38 * expand, ry: 22 * expand, c: "rgba(163, 230, 53, 0.45)" },
+          ];
+          for (const cl of clouds) {
+            ctx.fillStyle = cl.c;
+            ctx.fillRect(Math.round(cl.x - cl.rx), Math.round(cl.y - cl.ry), Math.round(cl.rx * 2), Math.round(cl.ry * 2));
+          }
+          // 上升像素荧光毒泡
+          for (let b = 0; b < 8; b++) {
+            const bx = 70 + b * 22;
+            const by = -18 - ((progress * 90 + b * 17) % 58);
+            ctx.fillStyle = b % 2 === 0 ? "#a3e635" : "#f3e8ff";
+            ctx.fillRect(Math.round(bx), Math.round(by), 7, 7);
+          }
         }
       } else {
-        const hopY = -Math.sin(Math.min(1, progress * 2.5) * Math.PI) * 26;
-        ctx.translate(16 + progress * 22, hopY);
+        // 3. 街头斗蛙：戴红头带+街头墨镜的肌肉像素斗蛙 + 巨型高压像素水炮
+        const hopY = -Math.sin(Math.min(1, progress * 2.4) * Math.PI) * 28;
+        ctx.translate(16 + progress * 20, hopY);
 
+        // 斗蛙强壮像素后腿与前掌
+        ctx.fillStyle = ink;
+        ctx.fillRect(-44, -22, 26, 24);
+        ctx.fillRect(14, -18, 22, 20);
+        ctx.fillStyle = "#c2410c";
+        ctx.fillRect(-42, -20, 22, 20);
+        ctx.fillRect(16, -16, 18, 16);
+
+        // 斗蛙宽阔像素躯干 + 米黄鼓腹 + 街头红头带
+        ctx.fillStyle = ink;
+        ctx.fillRect(-38, -62, 76, 52);
         ctx.fillStyle = "#ea580c";
-        ctx.beginPath();
-        ctx.ellipse(0, -34, 42, 30, 0, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillRect(-36, -60, 72, 48);
+        ctx.fillStyle = "#fb923c";
+        ctx.fillRect(-32, -56, 62, 18);
         ctx.fillStyle = "#fef08a";
-        ctx.beginPath();
-        ctx.ellipse(10, -24, 28, 18, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = "#7c2d12";
-        ctx.fillRect(-26, -42, 20, 12);
+        ctx.fillRect(-10, -34, 44, 20);
+        // 街头红头带与飘带
+        ctx.fillStyle = "#dc2626";
+        ctx.fillRect(-36, -54, 72, 9);
+        ctx.fillRect(-52, -52, 18, 6);
+        ctx.fillStyle = "#fef08a";
+        ctx.fillRect(-28, -52, 14, 3);
+        // 鼓起的大蛙眼 + 霓虹像素墨镜
+        ctx.fillStyle = ink;
+        ctx.fillRect(6, -74, 28, 18);
         ctx.fillStyle = "#fde047";
-        ctx.beginPath();
-        ctx.arc(24, -52, 9, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = "#0f172a";
-        ctx.fillRect(22, -54, 7, 3);
+        ctx.fillRect(8, -72, 24, 14);
+        ctx.fillStyle = "#160d1f";
+        ctx.fillRect(14, -69, 18, 8);
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillRect(16, -67, 14, 4);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(18, -67, 5, 2);
 
-        if (progress > 0.12 && progress < 0.78) {
-          const waveLen = 70 + progress * 170;
-          const waveGrad = ctx.createLinearGradient(34, -36, 34 + waveLen, -36);
-          waveGrad.addColorStop(0, "rgba(224, 242, 254, 0.95)");
-          waveGrad.addColorStop(0.5, "rgba(56, 189, 248, 0.85)");
-          waveGrad.addColorStop(1, "rgba(56, 189, 248, 0)");
-          ctx.fillStyle = waveGrad;
-          ctx.beginPath();
-          ctx.ellipse(34 + waveLen * 0.5, -36, waveLen * 0.5, 28, 0, 0, Math.PI * 2);
-          ctx.fill();
+        // 巨型多层高压像素水炮 + 激浪泡沫水花
+        if (progress > 0.1 && progress < 0.84) {
+          const waveLen = 78 + Math.min(1, (progress - 0.1) / 0.3) * 175;
+          const bx = 36;
+          const by = -38;
+          ctx.fillStyle = ink;
+          ctx.fillRect(bx, by - 24, Math.round(waveLen), 48);
+          ctx.fillStyle = "#0284c7";
+          ctx.fillRect(bx + 2, by - 21, Math.round(waveLen - 4), 42);
+          ctx.fillStyle = "#38bdf8";
+          ctx.fillRect(bx + 2, by - 14, Math.round(waveLen - 4), 28);
+          ctx.fillStyle = "#e0f2fe";
+          ctx.fillRect(bx + 2, by - 6, Math.round(waveLen - 8), 12);
+          // 冲击前沿巨型水花像素块
+          const tipX = Math.round(bx + waveLen);
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(tipX - 10, by - 32, 14, 14);
+          ctx.fillRect(tipX - 6, by + 18, 14, 14);
+          ctx.fillStyle = "#bae6fd";
+          ctx.fillRect(tipX - 2, by - 18, 16, 36);
+          // 沿程飞溅水珠
+          for (let d = 0; d < 6; d++) {
+            const dx = bx + 20 + d * (waveLen / 6);
+            const dy = by + (d % 2 === 0 ? -30 : 26) + Math.sin(progress * 30 + d) * 6;
+            ctx.fillStyle = d % 2 === 0 ? "#ffffff" : "#7dd3fc";
+            ctx.fillRect(Math.round(dx), Math.round(dy), 7, 7);
+          }
         }
       }
 

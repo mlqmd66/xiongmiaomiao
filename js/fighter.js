@@ -1912,14 +1912,18 @@
         this.itemCd = spec.cooldown;
         if (spec.type === "super_armor") {
           this.superArmorTimer = spec.buffDuration || 4.5;
-          game.effects.spawnRing(this.x, this.y, 16, 78, "#f59e0b", 0.45, 0.32);
-          game.effects.spawnHitSparks(this.x, this.y, 46, "#fef08a", 16);
+          game.effects.spawnItemFx("shield_serum", this.x, this.y, this.facing, "#f59e0b");
+          game.effects.spawnRing(this.x, this.y, 16, 86, "#f59e0b", 0.45, 0.34);
+          game.effects.spawnHitSparks(this.x, this.y, 48, "#fef08a", 20);
+          game.effects.spawnImpactFlash(this.x, this.y, 50, "#fef08a", true);
           game.effects.spawnFloatingText(this.x, this.y, this.z + 28, "道具·护盾!", "#fde047", 1.15);
+          if (game.audio && !game.onCover) game.audio.playSkillCast();
         } else {
           if (spec.speedBoostDuration) {
             this.speedBoostTimer = spec.speedBoostDuration;
           }
           game.effects.spawnFloatingText(this.x, this.y, this.z + 24, `道具·${spec.shortName}!`, spec.color, 1.05);
+          if (game.audio && !game.onCover) game.audio.playSkillCast();
         }
       } else {
         const orderNum = this.petIndex + 1;
@@ -1928,6 +1932,7 @@
         this.petIndex = Math.min(this.petQueue.length, this.petIndex + 1);
         this.petCharges = Math.max(0, this.petQueue.length - this.petIndex);
         this.petSpec = this.getNextPetSpec() || spec;
+        game.effects.spawnImpactFlash(this.x + this.facing * 20, this.y, 44, spec.color, true);
         game.effects.spawnFloatingText(
           this.x,
           this.y,
@@ -1936,6 +1941,7 @@
           spec.color,
           1.12
         );
+        if (game.audio && !game.onCover) game.audio.playSkillCast();
       }
     }
 
@@ -1952,8 +1958,10 @@
       if (spec.type === "projectile") {
         if (!this.skillFired && this.stateTimer >= spec.fireTime) {
           this.skillFired = true;
-          game.effects.spawnSmoke(this.x + this.facing * 24, this.y, 0, 18);
-          game.effects.spawnRing(this.x, this.y, 2, 85, "#f8fafc", 0.36, 0.32);
+          game.effects.spawnSmoke(this.x + this.facing * 24, this.y, 0, 20);
+          game.effects.spawnRing(this.x + this.facing * 18, this.y, 12, 92, "#fb923c", 0.4, 0.34);
+          game.effects.spawnHitSparks(this.x + this.facing * 32, this.y, 32, "#fef08a", 16, this.facing);
+          if (game.audio && !game.onCover) game.audio.playSwing(true);
           const proj = new StreetArena.Projectile(this, spec.projectile, 0);
           game.projectiles.push(proj);
         }
@@ -1968,16 +1976,20 @@
                 0,
                 spec.color
               );
+              if (game.audio && !game.onCover) game.audio.playUltimateBoom();
             } else {
-              // 震荡气罐周身气浪特效
-              game.effects.spawnRing(this.x, this.y, 16, spec.hitbox.width * 0.54, spec.color, 0.42, 0.34);
-              game.effects.spawnRing(this.x, this.y, 38, spec.hitbox.width * 0.44, "#e0f2fe", 0.42, 0.28);
-              game.effects.spawnHitSparks(this.x, this.y, 44, "#e0f2fe", 18);
+              // 震荡气罐引爆 + 像素风刃气浪特效
+              game.effects.spawnItemFx("air_canister", this.x, this.y, this.facing, spec.color);
+              game.effects.spawnRing(this.x, this.y, 16, spec.hitbox.width * 0.58, spec.color, 0.42, 0.36);
+              game.effects.spawnRing(this.x, this.y, 38, spec.hitbox.width * 0.46, "#e0f2fe", 0.42, 0.28);
+              game.effects.spawnHitSparks(this.x, this.y, 44, "#e0f2fe", 22);
+              if (game.audio && !game.onCover) game.audio.playSwing(true);
             }
-            game.effects.addShake(spec.shake, 0.16);
+            game.effects.addShake(spec.shake, 0.18);
           } else {
             game.effects.spawnPetAttack(this.x, this.y, this.facing, spec.visual || "street_frog");
-            game.effects.addShake(spec.shake, 0.22);
+            game.effects.addShake(spec.shake, 0.24);
+            if (game.audio && !game.onCover) game.audio.playUltimateBoom();
           }
         }
 

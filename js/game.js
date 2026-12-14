@@ -141,6 +141,7 @@
         modeLabel: document.getElementById("modeLabel"),
         timerValue: document.getElementById("timerValue"),
         onlineBadge: document.getElementById("onlineBadge"),
+        btnFullscreen: document.getElementById("btnFullscreen"),
         btnSettings: document.getElementById("btnSettings"),
         settingsModal: document.getElementById("settingsModal"),
         btnCloseSettings: document.getElementById("btnCloseSettings"),
@@ -365,6 +366,63 @@
     }
 
     _bindUiEvents() {
+      if (this.dom.btnFullscreen) {
+        const syncFullscreenUi = () => {
+          const isNativeFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+          const isPseudoFs = document.body.classList.contains("pseudo-fullscreen");
+          const active = isNativeFs || isPseudoFs;
+          this.dom.btnFullscreen.classList.toggle("active", active);
+          this.dom.btnFullscreen.textContent = active ? "✕" : "⛶";
+          this.dom.btnFullscreen.title = active ? "退出全屏" : "全屏模式";
+        };
+
+        this.dom.btnFullscreen.addEventListener("click", async () => {
+          const docEl = document.documentElement;
+          const isNativeFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+          const isPseudoFs = document.body.classList.contains("pseudo-fullscreen");
+          if (isNativeFs) {
+            try {
+              if (document.exitFullscreen) await document.exitFullscreen();
+              else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+            } catch (_) {}
+            try {
+              if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
+            } catch (_) {}
+          } else if (isPseudoFs) {
+            document.body.classList.remove("pseudo-fullscreen");
+          } else {
+            let enteredNative = false;
+            try {
+              if (docEl.requestFullscreen) {
+                await docEl.requestFullscreen({ navigationUI: "hide" });
+                enteredNative = true;
+              } else if (docEl.webkitRequestFullscreen) {
+                docEl.webkitRequestFullscreen();
+                enteredNative = true;
+              }
+            } catch (_) {
+              enteredNative = false;
+            }
+            if (enteredNative) {
+              try {
+                if (screen.orientation && screen.orientation.lock) {
+                  await screen.orientation.lock("landscape");
+                }
+              } catch (_) {}
+            } else {
+              // iOS Safari 等不支持原生全屏的浏览器：启用满屏沉浸模式并收起地址栏
+              document.body.classList.add("pseudo-fullscreen");
+              setTimeout(() => window.scrollTo(0, 1), 60);
+            }
+          }
+          syncFullscreenUi();
+          this.dom.btnFullscreen.blur();
+        });
+
+        document.addEventListener("fullscreenchange", syncFullscreenUi);
+        document.addEventListener("webkitfullscreenchange", syncFullscreenUi);
+      }
+
       this.dom.btnSettings.addEventListener("click", () => {
         if (this.dom.settingsModal.classList.contains("hidden")) {
           this.openSettingsModal();

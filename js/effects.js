@@ -18,7 +18,8 @@
       this.impactFlashes = []; // 命中爆裂十字星与起手蓄力闪光
       this.groundCracks = []; // 赤焰碎地轰拳地面烈焰裂隙
       this.giantFists = []; // 赤焰大招二阶段巨型火拳特效
-      this.crossYSlashes = []; // 磐岳爆体真身跨 Y 轴大剑裂空斩特效
+      this.crossYSlashes = []; // 磐岳爆体跨 Y 轴裂空斩特效
+      this.itemFx = []; // 道具专属像素爆发特效（震荡气罐 / 护盾药剂）
       this.cutIn = null;
       this.shakeTimer = 0;
       this.shakeIntensity = 0;
@@ -39,6 +40,7 @@
       this.groundCracks = [];
       this.giantFists = [];
       this.crossYSlashes = [];
+      this.itemFx = [];
       this.cutIn = null;
       this.shakeTimer = 0;
       this.shakeIntensity = 0;
@@ -71,6 +73,7 @@
         case "crack": this.spawnGroundCrack(a[0], a[1], !!a[2]); break;
         case "giantFist": this.spawnGiantFist(a[0], a[1], a[2], a[3], !!a[4]); break;
         case "crossYSlash": this.spawnCrossYSlash(a[0], a[1], a[2], a[3]); break;
+        case "itemFx": this.spawnItemFx(a[0], a[1], a[2], a[3], a[4]); break;
         case "clone":
           this.spawnAfterimage(
             { x: a[0], y: a[1], z: a[2], facing: a[3] },
@@ -258,15 +261,30 @@
       this._emit("bolt", [Math.round(x), Math.round(y), Math.round(z), color]);
       const prev = this.onEmit;
       this.onEmit = null;
-      this.spawnRing(x, y, 4, 72, color, 0.4, 0.28);
-      this.spawnHitSparks(x, y, z + 30, color, 18);
+      this.spawnRing(x, y, 4, 92, color, 0.42, 0.34);
+      this.spawnRing(x, y, 16, 62, "#38bdf8", 0.42, 0.26);
+      this.spawnHitSparks(x, y, z + 36, color, 24);
+      this.spawnGroundCrack(x, y, false);
       this.onEmit = prev;
       this.bolts.push({
         x,
         y,
         color,
-        life: 0.28,
-        maxLife: 0.28,
+        life: 0.44,
+        maxLife: 0.44,
+      });
+    }
+
+    spawnItemFx(style, x, y, facing = 1, color = "#38bdf8") {
+      this._emit("itemFx", [style, Math.round(x), Math.round(y), facing, color]);
+      this.itemFx.push({
+        style,
+        x,
+        y,
+        facing,
+        color,
+        life: style === "air_canister" ? 0.48 : 0.52,
+        maxLife: style === "air_canister" ? 0.48 : 0.52,
       });
     }
 
@@ -275,23 +293,27 @@
       const prev = this.onEmit;
       this.onEmit = null;
       this.spawnSmoke(x, y, 0, 26);
-      this.spawnRing(x, y, 2, 115, "#f8fafc", 0.36, 0.45);
+      this.spawnRing(x, y, 2, 118, "#ffe99e", 0.36, 0.48);
       const fxColor =
         visual === "toxic_lizard"
           ? "#c084fc"
           : visual === "neon_python"
           ? "#22d3ee"
           : "#38bdf8";
-      this.spawnRing(x + facing * 115, y, 16, 120, fxColor, 0.46, 0.42);
-      this.spawnHitSparks(x + facing * 120, y, 44, fxColor, 24);
+      this.spawnRing(x + facing * 125, y, 18, 134, fxColor, 0.46, 0.44);
+      this.spawnHitSparks(x + facing * 128, y, 48, fxColor, 28, facing);
+      if (visual === "neon_python") {
+        this.spawnGroundCrack(x + facing * 55, y, false);
+        this.spawnGroundCrack(x + facing * 155, y, true);
+      }
       this.onEmit = prev;
       this.pets.push({
         x,
         y,
         facing,
         visual,
-        life: 0.78,
-        maxLife: 0.78,
+        life: 0.9,
+        maxLife: 0.9,
       });
     }
 
@@ -470,6 +492,11 @@
       for (let i = this.crossYSlashes.length - 1; i >= 0; i--) {
         this.crossYSlashes[i].life -= dt;
         if (this.crossYSlashes[i].life <= 0) this.crossYSlashes.splice(i, 1);
+      }
+
+      for (let i = this.itemFx.length - 1; i >= 0; i--) {
+        this.itemFx[i].life -= dt;
+        if (this.itemFx[i].life <= 0) this.itemFx.splice(i, 1);
       }
     }
 
