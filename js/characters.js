@@ -839,7 +839,7 @@
       name: "重装街霸 · 磐岳",
       badge: "铁",
       portrait: "assets/char_iron_titan.png",
-      title: "高血重击 · 裂地重砸",
+      title: "铁壁防反 · 重装霸体",
       maxHp: 1120,
       speedX: 305,
       speedY: 198,
@@ -912,26 +912,26 @@
         },
       ],
 
-      // 一技能：重装·霸体裂地砸（干脆前跃 + 落地三连路面碎岩冲击波 + 利落后摇）
+      // 一技能：重装·铁壁招架（原地防御招架 2.0 秒，期间受到攻击免疫伤害并立刻触发反击，对前方一大片区域轰出重装地震波）
       skill1: {
-        name: "重装 · 霸体裂地砸",
-        shortName: "裂地重砸",
-        type: "leap_slam",
+        name: "重装 · 铁壁招架",
+        shortName: "铁壁招架",
+        type: "counter_stance",
         cooldown: 8,
         energyGainOnHit: 1,
-        duration: 0.62,
-        leapDuration: 0.25,
-        leapSpeedX: 480,
-        leapPeakZ: 112,
-        pillars: [
-          { time: 0.25, offsetX: 45, width: 120, depthY: 50, damage: 50, launchZ: 360, knockbackX: 120 },
-          { time: 0.34, offsetX: 135, width: 116, depthY: 52, damage: 43, launchZ: 410, knockbackX: 170 },
-          { time: 0.43, offsetX: 225, width: 124, depthY: 56, damage: 43, launchZ: 460, knockbackX: 230 },
-        ],
-        hitstun: 0.5,
-        hitstop: 0.075,
-        shake: 12,
+        duration: 2.0, // 原地招架防御持续 2 秒
+        counterDuration: 0.52, // 触发反击后的大范围轰击动作时长
+        counterStartup: 0.08,
+        counterActiveEnd: 0.28,
+        damage: 138,
+        hitstun: 0.56,
+        knockbackX: 340,
+        launchZ: 490,
+        hitstop: 0.11,
+        shake: 16,
         sweepGround: true,
+        counterPillarOffsets: [75, 165, 255],
+        counterHitbox: { offsetX: 168, width: 325, depthY: 98, minZ: -15, maxZ: 215 },
         vfx: { color: "#4ade80", trailColor: "#fef08a" },
       },
 

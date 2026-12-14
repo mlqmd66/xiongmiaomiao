@@ -132,19 +132,30 @@
 
       // 4. 技能起手与近战普攻判断（AI 自己拉方向面向目标，不依赖引擎自动锁敌）
       if (this.thinkTimer <= 0) {
-        // 远中距离：尝试一技能（火球/突刺/八向疾风滑步/碎地轰拳）摸奖或拉近起手
+        // 远中距离：尝试一技能（火球/突刺/八向疾风滑步/碎地轰拳/铁壁招架反击）
         const isOmniDash = self.config.skill1 && self.config.skill1.type === "omni_dash_stance";
         const isGroundShatter = self.config.skill1 && self.config.skill1.type === "ground_shatter_punch";
-        const s1MinX = isGroundShatter ? 50 : 120;
-        const s1MaxX = isGroundShatter ? (self.flameBuffTimer > 0 ? 310 : 245) : 380;
-        if (absX > s1MinX && absX < s1MaxX && (isOmniDash ? absY < 85 : isGroundShatter ? absY < 58 : absY < 32) && self.skill1Cd <= 0 && Math.random() < 0.55) {
-          cmd.moveX = dx >= 0 ? 1 : -1;
-          if (isOmniDash && absY > 18) {
-            cmd.moveY = dy > 0 ? 1 : -1;
+        const isCounter = self.config.skill1 && self.config.skill1.type === "counter_stance";
+        if (isCounter) {
+          const oppAttacking = target.state === "attack" || target.state === "skill1" || target.state === "skill2";
+          if (oppAttacking && absX < 250 && absY < 62 && self.skill1Cd <= 0 && Math.random() < 0.65) {
+            cmd.moveX = dx >= 0 ? 1 : -1;
+            cmd.skill1 = true;
+            this.thinkTimer = 0.5;
+            return cmd;
           }
-          cmd.skill1 = true;
-          this.thinkTimer = isOmniDash ? 0.16 : 0.42;
-          return cmd;
+        } else {
+          const s1MinX = isGroundShatter ? 50 : 120;
+          const s1MaxX = isGroundShatter ? (self.flameBuffTimer > 0 ? 310 : 245) : 380;
+          if (absX > s1MinX && absX < s1MaxX && (isOmniDash ? absY < 85 : isGroundShatter ? absY < 58 : absY < 32) && self.skill1Cd <= 0 && Math.random() < 0.55) {
+            cmd.moveX = dx >= 0 ? 1 : -1;
+            if (isOmniDash && absY > 18) {
+              cmd.moveY = dy > 0 ? 1 : -1;
+            }
+            cmd.skill1 = true;
+            this.thinkTimer = isOmniDash ? 0.16 : 0.42;
+            return cmd;
+          }
         }
         // 中近距离：二技能控场/破霸抓取起手
         const isGrab = self.config.skill2 && self.config.skill2.type === "grab_flame_combo";

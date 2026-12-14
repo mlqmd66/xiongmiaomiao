@@ -91,6 +91,7 @@
       this.activeFollowUpAttack = null;
       this.activeBackSlash = null;
       this.skill1Enhanced = false;
+      this.counterTriggered = false;
       this.skill2Enhanced = false;
 
       // 赤焰 5 秒燃焰强化状态 & 破霸抓取 / 两阶段大招状态
@@ -110,6 +111,9 @@
       this.shadowMarkMax = 1.8;
       this.markedByShadowTimer = 0;
       this.activeBackSlash = null;
+
+      // 磐岳一技能：原地招架防御反击状态
+      this.counterTriggered = false;
 
       // 受击、保护与无敌/增益状态
       this.invulnTimer = 0;
@@ -703,7 +707,12 @@
         this.skill1Enhanced = false;
       }
 
-      if (spec.type === "grab_flame_combo") {
+      if (spec.type === "counter_stance") {
+        this.counterTriggered = false;
+        this.vx = 0;
+        this.vy = 0;
+        game.effects.spawnRing(this.x, this.y, 16, 72, spec.vfx.color, 0.44, 0.28);
+      } else if (spec.type === "grab_flame_combo") {
         this.grabSuccess = false;
         this.grabTime = 0;
         this.grabTarget = null;
@@ -766,7 +775,52 @@
     }
 
     _updateSkill(dt, spec, skillKey, opponent, game, cmd) {
-      if (spec.type === "ground_shatter_punch") {
+      if (spec.type === "counter_stance") {
+        // 磐岳一技能：原地招架防御 2 秒，期间受到攻击立刻触发前方超大区域霸体反击！
+        this.vx = 0;
+        this.vy = 0;
+        if (!this.counterTriggered) {
+          this.afterimageTimer -= dt;
+          if (this.afterimageTimer <= 0) {
+            this.afterimageTimer = 0.45;
+            game.effects.spawnRing(this.x, this.y, 20, 62, spec.vfx.color, 0.42, 0.24);
+          }
+        } else {
+          const arena = StreetArena.CONFIG.arena;
+          if (!this.vfxPlayed && this.stateTimer >= spec.counterStartup) {
+            this.vfxPlayed = true;
+            const offsets = spec.counterPillarOffsets || [75, 165, 255];
+            for (const ox of offsets) {
+              const px = Math.max(arena.xMin, Math.min(arena.xMax, this.x + this.facing * ox));
+              game.effects.spawnGroundCrack(px, this.y, true);
+              game.effects.spawnRockPillar(px, this.y, spec.vfx.color);
+            }
+            const cx = Math.max(arena.xMin, Math.min(arena.xMax, this.x + this.facing * 155));
+            game.effects.spawnSlash(cx, this.y, 58, this.facing, 138, spec.vfx.color, "heavySlash");
+            game.effects.spawnSlash(cx - this.facing * 24, this.y, 52, this.facing, 112, spec.vfx.trailColor, "upperSlash");
+            game.effects.spawnRing(cx, this.y, 22, 185, spec.vfx.color, 0.45, 0.36);
+            game.effects.spawnRing(cx, this.y, 38, 135, spec.vfx.trailColor, 0.45, 0.3);
+            game.effects.spawnImpactFlash(cx, this.y, 56, spec.vfx.trailColor, true);
+            game.effects.spawnHitSparks(cx, this.y, 52, spec.vfx.color, 28, this.facing);
+            game.effects.addShake(spec.shake, 0.26);
+            if (game.audio && !game.onCover) game.audio.playUltimateBoom();
+          }
+          if (this.stateTimer >= spec.counterStartup && this.stateTimer <= spec.counterActiveEnd) {
+            const hb = this._buildWorldHitbox(spec.counterHitbox);
+            game.checkMeleeHit(this, opponent, hb, {
+              damage: spec.damage,
+              hitstun: spec.hitstun,
+              knockbackX: spec.knockbackX,
+              launchZ: spec.launchZ,
+              hitstop: spec.hitstop,
+              shake: spec.shake,
+              sweepGround: spec.sweepGround,
+              energyGain: spec.energyGainOnHit,
+              sparkColor: spec.vfx.trailColor,
+            });
+          }
+        }
+      } else if (spec.type === "ground_shatter_punch") {
         // 赤焰一技能：重拳轰碎前方一段距离地面（燃焰强化期间提速、范围加长、伤害加强）
         const enhanced = this.skill1Enhanced;
         const startup = enhanced ? spec.enhancedStartup : spec.startup;
@@ -1269,7 +1323,10 @@
       if (this.stateTimer >= this.stateDuration) {
         this.state = "idle";
         this.stateTimer = 0;
-        if (skillKey === "skill1") this.skill1Enhanced = false;
+        if (skillKey === "skill1") {
+          this.skill1Enhanced = false;
+          this.counterTriggered = false;
+        }
         if (skillKey === "skill2") {
           this.skill2Enhanced = false;
           this.grabSuccess = false;
@@ -1772,12 +1829,52 @@
       }
     }
 
+    _triggerCounterAttack(attacker, game) {
+      const spec = this.config.skill1;
+      this.counterTriggered = true;
+      this.stateTimer = 0;
+      this.stateDuration = spec.counterDuration || 0.52;
+      this.vfxPlayed = false;
+      this.currentHitTargets.clear();
+      this.vx = 0;
+      this.vy = 0;
+
+      // 自动转向迎击攻击来源，并赋予反击无敌+霸体防打断
+      if (attacker && Math.abs(attacker.x - this.x) > 2) {
+        this.facing = attacker.x >= this.x ? 1 : -1;
+      }
+      this.invulnTimer = Math.max(this.invulnTimer, 0.26);
+      this.superArmorTimer = Math.max(this.superArmorTimer, this.stateDuration);
+
+      if (game) {
+        game.hitstopTimer = Math.max(game.hitstopTimer, 0.085);
+        game.effects.spawnImpactFlash(this.x + this.facing * 18, this.y, this.z + 52, "#fef08a", true);
+        game.effects.spawnRing(this.x, this.y, 28, 96, "#fef08a", 0.48, 0.28);
+        game.effects.spawnHitSparks(this.x + this.facing * 14, this.y, 50, "#4ade80", 16, this.facing);
+        game.effects.addShake(9, 0.16);
+        game.effects.spawnFloatingText(this.x, this.y, this.z + 34, "铁壁反击!", "#fef08a", 1.15);
+        if (game.audio && !game.onCover) game.audio.playHit(true);
+      }
+    }
+
     /**
      * 承受伤害与硬直/浮空判定
      */
     receiveHit(attacker, hitInfo, game) {
       if (this.isInvulnerable()) return false;
       if (this.state === "knockdown" && (!hitInfo.sweepGround || this.isProtected)) {
+        return false;
+      }
+
+      // 磐岳一技能：原地招架防御期间受到攻击 -> 免伤格挡并立刻触发前方大范围反击！
+      if (
+        this.state === "skill1" &&
+        this.config.skill1 &&
+        this.config.skill1.type === "counter_stance" &&
+        !this.counterTriggered &&
+        !hitInfo.ignoreSuperArmor
+      ) {
+        this._triggerCounterAttack(attacker, game);
         return false;
       }
 
@@ -1840,6 +1937,7 @@
       this.activeFollowUpAttack = null;
       this.activeBackSlash = null;
       this.skill1Enhanced = false;
+      this.counterTriggered = false;
       this.skill2Enhanced = false;
       this.grabSuccess = false;
       this.grabTime = 0;
@@ -2032,6 +2130,14 @@
       } else if (this.state === "skill1" || this.state === "skill2") {
         const spec = this.config[this.state];
         if (
+          spec.type === "counter_stance" &&
+          this.counterTriggered &&
+          this.stateTimer >= spec.counterStartup &&
+          this.stateTimer <= spec.counterActiveEnd
+        ) {
+          return this._buildWorldHitbox(spec.counterHitbox);
+        }
+        if (
           spec.hitbox &&
           this.stateTimer >= spec.startup &&
           this.stateTimer <= spec.activeEnd
@@ -2080,6 +2186,7 @@
         smT: Math.round(this.shadowMarkTimer * 100) / 100,
         mbT: Math.round(this.markedByShadowTimer * 100) / 100,
         sbs: this.activeBackSlash ? 1 : 0,
+        ct: this.counterTriggered ? 1 : 0,
       };
     }
 
@@ -2127,6 +2234,7 @@
       this.shadowMarkTimer = s.smT || 0;
       this.markedByShadowTimer = s.mbT || 0;
       this.activeBackSlash = s.sbs && this.config.shadowBackSlash ? this.config.shadowBackSlash : null;
+      this.counterTriggered = !!s.ct;
     }
   }
 

@@ -758,7 +758,36 @@
         const inWindup = fighter.stateTimer < startup;
         isWindupGlint = inWindup;
 
-        if (spec.type === "ground_shatter_punch") {
+        if (spec.type === "counter_stance") {
+          // 磐岳一技能：原地重装双臂招架防御 -> 受击触发前方大范围重锤反击
+          if (!fighter.counterTriggered) {
+            torsoLean = -0.06;
+            bodyOffsetY = 6;
+            scaleX = 1.06;
+            scaleY = 0.95;
+            frontArmX = 18;
+            frontArmY = -66;
+            backArmX = 12;
+            backArmY = -56;
+            frontLegX = 16;
+            backLegX = -16;
+            weaponAngle = -1.45;
+          } else {
+            const wind = fighter.stateTimer < (spec.counterStartup || 0.08);
+            isWindupGlint = wind;
+            torsoLean = wind ? -0.26 : 0.42;
+            bodyOffsetY = wind ? -6 : 9;
+            scaleX = wind ? 0.94 : 1.24;
+            scaleY = wind ? 1.1 : 0.82;
+            frontArmX = wind ? -8 : 42;
+            frontArmY = wind ? -88 : -24;
+            backArmX = wind ? -14 : 32;
+            backArmY = wind ? -84 : -26;
+            frontLegX = 24;
+            backLegX = -22;
+            weaponAngle = wind ? -1.85 : 0.95;
+          }
+        } else if (spec.type === "ground_shatter_punch") {
           // 赤焰一技能：高举火拳蓄力 -> 猛砸前方地面轰碎路面
           const st = fighter.skill1Enhanced ? spec.enhancedStartup : spec.startup;
           const wind = fighter.stateTimer < st;
@@ -1219,6 +1248,28 @@
         }
       }
 
+      // 磐岳一技能：原地招架防御期间前方展开翠绿耀金铁壁光盾
+      if (
+        fighter.state === "skill1" &&
+        fighter.config.skill1 &&
+        fighter.config.skill1.type === "counter_stance" &&
+        !fighter.counterTriggered
+      ) {
+        const pulse = 0.72 + Math.sin(fighter.animTime * 18) * 0.25;
+        ctx.save();
+        ctx.globalAlpha = pulse;
+        // 像素深边 + 翠绿半透铁壁护盾光墙 + 耀金棱线
+        ctx.fillStyle = "#160d1f";
+        ctx.fillRect(19, -90, 14, 84);
+        ctx.fillStyle = "rgba(74, 222, 128, 0.78)";
+        ctx.fillRect(21, -88, 10, 80);
+        ctx.fillStyle = "#fef08a";
+        ctx.fillRect(24, -84, 4, 72);
+        ctx.fillRect(18, -56, 16, 4);
+        ctx.fillRect(18, -36, 16, 4);
+        ctx.restore();
+      }
+
       // 护盾药剂金色霸体光圈
       if (fighter.superArmorTimer > 0) {
         ctx.strokeStyle = "rgba(255, 224, 125, 0.92)";
@@ -1335,6 +1386,37 @@
         ctx.fillStyle = "#241338";
         ctx.fillRect(bx - barW * 0.5 + 1, by + 2, barW - 2, 4);
         ctx.fillStyle = blinkOn ? "#f3e8ff" : "#a855f7";
+        ctx.fillRect(bx - barW * 0.5 + 1, by + 2, Math.round((barW - 2) * ratio), 4);
+      }
+
+      // 磐岳一技能：原地 2 秒招架防御头顶像素倒计时条
+      if (
+        fighter.state === "skill1" &&
+        fighter.config.skill1 &&
+        fighter.config.skill1.type === "counter_stance" &&
+        !fighter.counterTriggered
+      ) {
+        const dur = fighter.config.skill1.duration || 2.0;
+        const rem = Math.max(0, dur - fighter.stateTimer);
+        const ratio = Math.max(0, Math.min(1, rem / dur));
+        const bx = Math.round(screenX);
+        const by = Math.round(screenY - 122);
+        const barW = 82;
+        const blinkOn = Math.floor(fighter.animTime * 12) % 2 === 0;
+
+        ctx.fillStyle = "#120918";
+        ctx.fillRect(bx - barW * 0.5 - 3, by - 14, barW + 6, 22);
+        ctx.strokeStyle = blinkOn ? "#fef08a" : "#4ade80";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(bx - barW * 0.5 - 2, by - 13, barW + 4, 20);
+
+        ctx.font = '900 11px "Consolas", "Courier New", "Microsoft YaHei", monospace';
+        ctx.fillStyle = blinkOn ? "#fef08a" : "#86efac";
+        ctx.fillText(`招架 ${rem.toFixed(1)}s`, bx, by - 2);
+
+        ctx.fillStyle = "#14291d";
+        ctx.fillRect(bx - barW * 0.5 + 1, by + 2, barW - 2, 4);
+        ctx.fillStyle = blinkOn ? "#fef08a" : "#4ade80";
         ctx.fillRect(bx - barW * 0.5 + 1, by + 2, Math.round((barW - 2) * ratio), 4);
       }
 
