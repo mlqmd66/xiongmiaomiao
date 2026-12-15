@@ -1270,11 +1270,23 @@
         }
         this.hitstopTimer = Math.max(this.hitstopTimer, hitInfo.hitstop || 0);
         this.effects.addShake(hitInfo.shake || 4, 0.14);
-        if (!this.onCover && ((hitInfo.hitstop || 0) >= 0.07 || (hitInfo.shake || 0) >= 9)) {
-          this.cameraZoomPunch = Math.min(0.055, this.cameraZoomPunch + 0.032);
+        const tier =
+          typeof hitInfo.hitTier === "number"
+            ? hitInfo.hitTier
+            : (hitInfo.damage || 0) >= 38 || (hitInfo.shake || 0) >= 8 || (hitInfo.hitstop || 0) >= 0.085
+            ? 2
+            : (hitInfo.hitstop || 0) >= 0.055 || (hitInfo.shake || 0) >= 5
+            ? 1
+            : 0;
+        if (!this.onCover) {
+          if (tier >= 2) {
+            this.cameraZoomPunch = Math.min(0.06, this.cameraZoomPunch + 0.036);
+          } else if (tier === 1 && (hitInfo.hitstop || 0) >= 0.07) {
+            this.cameraZoomPunch = Math.min(0.05, this.cameraZoomPunch + 0.018);
+          }
         }
         if (this.audio && !this.onCover) {
-          this.audio.playHit((hitInfo.damage || 0) >= 38 || (hitInfo.shake || 0) >= 8);
+          this.audio.playHit(tier);
         }
       }
       return landed;
@@ -1356,16 +1368,20 @@
         }
         const target = proj.owner === this.p1 ? this.p2 : this.p1;
         if (proj.canHit(target) && boxesIntersect25D(proj.getHitbox(), target.getHurtbox())) {
+          const curHitIdx = proj.hitCounts.get(target) || 0;
+          const isFinalProjHit = !!(proj.spec.multiHitInterval && curHitIdx >= (proj.spec.maxHits || 3) - 1);
           const landed = target.receiveHit(
             proj.owner,
             {
               damage: proj.spec.damage,
               hitstun: proj.spec.hitstun,
-              knockbackX: proj.spec.knockbackX,
-              launchZ: proj.spec.launchZ,
+              knockbackX: isFinalProjHit && proj.spec.finalHitKnockbackX ? proj.spec.finalHitKnockbackX : proj.spec.knockbackX,
+              launchZ: isFinalProjHit && proj.spec.finalHitLaunchZ ? proj.spec.finalHitLaunchZ : proj.spec.launchZ,
               hitstop: proj.spec.hitstop,
               shake: proj.spec.shake,
               sweepGround: proj.spec.sweepGround,
+              ignoreProtection: proj.spec.ignoreProtection && !isFinalProjHit,
+              ignoreSuperArmor: !!proj.spec.ignoreSuperArmor,
               sparkColor: proj.spec.accentColor,
             },
             this
@@ -1373,6 +1389,10 @@
           if (landed) {
             proj.markHit(target);
             proj.owner.registerComboHit();
+            if (isFinalProjHit && proj.spec.finalHitLaunchZ) {
+              this.effects.spawnRing(target.x, target.y, target.z + 32, 138, proj.spec.accentColor, 0.48, 0.36);
+              this.effects.spawnHitSparks(target.x, target.y, target.z + 48, proj.spec.accentColor, 22);
+            }
             if (proj.spec.appliesShadowMark && proj.owner.applyShadowMark) {
               proj.owner.applyShadowMark(target, this);
             }
@@ -1484,10 +1504,11 @@
         return;
       }
 
-      // 打击顿帧（Hitstop）
+      // 打击顿帧（Hitstop）：冻结角色动作帧，同时让特效与镜头微震拉近实时响应，拉满卡肉顿挫感
       if (this.hitstopTimer > 0) {
         this.hitstopTimer = Math.max(0, this.hitstopTimer - dt);
         this.effects.update(dt);
+        this._updateCamera(dt);
         this._maybeBroadcastSnapshot(dt);
         this.input.endFrame();
         this.touch.endFrame();
@@ -1552,16 +1573,20 @@
 
         const target = proj.owner === this.p1 ? this.p2 : this.p1;
         if (proj.canHit(target) && boxesIntersect25D(proj.getHitbox(), target.getHurtbox())) {
+          const curHitIdx = proj.hitCounts.get(target) || 0;
+          const isFinalProjHit = !!(proj.spec.multiHitInterval && curHitIdx >= (proj.spec.maxHits || 3) - 1);
           const landed = target.receiveHit(
             proj.owner,
             {
               damage: proj.spec.damage,
               hitstun: proj.spec.hitstun,
-              knockbackX: proj.spec.knockbackX,
-              launchZ: proj.spec.launchZ,
+              knockbackX: isFinalProjHit && proj.spec.finalHitKnockbackX ? proj.spec.finalHitKnockbackX : proj.spec.knockbackX,
+              launchZ: isFinalProjHit && proj.spec.finalHitLaunchZ ? proj.spec.finalHitLaunchZ : proj.spec.launchZ,
               hitstop: proj.spec.hitstop,
               shake: proj.spec.shake,
               sweepGround: proj.spec.sweepGround,
+              ignoreProtection: proj.spec.ignoreProtection && !isFinalProjHit,
+              ignoreSuperArmor: !!proj.spec.ignoreSuperArmor,
               sparkColor: proj.spec.accentColor,
             },
             this
@@ -1570,6 +1595,10 @@
           if (landed) {
             proj.markHit(target);
             proj.owner.registerComboHit();
+            if (isFinalProjHit && proj.spec.finalHitLaunchZ) {
+              this.effects.spawnRing(target.x, target.y, target.z + 32, 138, proj.spec.accentColor, 0.48, 0.36);
+              this.effects.spawnHitSparks(target.x, target.y, target.z + 48, proj.spec.accentColor, 22);
+            }
             if (proj.spec.appliesShadowMark && proj.owner.applyShadowMark) {
               proj.owner.applyShadowMark(target, this);
             }
@@ -1582,10 +1611,12 @@
               target.y += (proj.y - target.y) * proj.spec.pullStrength;
               target.clampToArena();
             }
-            this.hitstopTimer = Math.max(this.hitstopTimer, proj.spec.hitstop || 0.05);
-            this.effects.addShake(proj.spec.shake || 7, 0.16);
+            const hitstopDur = isFinalProjHit && proj.spec.finalHitstop ? proj.spec.finalHitstop : (proj.spec.hitstop || 0.05);
+            this.hitstopTimer = Math.max(this.hitstopTimer, hitstopDur);
+            this.effects.addShake(isFinalProjHit ? (proj.spec.shake || 7) + 4 : (proj.spec.shake || 7), isFinalProjHit ? 0.22 : 0.16);
             if (this.audio && !this.onCover) {
-              this.audio.playHit((proj.spec.damage || 0) >= 38 || (proj.spec.shake || 0) >= 8);
+              const pTier = isFinalProjHit ? 2 : (proj.spec.damage || 0) >= 38 || (proj.spec.shake || 0) >= 8 ? 1 : 0;
+              this.audio.playHit(pTier);
             }
             if (!proj.spec.pierce) {
               proj.explode(this.effects, this);

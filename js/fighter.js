@@ -74,6 +74,8 @@
 
       // 普攻与技能内部状态
       this.comboStep = 0;
+      this.nextComboStep = 0;
+      this.comboChainTimer = 0; // 普攻结束后 0.3 秒内再按普攻可延续下一段，超时重置为 1A
       this.activeAttackId = 0;
       this.currentHitTargets = new Set();
       this.skillFired = false;
@@ -90,6 +92,8 @@
       this.dashDirY = 0;
       this.activeFollowUpAttack = null;
       this.activeBackSlash = null;
+      this.comboChainTimer = 0;
+      this.nextComboStep = 0;
       this.skill1Enhanced = false;
       this.counterTriggered = false;
       this.skill2Enhanced = false;
@@ -243,6 +247,12 @@
       if (this.speedBoostTimer > 0) this.speedBoostTimer = Math.max(0, this.speedBoostTimer - dt);
       if (this.skill1EnhanceTimer > 0 && this.state !== "skill1") {
         this.skill1EnhanceTimer = Math.max(0, this.skill1EnhanceTimer - dt);
+      }
+      if (this.comboChainTimer > 0 && this.state !== "attack") {
+        this.comboChainTimer = Math.max(0, this.comboChainTimer - dt);
+        if (this.comboChainTimer <= 0) {
+          this.nextComboStep = 0;
+        }
       }
       if (this.shadowMarkTimer > 0) {
         this.shadowMarkTimer = Math.max(0, this.shadowMarkTimer - dt);
@@ -413,7 +423,10 @@
       }
       if (cmd.attack) {
         cmd.consume("attack");
-        this._startNormalAttack(0, opponent, cmd, game);
+        const startStep = this.comboChainTimer > 0 ? this.nextComboStep : 0;
+        this.comboChainTimer = 0;
+        this.nextComboStep = 0;
+        this._startNormalAttack(startStep, opponent, cmd, game);
         return;
       }
 
@@ -525,6 +538,7 @@
       this.stateTimer = 0;
       this.currentHitTargets.clear();
       this.vfxPlayed = false;
+      this.swingAudioPlayed = false;
       this.afterimageTimer = 0;
       this.vy = 0;
 
@@ -556,7 +570,8 @@
       this.activeBackSlash = null;
       const step = this.config.normalCombo[stepIndex];
       this.stateDuration = step.duration;
-      this.vx = this.facing * step.moveX;
+      // 前摇先小步蓄劲，真正挥出到达命中前再爆发位移（更有“引拍 -> 挥出 -> 出伤”过程）
+      this.vx = this.facing * (step.slideSpeedX ? step.moveX * 0.45 : step.moveX * 0.55);
 
       // 角色差异化普攻特效：短暂霸体（如磐岳 3A）/ 瞬影切入（如影牙 4A）
       if (game && step.armorDuration) {
@@ -570,11 +585,6 @@
         this.clampToArena();
         game.effects.spawnSmoke(this.x, this.y, 0, 10);
       }
-
-      if (game && game.audio && !game.onCover) {
-        const isLastOrHeavy = stepIndex >= this.config.normalCombo.length - 1 || step.damage >= 24;
-        game.audio.playSwing(isLastOrHeavy);
-      }
     }
 
     _updateNormalAttack(dt, cmd, opponent, game) {
@@ -582,9 +592,12 @@
       const isFollowUp = !!this.activeFollowUpAttack;
       const isBackSlash = !!this.activeBackSlash;
 
-      // 一技能派生「疾风突斩」：前段高速突进 + 末尾急停，伴随密集残影
+      // 一技能派生「疾风突斩」：2帧低身蓄势 -> 高速突进劈斩 -> 末尾急刹定势
       if (isFollowUp) {
-        if (this.stateTimer <= (step.dashEnd || 0.16)) {
+        const dashStart = step.dashStart || 0;
+        if (this.stateTimer < dashStart) {
+          this.vx *= 0.35;
+        } else if (this.stateTimer <= (step.dashEnd || 0.19)) {
           this.vx = this.facing * step.dashSpeedX;
           this.afterimageTimer -= dt;
           if (this.afterimageTimer <= 0) {
@@ -592,7 +605,40 @@
             game.effects.spawnAfterimage(this, step.vfx.color);
           }
         } else {
-          this.vx *= 0.72;
+          this.vx *= 0.45;
+        }
+      } else if (step.slideSpeedX) {
+        // 滑铲普攻（如苍岚 4A）：前摇下蹲起势 -> 滑出过程 -> 命中对手或接近贴身时立即收势防穿身
+        const relX = opponent ? (opponent.x - this.x) * this.facing : 999;
+        const nearFront = opponent && Math.abs(opponent.y - this.y) < 48 && relX > -10 && relX < 44;
+        if (this.currentHitTargets.size > 0) {
+          this.vx *= 0.42;
+        } else if (this.stateTimer >= 0.035 && this.stateTimer <= (step.slideEnd || 0.185)) {
+          this.vx = nearFront ? this.facing * Math.min(step.slideSpeedX * 0.28, 120) : this.facing * step.slideSpeedX;
+        } else if (this.stateTimer > (step.slideEnd || 0.185)) {
+          this.vx *= 0.52;
+        }
+      }
+
+      // 挥出过程（蓄力到一半开始发力前冲 + 播放破风音效，紧接着才到 startup 命中出伤）
+      if (!isFollowUp && !isBackSlash && !this.swingAudioPlayed && this.stateTimer >= step.startup * 0.52) {
+        this.swingAudioPlayed = true;
+        if (!step.slideSpeedX && step.moveX) {
+          // 贴脸连段防穿身：对手已在正前方 46px 内时大幅抑制前冲，避免穿过对手导致最后一 A 错位
+          const relX = opponent ? (opponent.x - this.x) * this.facing : 999;
+          const tooClose = opponent && Math.abs(opponent.y - this.y) < 48 && relX > -16 && relX < 46;
+          this.vx = this.facing * (tooClose ? Math.min(step.moveX, 45) : step.moveX);
+        }
+        if (game && game.audio && !game.onCover) {
+          const swingTier =
+            typeof step.hitTier === "number"
+              ? step.hitTier
+              : this.comboStep >= this.config.normalCombo.length - 1 || step.damage >= 24
+              ? 2
+              : this.comboStep >= 1
+              ? 1
+              : 0;
+          game.audio.playSwing(swingTier);
         }
       }
 
@@ -660,20 +706,40 @@
         }
       }
 
-      // 判定窗口：检测命中（爆体强化期间手持大剑，普攻距离大幅延伸；影牙被动仅由技能与飞盘飞行物触发）
+      // 判定窗口：检测命中（所有普攻显式按攻击者朝向击退，杜绝贴身或穿身把对手反打到身后）
       if (this.stateTimer >= step.startup && this.stateTimer <= step.activeEnd) {
         const hitbox = this._buildWorldHitbox(this._getNormalAttackHitbox(step));
-        game.checkMeleeHit(this, opponent, hitbox, {
+        const landed = game.checkMeleeHit(this, opponent, hitbox, {
           damage: step.damage,
           hitstun: step.hitstun,
           knockbackX: step.knockbackX,
           launchZ: step.launchZ,
           hitstop: step.hitstop,
           shake: step.shake,
+          hitTier: step.hitTier,
+          hitDir: this.facing,
           sweepGround: step.sweepGround,
           energyGain: isFollowUp ? step.energyGainOnHit || 0 : 0,
           sparkColor: isBurstSword ? "#fef08a" : step.vfx.color,
         });
+        // 墙角防穿身经典格斗机制（Corner Pushback）：对手已贴墙时，普攻命中反推攻击者微撤，避免重击撞墙反越过头顶
+        if (landed && opponent) {
+          const arena = StreetArena.CONFIG.arena;
+          const pinnedAtWall =
+            (this.facing > 0 && opponent.x >= arena.xMax - 42) ||
+            (this.facing < 0 && opponent.x <= arena.xMin + 42);
+          if (pinnedAtWall) {
+            this.vx = -this.facing * Math.min(340, Math.max(185, (step.knockbackX || 140) * 0.92));
+          }
+          // 终结段（如 5A）若在极近身命中，把对手轻校回正前方打击点再向前击飞，确保视觉与方向 100% 稳定
+          if (step.keepInFront) {
+            const relX = (opponent.x - this.x) * this.facing;
+            if (relX < 44) {
+              opponent.x = this.x + this.facing * 44;
+              opponent.clampToArena();
+            }
+          }
+        }
       }
 
       // 可取消窗口：接下一段普攻，或者用技能/大招取消普攻后摇（支持拉方向反向出招/拉扯）
@@ -718,8 +784,17 @@
       }
 
       if (this.stateTimer >= this.stateDuration) {
+        const wasSpecialAttack = !!(this.activeFollowUpAttack || this.activeBackSlash);
+        const hasNextStep = !wasSpecialAttack && this.comboStep < this.config.normalCombo.length - 1;
         this.activeFollowUpAttack = null;
         this.activeBackSlash = null;
+        if (hasNextStep) {
+          this.nextComboStep = this.comboStep + 1;
+          this.comboChainTimer = 0.3;
+        } else {
+          this.nextComboStep = 0;
+          this.comboChainTimer = 0;
+        }
         this.state = "idle";
         this.stateTimer = 0;
       }
@@ -733,6 +808,8 @@
       this.state = skillKey;
       this.stateTimer = 0;
       this.stateDuration = spec.duration;
+      this.comboChainTimer = 0;
+      this.nextComboStep = 0;
       this.activeFollowUpAttack = null;
       this.activeBackSlash = null;
       this.currentHitTargets.clear();
@@ -944,7 +1021,8 @@
           game.effects.spawnRing(this.x + this.facing * 42, this.y, 6, enhanced ? 115 : 88, spec.vfx.color, 0.42, 0.3);
           game.effects.spawnImpactFlash(this.x + this.facing * 48, this.y, 14, "#fef08a", true);
           game.effects.addShake(enhanced ? spec.shake + 4 : spec.shake, 0.22);
-          if (game.audio && !game.onCover) game.audio.playHit(true);
+          game.hitstopTimer = Math.max(game.hitstopTimer, enhanced ? 0.042 : 0.032);
+          if (game.audio && !game.onCover) game.audio.playHit(2);
         }
 
         if (this.stateTimer >= startup && this.stateTimer <= activeEnd) {
@@ -1014,8 +1092,9 @@
               game.effects.spawnRing(this.x, this.y, 34, 72, "#fef08a", 0.45, 0.28);
               game.effects.spawnImpactFlash(opponent.x, opponent.y, 50, "#fef08a", true);
               game.effects.spawnHitSparks(opponent.x, opponent.y, 48, "#f97316", 18, this.facing);
-              game.effects.addShake(8, 0.16);
-              if (game.audio && !game.onCover) game.audio.playHit(true);
+              game.effects.addShake(9, 0.18);
+              game.hitstopTimer = Math.max(game.hitstopTimer, 0.072);
+              if (game.audio && !game.onCover) game.audio.playHit(2);
               game.effects.spawnFloatingText(
                 this.x,
                 this.y,
@@ -1079,19 +1158,31 @@
           }
         }
       } else if (spec.type === "omni_dash_stance") {
-        // 苍岚一技能：任意方向高速短距滑步（带青色疾风残影，中后段可直接派生普攻突斩或加速二技能）
-        if (this.stateTimer <= (spec.dashEnd || 0.17)) {
-          this.vx = this.dashDirX * spec.dashSpeedX;
-          this.vy = this.dashDirY * spec.dashSpeedY;
+        // 苍岚一技能：2帧蓄势起手 -> 高速疾风爆发位移 -> 急刹扬尘定势（形成鲜明变速顿挫感）
+        const dashStart = spec.dashStart || 0.03;
+        const dashEnd = spec.dashEnd || 0.165;
+        if (this.stateTimer < dashStart) {
+          this.vx *= 0.25;
+          this.vy *= 0.25;
+        } else if (this.stateTimer <= dashEnd) {
+          const dashProg = (this.stateTimer - dashStart) / Math.max(0.02, dashEnd - dashStart);
+          const burstMul = dashProg < 0.65 ? 1.12 : 0.85;
+          this.vx = this.dashDirX * spec.dashSpeedX * burstMul;
+          this.vy = this.dashDirY * spec.dashSpeedY * burstMul;
           this.afterimageTimer -= dt;
           if (this.afterimageTimer <= 0) {
-            this.afterimageTimer = 0.036;
+            this.afterimageTimer = 0.032;
             game.effects.spawnAfterimage(this, spec.vfx.trailColor);
             game.effects.spawnHitSparks(this.x, this.y, this.z + 18, spec.vfx.color, 3);
           }
         } else {
-          this.vx *= 0.65;
-          this.vy *= 0.65;
+          if (!this.vfxPlayed) {
+            this.vfxPlayed = true;
+            game.effects.spawnHitSparks(this.x - this.dashDirX * 14, this.y, 10, "#e2e8f0", 7, -this.facing);
+            game.effects.spawnRing(this.x, this.y, 6, 46, "#ffe99e", 0.36, 0.18);
+          }
+          this.vx *= 0.42;
+          this.vy *= 0.42;
         }
 
         // 滑步过半后支持丝滑取消衔接：普攻突斩 / 联动极速二技能 / 大招
@@ -1272,6 +1363,10 @@
             game.projectiles.push(proj);
           }
           game.effects.spawnRing(this.x + this.facing * 36, this.y, this.z + 44, 48, spec.projectile.color, 0.55, 0.18);
+          this.vx = -this.facing * 115;
+          game.hitstopTimer = Math.max(game.hitstopTimer, 0.024);
+          game.effects.addShake(3.5, 0.1);
+          if (game.audio && !game.onCover) game.audio.playSwing(1);
         }
         // 影牙飞盘命中挂标后，允许在技能后摇直接按普攻瞬移背后斩击
         if (this.skillFired && this.shadowMarkTimer > 0 && cmd && cmd.attack) {
@@ -1414,8 +1509,9 @@
               game.effects.spawnRing(sx, this.y, 18, 124, spec.vfx.color, 0.44, 0.3);
               game.effects.spawnImpactFlash(sx, this.y, this.z + 58, spec.vfx.trailColor, true);
               game.effects.spawnHitSparks(sx, this.y, this.z + 54, spec.vfx.trailColor, 20, this.facing);
-              game.effects.addShake(spec.shake, 0.2);
-              if (game.audio && !game.onCover) game.audio.playSwing(true);
+              game.effects.addShake(spec.shake, 0.22);
+              game.hitstopTimer = Math.max(game.hitstopTimer, 0.032);
+              if (game.audio && !game.onCover) game.audio.playSwing(2);
             }
             const hb2 = this._buildWorldHitbox(spec.hitbox2);
             const hit2 = game.checkMeleeHit(this, opponent, hb2, {
@@ -1483,24 +1579,31 @@
         const isEnhanced = skillKey === "skill2" && this.skill2Enhanced && spec.enhancedProjectile;
         const fireTime = isEnhanced ? (spec.enhancedFireTime || spec.fireTime * 0.5) : spec.fireTime;
         const projSpec = isEnhanced ? spec.enhancedProjectile : spec.projectile;
+        this.vx *= 0.72;
         if (!this.skillFired && this.stateTimer >= fireTime) {
           this.skillFired = true;
           const proj = new StreetArena.Projectile(this, projSpec, spec.energyGainOnHit);
           game.projectiles.push(proj);
+          // 推波释放瞬间顿帧 + 轻微反冲后坐 + 冲击波与破风音效，强化技能出手的「顿挫感」
+          const castStop = isEnhanced ? (spec.enhancedCastHitstop || 0.044) : (spec.castHitstop || 0.028);
+          const recoilX = isEnhanced ? (spec.enhancedCastRecoilX || 165) : (spec.castRecoilX || 115);
+          this.vx = -this.facing * recoilX;
+          game.hitstopTimer = Math.max(game.hitstopTimer, castStop);
           game.effects.spawnRing(
-            this.x + this.facing * 38,
+            this.x + this.facing * 42,
             this.y,
             this.z + 44,
-            isEnhanced ? 72 : 46,
+            isEnhanced ? 78 : 54,
             projSpec.color,
             0.55,
-            isEnhanced ? 0.24 : 0.18
+            isEnhanced ? 0.26 : 0.2
           );
+          game.effects.spawnHitSparks(this.x + this.facing * 36, this.y, this.z + 46, projSpec.accentColor || projSpec.color, isEnhanced ? 14 : 8, this.facing);
+          game.effects.addShake(isEnhanced ? 7 : 4, isEnhanced ? 0.16 : 0.11);
           if (isEnhanced) {
-            game.effects.spawnSlash(this.x + this.facing * 48, this.y, this.z + 50, this.facing, 90, "#ffe99e", "heavySlash");
-            game.effects.addShake(5.5, 0.14);
-            if (game.audio && !game.onCover) game.audio.playSwing(true);
+            game.effects.spawnSlash(this.x + this.facing * 48, this.y, this.z + 50, this.facing, 94, "#ffe99e", "heavySlash");
           }
+          if (game.audio && !game.onCover) game.audio.playSwing(isEnhanced ? 2 : 1);
         }
         // 影牙影刃命中挂标后，允许在技能后摇直接按普攻瞬移背后斩击
         if (this.skillFired && this.shadowMarkTimer > 0 && cmd && cmd.attack) {
@@ -1555,11 +1658,14 @@
       this._applyInputFacing(cmd);
       this.state = "ultimate";
       this.stateTimer = 0;
+      this.comboChainTimer = 0;
+      this.nextComboStep = 0;
       this.ultEnhanced = ult.style === "grab_giant_fist" && this.flameBuffTimer > 0;
       this.stateDuration = this.ultEnhanced && ult.enhancedDuration ? ult.enhancedDuration : ult.duration;
       this.ultTriggeredHits.clear();
       this.ultGrabbed = false;
       this.ultStage = 0;
+      this.ultTornadoFired = false;
       this.vx = 0;
       this.vy = 0;
 
@@ -1717,6 +1823,40 @@
         return;
       }
 
+      // 苍岚新版大招：金炎爆气 -> 向前连续三棍连击 -> 跃空后撤 -> 向前挥出巨型金青旋风
+      if (ult.style === "triple_combo_tornado") {
+        const bs = ult.backstep;
+        if (bs && this.stateTimer >= bs.startTime && this.stateTimer < bs.endTime) {
+          const p = (this.stateTimer - bs.startTime) / Math.max(0.02, bs.endTime - bs.startTime);
+          this.x += this.facing * bs.speedX * dt;
+          this.z = Math.sin(p * Math.PI) * (bs.jumpHeight || 46);
+          this.vz = 0;
+          this.clampToArena();
+        } else {
+          this.z = 0;
+          this.vz = 0;
+          this.vx *= 0.72;
+        }
+
+        if (ult.tornadoLaunch && !this.ultTornadoFired && this.stateTimer >= ult.tornadoLaunch.time) {
+          this.ultTornadoFired = true;
+          const proj = new StreetArena.Projectile(this, ult.tornadoLaunch.projectile, 0);
+          game.projectiles.push(proj);
+          const launchX = this.x + this.facing * 72;
+          game.effects.spawnRing(launchX, this.y, 26, 155, ult.accentColor, 0.45, 0.36);
+          game.effects.spawnRing(launchX, this.y, 52, 118, ult.color, 0.45, 0.28);
+          game.effects.spawnSlash(launchX + this.facing * 18, this.y, 58, this.facing, 138, ult.accentColor, "heavySlash");
+          game.effects.spawnHitSparks(launchX + this.facing * 24, this.y, 56, ult.accentColor, 26, this.facing);
+          game.effects.addShake(15, 0.28);
+          game.hitstopTimer = Math.max(game.hitstopTimer, 0.055);
+          this.vx = -this.facing * 145;
+          if (game.audio && !game.onCover) {
+            if (game.audio.playUltimateBoom) game.audio.playUltimateBoom();
+            else game.audio.playSwing(true);
+          }
+        }
+      }
+
       // 磐岳大招起手跃空蓄力抛物线
       if (ult.style === "seismic_quake" && this.stateTimer < 0.24) {
         const p = this.stateTimer / 0.24;
@@ -1733,6 +1873,18 @@
         if (ult.style === "clone_flurry") {
           this.afterimageTimer = 0.16;
           game.effects.spawnRing(this.x, this.y, 12, 64, ult.color, 0.4, 0.2);
+        } else if (ult.style === "triple_combo_tornado") {
+          const bs = ult.backstep;
+          if (bs && this.stateTimer >= bs.startTime && this.stateTimer < bs.endTime) {
+            this.afterimageTimer = 0.036;
+            game.effects.spawnAfterimage(this, ult.color, { life: 0.2 });
+          } else if (this.stateTimer < 0.14) {
+            this.afterimageTimer = 0.1;
+            game.effects.spawnRing(this.x, this.y, 16, 72, ult.accentColor, 0.42, 0.22);
+          } else {
+            this.afterimageTimer = 0.08;
+            game.effects.spawnAfterimage(this, ult.accentColor, { life: 0.16 });
+          }
         } else {
           this.afterimageTimer = ult.style === "dash_flurry" ? 0.032 : 0.055;
           game.effects.spawnAfterimage(this, ult.color);
@@ -1744,6 +1896,23 @@
         if (!this.ultTriggeredHits.has(i) && this.stateTimer >= hit.time) {
           this.ultTriggeredHits.add(i);
           this.currentHitTargets.clear();
+
+          // 0. 苍岚新版大招：向前三连棍踏步前冲与金青挥击
+          if (ult.style === "triple_combo_tornado" && hit.forwardDash) {
+            const oldX = this.x;
+            const targetX = oldX + this.facing * hit.forwardDash;
+            game.effects.spawnAfterimage(
+              { x: (oldX + targetX) * 0.5, y: this.y, z: this.z, facing: this.facing, charId: this.config.id, state: "attack" },
+              ult.accentColor,
+              { life: 0.18 }
+            );
+            this.x = targetX;
+            this.clampToArena();
+            if (game.audio && !game.onCover) game.audio.playSwing(true);
+            if (hit.groundSlam) {
+              game.effects.spawnImpactFlash(this.x + this.facing * 72, this.y, 28, ult.accentColor, true);
+            }
+          }
 
           // 1. 苍岚：本体压阵，向前方分身出多段残影连续交叉斩击
           if (ult.style === "clone_flurry" && hit.clones) {
@@ -1902,6 +2071,8 @@
       this.state = kind;
       this.stateTimer = 0;
       this.stateDuration = spec.duration;
+      this.comboChainTimer = 0;
+      this.nextComboStep = 0;
       this.currentHitTargets.clear();
       this.skillFired = false;
       this.vfxPlayed = false;
@@ -2151,11 +2322,19 @@
         }
       }
 
-      const hitDir = attacker.x <= this.x ? 1 : -1;
+      const hitDir =
+        typeof hitInfo.hitDir === "number" && hitInfo.hitDir !== 0
+          ? hitInfo.hitDir
+          : attacker.x <= this.x
+          ? 1
+          : -1;
       this.facing = -hitDir;
       const isHeavyHit = (hitInfo.damage || 0) >= 28 || (hitInfo.shake || 0) >= 8;
 
-      // 方向性受击火花 + 爆裂十字星 + 伤害飘字
+      // 方向性受击火花 + 爆裂十字星 + 地面实打顿步尘土 + 伤害飘字
+      if (this.z <= 4 && !(hitInfo.launchZ > 0)) {
+        game.effects.spawnSmoke(this.x - hitDir * 6, this.y, 2, 4);
+      }
       game.effects.spawnImpactFlash(
         this.x - hitDir * 8,
         this.y,
@@ -2203,6 +2382,8 @@
 
       this.activeFollowUpAttack = null;
       this.activeBackSlash = null;
+      this.comboChainTimer = 0;
+      this.nextComboStep = 0;
       this.skill1Enhanced = false;
       this.counterTriggered = false;
       this.skill2Enhanced = false;
@@ -2340,18 +2521,18 @@
         }
       }
 
-      // 场地 X / Y 边界限制（靠墙轻微反弹并严格钳制，防止卡出边界）
+      // 场地 X / Y 边界限制（柔和贴墙滑落，杜绝墙角连招把对手弹飞到攻击者身后）
       if (this.x < arena.xMin) {
         this.x = arena.xMin;
         if (this.state === "airborne" && this.vx < -140) {
-          this.vx = -this.vx * 0.45;
+          this.vx = Math.min(28, Math.abs(this.vx) * 0.08);
         } else if (this.vx < 0) {
           this.vx = 0;
         }
       } else if (this.x > arena.xMax) {
         this.x = arena.xMax;
         if (this.state === "airborne" && this.vx > 140) {
-          this.vx = -this.vx * 0.45;
+          this.vx = -Math.min(28, Math.abs(this.vx) * 0.08);
         } else if (this.vx > 0) {
           this.vx = 0;
         }

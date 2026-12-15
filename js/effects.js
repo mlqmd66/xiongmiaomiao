@@ -227,12 +227,19 @@
           life,
         ]);
       }
+      const stepPose =
+        fighter.state === "attack" && fighter.config && fighter.config.normalCombo && !fighter.activeFollowUpAttack
+          ? (fighter.config.normalCombo[fighter.comboStep] && fighter.config.normalCombo[fighter.comboStep].animPose) || null
+          : null;
       this.afterimages.push({
         x: fighter.x,
         y: fighter.y,
         z: fighter.z || 0,
         facing: fighter.facing,
         color,
+        charId: (fighter.config && fighter.config.id) || (cloneSlash ? "wind_blade" : null),
+        state: fighter.state || null,
+        animPose: stepPose,
         cloneSlash,
         fromX: opts && opts.fromX != null ? opts.fromX : fighter.x,
         fromY: opts && opts.fromY != null ? opts.fromY : fighter.y,

@@ -210,30 +210,42 @@
     }
 
     /**
-     * 战斗命中打击音效（带随机音色与低频冲击）
+     * 战斗命中打击音效（支持 0=清脆轻击 / 1=扎实中击 / 2=低频重锤 三档顿挫递增）
      */
-    playHit(heavy = false) {
+    playHit(level = 0) {
       if (!this._ready()) return;
+      const tier = typeof level === "number" ? level : level ? 2 : 0;
       const t = this.ctx.currentTime;
-      const pitch = this._rand(0.88, 1.14);
+      const pitch = this._rand(0.9, 1.11);
+
+      const startFreq = tier >= 2 ? 165 : tier === 1 ? 215 : 275;
+      const endFreq = tier >= 2 ? 36 : tier === 1 ? 48 : 66;
+      const bodyDur = tier >= 2 ? 0.17 : tier === 1 ? 0.12 : 0.085;
+      const bodyGain = tier >= 2 ? 0.34 : tier === 1 ? 0.24 : 0.17;
 
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime((heavy ? 180 : 250) * pitch, t);
-      osc.frequency.exponentialRampToValueAtTime(42 * pitch, t + (heavy ? 0.14 : 0.08));
+      osc.type = tier >= 2 ? "sawtooth" : "triangle";
+      osc.frequency.setValueAtTime(startFreq * pitch, t);
+      osc.frequency.exponentialRampToValueAtTime(endFreq * pitch, t + bodyDur * 0.85);
+
+      const lpf = this.ctx.createBiquadFilter();
+      lpf.type = "lowpass";
+      lpf.frequency.value = tier >= 2 ? 520 : tier === 1 ? 760 : 1200;
 
       gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.linearRampToValueAtTime(heavy ? 0.3 : 0.18, t + 0.004);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + (heavy ? 0.16 : 0.095));
+      gain.gain.linearRampToValueAtTime(bodyGain, t + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + bodyDur);
 
-      osc.connect(gain);
+      osc.connect(lpf);
+      lpf.connect(gain);
       gain.connect(this.masterGain);
       osc.start(t);
-      osc.stop(t + (heavy ? 0.17 : 0.1));
+      osc.stop(t + bodyDur + 0.01);
 
-      // 噪声脆击感
-      const bufSize = Math.floor(this.ctx.sampleRate * (heavy ? 0.09 : 0.045));
+      // 噪声脆击感（逐档加厚，重击更厚实炸裂）
+      const nDur = tier >= 2 ? 0.095 : tier === 1 ? 0.062 : 0.04;
+      const bufSize = Math.floor(this.ctx.sampleRate * nDur);
       const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
       const data = buf.getChannelData(0);
       for (let i = 0; i < bufSize; i++) {
@@ -244,11 +256,11 @@
 
       const nf = this.ctx.createBiquadFilter();
       nf.type = "bandpass";
-      nf.frequency.value = (heavy ? 1100 : 1800) * pitch;
+      nf.frequency.value = (tier >= 2 ? 980 : tier === 1 ? 1450 : 2050) * pitch;
 
       const ng = this.ctx.createGain();
-      ng.gain.setValueAtTime(heavy ? 0.18 : 0.1, t);
-      ng.gain.exponentialRampToValueAtTime(0.0001, t + (heavy ? 0.09 : 0.045));
+      ng.gain.setValueAtTime(tier >= 2 ? 0.22 : tier === 1 ? 0.15 : 0.1, t);
+      ng.gain.exponentialRampToValueAtTime(0.0001, t + nDur);
 
       noise.connect(nf);
       nf.connect(ng);
@@ -257,13 +269,14 @@
     }
 
     /**
-     * 挥拳 / 挥棒破风音效（带随机音调，区分轻击与重击）
+     * 挥拳 / 挥棒破风音效（支持 0=轻快 / 1=中重 / 2=蓄力重挥三档）
      */
-    playSwing(heavy = false) {
+    playSwing(level = 0) {
       if (!this._ready()) return;
+      const tier = typeof level === "number" ? level : level ? 2 : 0;
       const t = this.ctx.currentTime;
-      const pitch = this._rand(0.88, 1.14);
-      const dur = heavy ? 0.13 : 0.075;
+      const pitch = this._rand(0.9, 1.12);
+      const dur = tier >= 2 ? 0.14 : tier === 1 ? 0.1 : 0.07;
       const bufSize = Math.floor(this.ctx.sampleRate * dur);
       const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
       const data = buf.getChannelData(0);
@@ -276,12 +289,12 @@
 
       const filter = this.ctx.createBiquadFilter();
       filter.type = "bandpass";
-      filter.frequency.setValueAtTime((heavy ? 950 : 1650) * pitch, t);
-      filter.frequency.exponentialRampToValueAtTime((heavy ? 320 : 680) * pitch, t + dur);
-      filter.Q.value = 1.6;
+      filter.frequency.setValueAtTime((tier >= 2 ? 860 : tier === 1 ? 1280 : 1780) * pitch, t);
+      filter.frequency.exponentialRampToValueAtTime((tier >= 2 ? 280 : tier === 1 ? 460 : 720) * pitch, t + dur);
+      filter.Q.value = tier >= 2 ? 1.9 : 1.5;
 
       const gain = this.ctx.createGain();
-      gain.gain.setValueAtTime(heavy ? 0.17 : 0.1, t);
+      gain.gain.setValueAtTime(tier >= 2 ? 0.19 : tier === 1 ? 0.13 : 0.095, t);
       gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
       noise.connect(filter);

@@ -29,6 +29,706 @@
           warm: i % 4 !== 0,
         });
       }
+
+      // 角色像素序列帧图集缓存（支持高清邻近采样渲染、受击闪白与同款残影分身）
+      this.spriteSheets = {};
+      this._tintCanvas = document.createElement("canvas");
+      this._tintCanvas.width = 64;
+      this._tintCanvas.height = 64;
+      this._tintCtx = this._tintCanvas.getContext("2d");
+      this._loadSpriteSheet("wind_blade", {
+        src: "assets/sprite_wind_blade.png?v=20261215",
+        cellW: 64,
+        cellH: 64,
+        cols: 4,
+        rows: 7,
+        centerX: 29,
+        footY: 58,
+        drawScale: 2.05,
+      });
+      // 苍岚高清 16 帧受击/浮空/倒地/扶棍起身专属序列帧
+      this._loadSpriteSheet("wind_blade_hurt", {
+        src: "assets/sprite_wind_blade_hurt.png?v=20261215",
+        cellW: 256,
+        cellH: 192,
+        cols: 4,
+        rows: 4,
+        centerX: 128,
+        footY: 176,
+        drawScale: 0.74,
+      });
+      // 苍岚高清 24 帧（6x4）普攻 5A 连段与疾风突斩专属序列帧
+      this._loadSpriteSheet("wind_blade_atk", {
+        src: "assets/sprite_wind_blade_atk.png?v=20261215",
+        cellW: 224,
+        cellH: 192,
+        cols: 6,
+        rows: 4,
+        centerX: 112,
+        footY: 176,
+        drawScale: 0.67,
+      });
+      // 苍岚全套高清像素动作图集（待机 / 奔跑 / 一技能疾风步与突斩 / 二技能普通与强化 / 大招三连飓风 / 独立青色旋风）
+      this._loadSpriteSheet("wind_blade_idle", {
+        src: "assets/sprite_wind_blade_idle.png?v=20261215",
+        cellW: 192,
+        cellH: 192,
+        cols: 6,
+        rows: 1,
+        centerX: 96,
+        footY: 176,
+        drawScale: 0.67,
+      });
+      this._loadSpriteSheet("wind_blade_run", {
+        src: "assets/sprite_wind_blade_run.png?v=20261215",
+        cellW: 192,
+        cellH: 192,
+        cols: 6,
+        rows: 1,
+        centerX: 96,
+        footY: 176,
+        drawScale: 0.71,
+      });
+      this._loadSpriteSheet("wind_blade_skill1", {
+        src: "assets/sprite_wind_blade_skill1.png?v=20261215",
+        cellW: 240,
+        cellH: 192,
+        cols: 6,
+        rows: 2,
+        centerX: 120,
+        footY: 176,
+        drawScale: 0.85,
+      });
+      this._loadSpriteSheet("wind_blade_skill2", {
+        src: "assets/sprite_wind_blade_skill2.png?v=20261215",
+        cellW: 288,
+        cellH: 256,
+        cols: 4,
+        rows: 3,
+        centerX: 116,
+        footY: 238,
+        drawScale: 0.49,
+      });
+      this._loadSpriteSheet("wind_blade_skill2_enh", {
+        src: "assets/sprite_wind_blade_skill2_enh.png?v=20261215",
+        cellW: 208,
+        cellH: 208,
+        cols: 6,
+        rows: 2,
+        centerX: 104,
+        footY: 190,
+        drawScale: 0.78,
+      });
+      this._loadSpriteSheet("wind_blade_ult", {
+        src: "assets/sprite_wind_blade_ult.png?v=20261215",
+        cellW: 224,
+        cellH: 208,
+        cols: 6,
+        rows: 4,
+        centerX: 112,
+        footY: 192,
+        drawScale: 0.76,
+      });
+      this._loadSpriteSheet("wind_blade_tornado_blue", {
+        src: "assets/sprite_wind_blade_tornado_blue.png?v=20261215",
+        cellW: 160,
+        cellH: 240,
+        cols: 4,
+        rows: 1,
+        centerX: 80,
+        footY: 226,
+        drawScale: 0.65,
+      });
+    }
+
+    _loadSpriteSheet(charId, spec) {
+      const entry = Object.assign({ img: null, loaded: false }, spec);
+      const img = new Image();
+      img.onload = () => {
+        entry.loaded = true;
+      };
+      img.onerror = () => {
+        entry.loaded = false;
+      };
+      img.src = spec.src;
+      entry.img = img;
+      this.spriteSheets[charId] = entry;
+    }
+
+    /**
+     * 将角色当前战斗状态、连段与帧进度精准映射到 4x7 序列帧 (row, col)
+     * Row 0: 待机(4) | Row 1: 奔跑(4) | Row 2: 常规挥棒攻击(4) | Row 3: 4A铲踢/5A旋砸/疾风突斩(4)
+     * Row 4: 疾风步/气旋蓄力/气旋释放/大招压阵(4) | Row 5: 轻重受击/浮空升落(4) | Row 6: 砸地弹起/倒地/撑起/起身(4)
+     */
+    _resolveSpriteFrame(fighter) {
+      const st = fighter.state;
+      const t = fighter.stateTimer || 0;
+      const dur = Math.max(0.05, fighter.stateDuration || 0.35);
+      const prog = Math.min(1, Math.max(0, t / dur));
+
+      if (st === "dead") return { row: 6, col: 1 };
+      if (st === "knockdown") return { row: 6, col: t < 0.14 ? 0 : 1 };
+      if (st === "wakeup") return { row: 6, col: t < 0.13 ? 2 : 3 };
+      if (st === "airborne") return { row: 5, col: fighter.vz > 40 ? 2 : 3 };
+      if (st === "hitstun") return { row: 5, col: t < 0.12 ? 0 : 1 };
+      if (st === "idle") return { row: 0, col: Math.floor(fighter.animTime * 6.5) % 4 };
+      if (st === "move") return { row: 1, col: Math.floor(fighter.animTime * 12) % 4 };
+
+      if (st === "attack") {
+        const step =
+          fighter.activeBackSlash ||
+          fighter.activeFollowUpAttack ||
+          (fighter.config.normalCombo && fighter.config.normalCombo[fighter.comboStep]);
+        if (!step) return { row: 2, col: 1 };
+        const inWindup = t < step.startup;
+        const inActive = t <= step.activeEnd;
+
+        // 疾风突斩（一技能派生普攻）
+        if (fighter.activeFollowUpAttack) {
+          if (inWindup) return { row: 2, col: 0 };
+          if (inActive) return { row: 3, col: 3 };
+          return { row: 2, col: 3 };
+        }
+        // 4A 滑步穿身铲
+        if (step.animPose === "slide") {
+          if (inWindup) return { row: 4, col: 0 };
+          if (inActive) return { row: 3, col: 0 };
+          return { row: 2, col: 3 };
+        }
+        // 5A 360° 回身旋棍砸
+        if (step.animPose === "spinFinish") {
+          if (inWindup) return { row: 3, col: 1 };
+          if (inActive) return { row: 3, col: 2 };
+          return { row: 2, col: 3 };
+        }
+        // 2A 斜上挑
+        if (step.animPose === "uppercut") {
+          if (inWindup) return { row: 2, col: 0 };
+          if (inActive) return { row: 2, col: 2 };
+          return { row: 2, col: 3 };
+        }
+        // 1A / 3A 快直挥与连抽
+        if (inWindup) return { row: 2, col: 0 };
+        if (inActive) return { row: 2, col: 1 };
+        return { row: 2, col: 3 };
+      }
+
+      if (st === "skill1") {
+        return { row: 4, col: 0 };
+      }
+      if (st === "skill2") {
+        const spec = fighter.config.skill2 || {};
+        const fireTime = fighter.skill2Enhanced && spec.enhancedFireTime ? spec.enhancedFireTime : (spec.fireTime || 0.08);
+        return { row: 4, col: t < fireTime ? 1 : 2 };
+      }
+      if (st === "ultimate") {
+        return prog > 0.78 ? { row: 2, col: 2 } : { row: 4, col: 3 };
+      }
+      if (st === "item" || st === "pet") {
+        return { row: 4, col: 2 };
+      }
+      return { row: 0, col: 0 };
+    }
+
+    /**
+     * 使用离屏缓冲把单帧像素精灵染成纯色剪影（受击闪白 / 残影分身）
+     */
+    _getTintedSpriteCanvas(sheet, row, col, color) {
+      const tc = this._tintCanvas;
+      const tctx = this._tintCtx;
+      if (!tc || !tctx) return null;
+      if (tc.width !== sheet.cellW || tc.height !== sheet.cellH) {
+        tc.width = sheet.cellW;
+        tc.height = sheet.cellH;
+      }
+      tctx.clearRect(0, 0, tc.width, tc.height);
+      tctx.globalCompositeOperation = "source-over";
+      tctx.imageSmoothingEnabled = false;
+      tctx.drawImage(
+        sheet.img,
+        col * sheet.cellW,
+        row * sheet.cellH,
+        sheet.cellW,
+        sheet.cellH,
+        0,
+        0,
+        sheet.cellW,
+        sheet.cellH
+      );
+      tctx.globalCompositeOperation = "source-in";
+      tctx.fillStyle = color;
+      tctx.fillRect(0, 0, tc.width, tc.height);
+      tctx.globalCompositeOperation = "source-over";
+      return tc;
+    }
+
+    /**
+     * 苍岚专属 16 帧（4x4）受击/浮空/砸地倒地/扶棍起身帧映射
+     */
+    _resolveHurtSpriteFrame(fighter) {
+      const st = fighter.state;
+      const t = fighter.stateTimer || 0;
+      const dur = Math.max(0.05, fighter.stateDuration || 0.35);
+      const prog = Math.min(1, Math.max(0, t / dur));
+
+      if (st === "hitstun") {
+        // 重击起手瞬间展示爆裂火花重受击帧，随后按硬直进度流畅演进：轻击退 -> 踉跄 -> 稳步
+        if (fighter.hitFlashTimer > 0.05 && (dur >= 0.44 || fighter.comboDamageTaken >= 55)) {
+          return { row: 1, col: 0 };
+        }
+        if (prog < 0.25) return { row: 0, col: 0 };
+        if (prog < 0.52) return { row: 0, col: 1 };
+        if (prog < 0.8) return { row: 0, col: 2 };
+        return { row: 0, col: 3 };
+      }
+      if (st === "airborne") {
+        if (fighter.vz > 140) return { row: 1, col: 1 };
+        if (fighter.vz >= -120) return { row: 1, col: 2 };
+        return { row: 1, col: 3 };
+      }
+      if (st === "knockdown") {
+        if (t < 0.13) return { row: 2, col: 0 };
+        if (t < 0.27) return { row: 2, col: 1 };
+        if (t < 0.44) return { row: 2, col: 2 };
+        return { row: 2, col: 3 };
+      }
+      if (st === "dead") {
+        if (fighter.z > 4) {
+          if (fighter.vz > 140) return { row: 1, col: 1 };
+          if (fighter.vz >= -120) return { row: 1, col: 2 };
+          return { row: 1, col: 3 };
+        }
+        if (t < 0.15) return { row: 2, col: 0 };
+        if (t < 0.3) return { row: 2, col: 1 };
+        return { row: 2, col: 2 };
+      }
+      if (st === "wakeup") {
+        if (prog < 0.25) return { row: 3, col: 0 };
+        if (prog < 0.52) return { row: 3, col: 1 };
+        if (prog < 0.78) return { row: 3, col: 2 };
+        return { row: 3, col: 3 };
+      }
+      return null;
+    }
+
+    /**
+     * 苍岚专属 24 帧（6x4）普攻 5A 连段与疾风突斩帧映射
+     * Row 0: 1A 快直挥 (蓄力引拍 -> 青金下劈 -> 命中爆发 -> 收势)
+     * Row 1: 2A 疾风反抽 (横拉蓄力 -> 270°大横扫 -> 全展抽击 -> 旋身下蹲)
+     * Row 2: 4A 滑步穿身铲 (伏身 -> 扬尘滑入 -> 疾风突刺铲 -> 滑刹起跳蓄力)
+     * Row 3: 5A 回身旋棍砸 (腾空举棍 -> 下砸蓄力 -> 爆裂砸地火花 -> 余震起棍归位)
+     */
+    _resolveAtkSpriteFrame(fighter) {
+      if (fighter.state !== "attack") return null;
+      const step =
+        fighter.activeBackSlash ||
+        fighter.activeFollowUpAttack ||
+        (fighter.config.normalCombo && fighter.config.normalCombo[fighter.comboStep]);
+      if (!step) return { row: 0, col: 2 };
+
+      const t = fighter.stateTimer || 0;
+      const startup = Math.max(0.02, step.startup || 0.08);
+      const activeEnd = Math.max(startup + 0.02, step.activeEnd || 0.16);
+      const dur = Math.max(activeEnd + 0.02, step.duration || fighter.stateDuration || 0.3);
+
+      const inWindup = t < startup;
+      const inActive = !inWindup && t <= activeEnd;
+      const wp = inWindup ? t / startup : 1;
+      const ap = inActive ? (t - startup) / (activeEnd - startup) : 1;
+      const rp = !inWindup && !inActive ? Math.min(1, (t - activeEnd) / Math.max(0.02, dur - activeEnd)) : 0;
+
+      // 疾风突斩（一技能派生突进斩）
+      if (fighter.activeFollowUpAttack) {
+        if (inWindup) return { row: 1, col: wp < 0.5 ? 0 : 1 };
+        if (inActive) return { row: 1, col: ap < 0.5 ? 2 : 3 };
+        return rp < 0.55 ? { row: 1, col: 4 } : { row: 0, col: 5 };
+      }
+
+      // 4A 滑步穿身铲 -> Row 2 完整 6 帧
+      if (step.animPose === "slide" || fighter.comboStep === 3) {
+        if (inWindup) return { row: 2, col: wp < 0.45 ? 0 : 1 };
+        if (inActive) return { row: 2, col: ap < 0.5 ? 2 : 3 };
+        return { row: 2, col: rp < 0.5 ? 4 : 5 };
+      }
+
+      // 5A 回身旋棍砸 -> Row 3 完整 6 帧
+      if (step.animPose === "spinFinish" || fighter.comboStep === 4) {
+        if (inWindup) return { row: 3, col: wp < 0.55 ? 0 : 1 };
+        if (inActive) return { row: 3, col: ap < 0.55 ? 2 : 3 };
+        return { row: 3, col: rp < 0.52 ? 4 : 5 };
+      }
+
+      // 3A 蓄力重挑 -> 蓄力高举 -> 青金重劈扫挑 -> 伏身衔接 4A 滑铲
+      if (step.animPose === "uppercut" || fighter.comboStep === 2) {
+        if (inWindup) return wp < 0.5 ? { row: 1, col: 1 } : { row: 2, col: 5 };
+        if (inActive) return ap < 0.5 ? { row: 0, col: 2 } : { row: 1, col: 2 };
+        return { row: 1, col: rp < 0.55 ? 4 : 5 };
+      }
+
+      // 2A 疾风反抽 -> Row 1 完整 6 帧
+      if (step.animPose === "kick" || fighter.comboStep === 1) {
+        if (inWindup) return { row: 1, col: wp < 0.45 ? 0 : 1 };
+        if (inActive) return { row: 1, col: ap < 0.52 ? 2 : 3 };
+        return { row: 1, col: rp < 0.55 ? 4 : 5 };
+      }
+
+      // 1A 快直挥 -> Row 0 完整 6 帧
+      if (inWindup) return { row: 0, col: wp < 0.48 ? 0 : 1 };
+      if (inActive) return { row: 0, col: ap < 0.52 ? 2 : 3 };
+      return { row: 0, col: rp < 0.52 ? 4 : 5 };
+    }
+
+    /**
+     * 苍岚全套高清专属序列帧路由（按战斗状态无缝切换待机/奔跑/普攻/一二技能/大招/受击图集）
+     */
+    _resolveHdSprite(fighter) {
+      const id = fighter.config.id;
+      const st = fighter.state;
+      const t = fighter.stateTimer || 0;
+      const dur = Math.max(0.05, fighter.stateDuration || 0.35);
+      const prog = Math.min(1, Math.max(0, t / dur));
+
+      // 1. 受击 / 浮空 / 倒地 / 死亡 / 起身 -> 16 帧受击图集
+      const hurtSheet = this.spriteSheets[`${id}_hurt`];
+      if (hurtSheet && hurtSheet.loaded) {
+        const hf = this._resolveHurtSpriteFrame(fighter);
+        if (hf) return { sheet: hurtSheet, frame: hf, isHdAction: true };
+      }
+
+      // 2. 待机 6 帧呼吸循环
+      if (st === "idle") {
+        const idleSheet = this.spriteSheets[`${id}_idle`];
+        if (idleSheet && idleSheet.loaded) {
+          return { sheet: idleSheet, frame: { row: 0, col: Math.floor((fighter.animTime || 0) * 8) % 6 }, isHdAction: true };
+        }
+      }
+
+      // 3. 奔跑 6 帧冲刺循环
+      if (st === "move") {
+        const runSheet = this.spriteSheets[`${id}_run`];
+        if (runSheet && runSheet.loaded) {
+          return { sheet: runSheet, frame: { row: 0, col: Math.floor((fighter.animTime || 0) * 13) % 6 }, isHdAction: true };
+        }
+      }
+
+      // 4. 一技能「疾风步」6 帧（Row 0）
+      if (st === "skill1") {
+        const s1Sheet = this.spriteSheets[`${id}_skill1`];
+        if (s1Sheet && s1Sheet.loaded) {
+          let col = 5;
+          if (prog < 0.14) col = 0;
+          else if (prog < 0.34) col = 1;
+          else if (prog < 0.56) col = 2;
+          else if (prog < 0.74) col = 3;
+          else if (prog < 0.9) col = 4;
+          return { sheet: s1Sheet, frame: { row: 0, col }, isHdAction: true };
+        }
+      }
+
+      // 5. 普攻：一技能派生「疾风突斩」优先使用 skill1 Row 1 的 6 帧半月突斩；常规 1A~5A 使用 24 帧普攻图集
+      if (st === "attack") {
+        if (fighter.activeFollowUpAttack) {
+          const s1Sheet = this.spriteSheets[`${id}_skill1`];
+          if (s1Sheet && s1Sheet.loaded) {
+            let col = 5;
+            if (t < 0.035) col = 0;
+            else if (t < 0.075) col = 1;
+            else if (t < 0.12) col = 2;
+            else if (t < 0.225) col = 3;
+            else if (t < 0.30) col = 4;
+            return { sheet: s1Sheet, frame: { row: 1, col }, isHdAction: true };
+          }
+        }
+        const atkSheet = this.spriteSheets[`${id}_atk`];
+        if (atkSheet && atkSheet.loaded) {
+          const af = this._resolveAtkSpriteFrame(fighter);
+          if (af) return { sheet: atkSheet, frame: af, isHdAction: true };
+        }
+      }
+
+      // 6. 二技能「霓虹气旋」/ 联动强化「极速气旋」
+      if (st === "skill2") {
+        if (fighter.skill2Enhanced) {
+          const s2eSheet = this.spriteSheets[`${id}_skill2_enh`];
+          if (s2eSheet && s2eSheet.loaded) {
+            let frame = { row: 1, col: 5 };
+            if (t < 0.035) frame = { row: 0, col: 0 };
+            else if (t < 0.068) frame = { row: 0, col: 1 };
+            else if (t < 0.095) frame = { row: 0, col: 2 };
+            else if (t < 0.17) frame = { row: 0, col: 3 };
+            else if (t < 0.22) frame = { row: 1, col: 3 };
+            else if (t < 0.26) frame = { row: 1, col: 4 };
+            return { sheet: s2eSheet, frame, isHdAction: true };
+          }
+        }
+        const s2Sheet = this.spriteSheets[`${id}_skill2`];
+        if (s2Sheet && s2Sheet.loaded) {
+          // 仅播放纯人物蓄力/挥棒/推波/收势帧（精准对齐 0.13s 出波瞬间的推棒顿帧）
+          let frame = { row: 2, col: 3 };
+          if (t < 0.035) frame = { row: 0, col: 1 };
+          else if (t < 0.075) frame = { row: 0, col: 2 };
+          else if (t < 0.115) frame = { row: 0, col: 3 };
+          else if (t < 0.138) frame = { row: 1, col: 0 };
+          else if (t < 0.255) frame = { row: 1, col: 1 };
+          else if (t < 0.335) frame = { row: 2, col: 2 };
+          return { sheet: s2Sheet, frame, isHdAction: true };
+        }
+      }
+
+      // 7. 终极技「三连飓风破」：金炎起手 -> 向前三棍连击 -> 跃空后撤 -> 向前挥出巨型金青旋风 -> 扛棒收势
+      if (st === "ultimate") {
+        const ultSheet = this.spriteSheets[`${id}_ult`];
+        if (ultSheet && ultSheet.loaded) {
+          let frame = { row: 3, col: 5 };
+          if (t < 0.12) frame = { row: 0, col: 0 };
+          else if (t < 0.22) frame = { row: 0, col: 1 };
+          else if (t < 0.31) frame = { row: 0, col: 2 };
+          else if (t < 0.42) frame = { row: 0, col: 3 };
+          else if (t < 0.48) frame = { row: 0, col: 4 };
+          else if (t < 0.54) frame = { row: 0, col: 5 };
+          else if (t < 0.64) frame = { row: 1, col: 0 };
+          else if (t < 0.72) frame = { row: 1, col: 1 };
+          else if (t < 0.84) frame = { row: 1, col: 2 };
+          else if (t < 0.94) frame = { row: 1, col: 3 };
+          else if (t < 1.0) frame = { row: 1, col: 4 };
+          else if (t < 1.08) frame = { row: 1, col: 5 };
+          else if (t < 1.15) frame = { row: 2, col: 0 };
+          else if (t < 1.28) frame = { row: 2, col: 1 };
+          else if (t < 1.38) frame = { row: 3, col: 2 };
+          else if (t < 1.48) frame = { row: 3, col: 3 };
+          else if (t < 1.56) frame = { row: 3, col: 4 };
+          return { sheet: ultSheet, frame, isHdAction: true };
+        }
+      }
+
+      // 8. 道具 / 宠物释放动作沿用高清推棒起势帧
+      if (st === "item" || st === "pet") {
+        const s2Sheet = this.spriteSheets[`${id}_skill2`];
+        if (s2Sheet && s2Sheet.loaded) {
+          return { sheet: s2Sheet, frame: prog < 0.4 ? { row: 0, col: 3 } : { row: 1, col: 1 }, isHdAction: true };
+        }
+      }
+
+      return null;
+    }
+
+    /**
+     * 一技能位移结束后的 1 秒强化阶段：在人物前后分层绘制与参考图同款的像素金青双旋涡气流
+     * 主斜向粗金白光带 + 交织天青风带 + 外圈细拖尾风线 + 悬浮金青像素星点
+     * layer = "back"（人物背后半圈） | "front"（人物胸腰/腿前半圈 + 像素星芒）
+     */
+    _drawWindSwirlAura(ctx, fighter, layer) {
+      const t = fighter.animTime || 0;
+      const rem = fighter.skill1EnhanceTimer || 0;
+      const fade = Math.min(1, rem / 0.16);
+      if (fade <= 0) return;
+
+      const px = 2.5;
+      const snap = (v) => Math.round(v / px) * px;
+      const ribbons = [
+        // 1. 脚踝/下摆金青小旋环（对应参考图腿侧内圈气流）
+        {
+          cy: -14, rx: 35, ry: 9, tilt: -0.15, speed: 8.6, phase: 1.1, span: Math.PI * 1.3,
+          cEdge: "#d97706", cMain: "#facc15", cCore: "#fef9c3", hScale: 1.5, thinWisp: false,
+        },
+        // 2. 下层交织天青疾风带（紧贴金带下方缠绕外套下摆与双腿）
+        {
+          cy: -27, rx: 50, ry: 13, tilt: -0.2, speed: 9.8, phase: 3.5, span: Math.PI * 1.48,
+          cEdge: "#0284c7", cMain: "#38bdf8", cCore: "#e0f2fe", hScale: 2.1, thinWisp: true,
+        },
+        // 3. 主视觉斜向粗金白大旋涡（对应参考图胸腰主金环）
+        {
+          cy: -43, rx: 55, ry: 15, tilt: -0.25, speed: 11.2, phase: 0.4, span: Math.PI * 1.62,
+          cEdge: "#f59e0b", cMain: "#ffd43b", cCore: "#fffbe6", hScale: 2.9, thinWisp: true,
+        },
+        // 4. 上层辅青金细旋弧（肩颈外侧高速流线）
+        {
+          cy: -58, rx: 44, ry: 11, tilt: -0.22, speed: -9.4, phase: 2.2, span: Math.PI * 1.18,
+          cEdge: "#0ea5e9", cMain: "#7dd3fc", cCore: "#fff9db", hScale: 1.4, thinWisp: false,
+        },
+      ];
+
+      ctx.save();
+      ctx.globalAlpha = (layer === "back" ? 0.84 : 0.98) * fade;
+
+      for (let rIdx = 0; rIdx < ribbons.length; rIdx++) {
+        const rb = ribbons[rIdx];
+        const headAng = t * rb.speed + rb.phase;
+        const steps = 42;
+        const cosT = Math.cos(rb.tilt);
+        const sinT = Math.sin(rb.tilt);
+        const liftBob = Math.sin(t * 7.5 + rIdx * 1.9) * 2.5;
+
+        for (let i = 0; i <= steps; i++) {
+          const u = i / steps; // 0 = 尾端, 1 = 头部
+          const ang = headAng - (1 - u) * rb.span * (rb.speed >= 0 ? 1 : -1);
+          const s = Math.sin(ang);
+          if (layer === "back" && s >= 0) continue;
+          if (layer === "front" && s < 0) continue;
+
+          // 头尾自然拉尖，中段饱满粗厚
+          const taper = Math.pow(Math.sin(u * Math.PI), 0.78);
+          if (taper < 0.14) continue;
+
+          const lx = Math.cos(ang) * rb.rx;
+          const ly = s * rb.ry;
+          const wx = lx * cosT - ly * sinT;
+          const wy = rb.cy + liftBob + lx * sinT + ly * cosT;
+
+          const bx = snap(wx);
+          const by = snap(wy);
+          const bandH = Math.max(px, snap(px * rb.hScale * taper));
+          const bandW = px * (taper > 0.55 ? 2.4 : 1.6);
+
+          // 底部暖橙/深青外沿描边
+          ctx.fillStyle = rb.cEdge;
+          ctx.fillRect(bx, by + px * 0.5, bandW, bandH);
+          // 主亮金/天青像素带
+          ctx.fillStyle = rb.cMain;
+          ctx.fillRect(bx, by, bandW, Math.max(px, bandH - px * 0.5));
+          // 中央亮白高光流线
+          if (taper > 0.42) {
+            ctx.fillStyle = rb.cCore;
+            ctx.fillRect(bx, by + Math.max(0, (bandH - px) * 0.25), bandW, px);
+          }
+
+          // 外圈伴随细风线（还原参考图金带外缘的平行细弧）
+          if (rb.thinWisp && i % 2 === 0 && taper > 0.35 && taper < 0.9) {
+            const wlx = Math.cos(ang) * (rb.rx + 7);
+            const wly = s * (rb.ry + 3.5);
+            const wwx = snap(wlx * cosT - wly * sinT);
+            const wwy = snap(rb.cy + liftBob + wlx * sinT + wly * cosT);
+            ctx.fillStyle = rb.cMain;
+            ctx.fillRect(wwx, wwy, px * 1.4, px);
+          }
+        }
+      }
+
+      // 前景层悬浮散落的像素金青星点与小十字星芒（与参考图外围星点一致）
+      if (layer === "front") {
+        for (let k = 0; k < 8; k++) {
+          const cycle = (t * 2.1 + k * 0.125) % 1;
+          const ang = t * 5.6 + k * 0.85;
+          const rad = 36 + (k % 3) * 12;
+          const sx = snap(Math.cos(ang) * rad);
+          const sy = snap(-10 - cycle * 74);
+          const isGold = k % 3 !== 2;
+          ctx.fillStyle = isGold ? "#fff9c4" : "#bae6fd";
+          ctx.fillRect(sx, sy, px, px);
+          if (cycle > 0.22 && cycle < 0.72 && k % 2 === 0) {
+            ctx.fillStyle = isGold ? "#fbbf24" : "#38bdf8";
+            ctx.fillRect(sx - px, sy, px, px);
+            ctx.fillRect(sx + px, sy, px, px);
+            ctx.fillRect(sx, sy - px, px, px);
+            ctx.fillRect(sx, sy + px, px, px);
+          }
+        }
+      }
+
+      ctx.restore();
+    }
+
+    /**
+     * 渲染基于像素序列帧图集的斗士本体（邻近采样零模糊 + 落地挤压 + 受击闪白）
+     */
+    _drawSpriteFighter(ctx, fighter, sheet) {
+      let activeSheet = sheet;
+      let frame = null;
+      let usingAtkSheet = false;
+      const resolved = this._resolveHdSprite(fighter);
+      if (resolved) {
+        activeSheet = resolved.sheet;
+        frame = resolved.frame;
+        usingAtkSheet = !!resolved.isHdAction;
+      }
+      if (!frame) {
+        frame = this._resolveSpriteFrame(fighter);
+      }
+      sheet = activeSheet;
+      let sx = sheet.drawScale || 2.05;
+      let sy = sheet.drawScale || 2.05;
+      let offsetX = 0;
+      let offsetY = 0;
+      let tilt = 0;
+
+      if (fighter.landSquashTimer > 0) {
+        const sq = fighter.landSquashTimer / 0.14;
+        sx *= 1 + 0.14 * sq;
+        sy *= 1 - 0.13 * sq;
+      }
+
+      // 仅对旧版少帧序列图叠加程序化形变；24帧精绘普攻图自带完整蓄力/刀光/跃砸动作，保持原帧锐利无畸变
+      if (fighter.state === "attack" && !usingAtkSheet) {
+        const step =
+          fighter.activeBackSlash ||
+          fighter.activeFollowUpAttack ||
+          (fighter.config.normalCombo && fighter.config.normalCombo[fighter.comboStep]);
+        if (step && step.startup > 0) {
+          const t = fighter.stateTimer || 0;
+          if (t < step.startup) {
+            const p = t / step.startup;
+            if (p < 0.6) {
+              // 蓄力后仰微压缩
+              const c = Math.sin((p / 0.6) * Math.PI * 0.5);
+              sx *= 1 - 0.07 * c;
+              sy *= 1 + 0.06 * c;
+              offsetX = -5 * c;
+              tilt = -0.09 * c;
+            } else {
+              // 加速甩出前倾（即将命中瞬间）
+              const w = (p - 0.6) / 0.4;
+              sx *= 0.93 + 0.17 * w;
+              sy *= 1.06 - 0.12 * w;
+              offsetX = -5 + 11 * w;
+              tilt = -0.09 + 0.21 * w;
+            }
+          } else if (t < step.startup + 0.055) {
+            // 命中爆发瞬间前冲拉伸定帧
+            const snap = 1 - (t - step.startup) / 0.055;
+            sx *= 1 + 0.11 * snap;
+            sy *= 1 - 0.08 * snap;
+            offsetX = 5 * snap;
+            tilt = 0.08 * snap;
+          }
+        }
+      }
+
+      ctx.save();
+      ctx.scale(fighter.facing, 1);
+      ctx.translate(offsetX, offsetY);
+      if (tilt !== 0) ctx.rotate(tilt);
+      ctx.scale(sx, sy);
+      ctx.imageSmoothingEnabled = false;
+
+      const srcX = frame.col * sheet.cellW;
+      const srcY = frame.row * sheet.cellH;
+      const dstX = -sheet.centerX;
+      const dstY = -sheet.footY;
+
+      ctx.drawImage(
+        sheet.img,
+        srcX,
+        srcY,
+        sheet.cellW,
+        sheet.cellH,
+        dstX,
+        dstY,
+        sheet.cellW,
+        sheet.cellH
+      );
+
+      // 受击闪白（复古街机纯白高光叠加）
+      if (fighter.hitFlashTimer > 0) {
+        const flashCanvas = this._getTintedSpriteCanvas(sheet, frame.row, frame.col, "#ffffff");
+        if (flashCanvas) {
+          const prevAlpha = ctx.globalAlpha;
+          ctx.globalAlpha = prevAlpha * 0.82;
+          ctx.drawImage(flashCanvas, dstX, dstY);
+          ctx.globalAlpha = prevAlpha;
+        }
+      }
+
+      ctx.restore();
     }
 
     _updateAmbient(dt, worldW, worldH) {
@@ -533,11 +1233,11 @@
       ctx.stroke();
       ctx.restore();
 
-      // 2. 角色本体（动态多段关键帧姿态 + 打击挤压拉伸 + 卡肉受击抖动）
+      // 2. 角色本体（动态多段关键帧姿态 + 打击挤压拉伸 + 卡肉受击高频横抖）
       ctx.save();
       const vibX =
         fighter.hitShakeTimer > 0
-          ? Math.sin(this.envTime * 95) * (fighter.hitFlashTimer > 0 ? 4.5 : 2.5)
+          ? Math.sin(this.envTime * 135) * (fighter.hitFlashTimer > 0 ? 6.5 : 3.2)
           : 0;
       ctx.translate(screenX + vibX, screenY);
 
@@ -557,6 +1257,17 @@
         ctx.shadowBlur = fighter.superArmorTimer > 0 ? 22 : 18;
       }
 
+      // 一技能位移结束后 1 秒强化阶段：在人物背后先绘金青旋涡后半圈
+      const showWindSwirl = fighter.skill1EnhanceTimer > 0 && fighter.state !== "skill1";
+      if (showWindSwirl) {
+        this._drawWindSwirlAura(ctx, fighter, "back");
+      }
+
+      const spriteSheet = this.spriteSheets && this.spriteSheets[fighter.config.id];
+      if (spriteSheet && spriteSheet.loaded) {
+        this._drawSpriteFighter(ctx, fighter, spriteSheet);
+        ctx.scale(f, 1);
+      } else {
       // 计算动作姿态关键帧参数
       const dur = Math.max(0.05, fighter.stateDuration || 0.35);
       const prog = Math.min(1, Math.max(0, fighter.stateTimer / dur));
@@ -1551,6 +2262,7 @@
         ctx.fillRect(18, -36, 18, 4);
         ctx.restore();
       }
+      }
 
       // 护盾药剂：复古像素金色六角能量护盾（旋转护甲光片 + 霸体角标）
       if (fighter.superArmorTimer > 0) {
@@ -1596,23 +2308,17 @@
         ctx.restore();
       }
 
-      // 一技能高亮联动强化光环（1 秒内提示可普攻突进斩 / 强化二技能加速）
-      if (fighter.skill1EnhanceTimer > 0) {
-        const pulse = 0.65 + Math.sin(fighter.animTime * 28) * 0.35;
-        ctx.strokeStyle = `rgba(125, 211, 252, ${pulse.toFixed(2)})`;
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(0, -48, 34 + Math.sin(fighter.animTime * 22) * 4, fighter.animTime * 10, fighter.animTime * 10 + Math.PI * 1.35);
-        ctx.stroke();
-        ctx.strokeStyle = `rgba(255, 233, 158, ${(pulse * 0.9).toFixed(2)})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(0, -48, 41, -fighter.animTime * 12, -fighter.animTime * 12 + Math.PI * 1.1);
-        ctx.stroke();
+      // 一技能位移结束后 1 秒强化阶段：在人物身前补绘与强化二技能同款的像素金青旋涡前半圈与星芒
+      if (showWindSwirl) {
+        ctx.save();
+        ctx.scale(f, 1); // 恢复世界 X 方向与背后层严格无缝衔接
+        this._drawWindSwirlAura(ctx, fighter, "front");
+        ctx.restore();
       }
 
-      // 技能能量光晕
-      if (fighter.state === "skill1" || fighter.state === "skill2" || fighter.state === "ultimate") {
+      // 技能能量光晕（已有高清像素技能图集的角色跳过普通单色圆环，保持画面干净）
+      const hasHdSkillSheet = !!(this.spriteSheets && this.spriteSheets[`${fighter.config.id}_skill1`] && this.spriteSheets[`${fighter.config.id}_skill1`].loaded);
+      if (!hasHdSkillSheet && (fighter.state === "skill1" || fighter.state === "skill2" || fighter.state === "ultimate")) {
         ctx.strokeStyle = colors.primary;
         ctx.lineWidth = 3;
         ctx.beginPath();
@@ -1799,11 +2505,13 @@
       const sx = proj.x;
       const sy = proj.y - proj.z - 42;
 
-      // 地面阴影
+      // 地面阴影（大招巨型旋风与强化气旋同步加大地面投影）
       ctx.save();
-      ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+      const shadowRx = proj.spec.style === "ult_tornado" ? 68 : proj.spec.style === "tornado_fast" ? 40 : 26;
+      const shadowRy = proj.spec.style === "ult_tornado" ? 20 : proj.spec.style === "tornado_fast" ? 12 : 9;
+      ctx.fillStyle = proj.spec.style === "ult_tornado" ? "rgba(18, 12, 32, 0.45)" : "rgba(0, 0, 0, 0.35)";
       ctx.beginPath();
-      ctx.ellipse(proj.x, proj.y + 2, 26, 9, 0, 0, Math.PI * 2);
+      ctx.ellipse(proj.x, proj.y + 2, shadowRx, shadowRy, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
@@ -1928,55 +2636,153 @@
         ctx.beginPath();
         ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
         ctx.fill();
-      } else if (proj.spec.style === "tornado_fast") {
-        // 苍岚一技能联动强化版：极速狂风气旋（双层金青暴风环 + 拖尾横拉速度线）
-        const dir = proj.facing;
-        ctx.strokeStyle = "rgba(255, 233, 158, 0.78)";
-        ctx.lineWidth = 3;
-        for (let s = 0; s < 5; s++) {
-          const ly = -30 + s * 14 + Math.sin(proj.age * 42 + s) * 3;
-          const tailLen = 38 + (s % 2) * 26;
-          ctx.beginPath();
-          ctx.moveTo(-dir * 12, ly);
-          ctx.lineTo(-dir * (12 + tailLen), ly);
-          ctx.stroke();
+      } else if (proj.spec.style === "ult_tornado") {
+        // 苍岚终极技：巨型金青龙卷风（优先渲染 6 帧高清像素巨型龙卷风，未加载时回退矢量风暴）
+        const ultSheet = this.spriteSheets && this.spriteSheets.wind_blade_ult;
+        if (ultSheet && ultSheet.loaded) {
+          const age = proj.age || 0;
+          let tf;
+          if (age < 0.06) tf = { row: 2, col: 2 };
+          else if (age < 0.12) tf = { row: 2, col: 3 };
+          else if (age < 0.18) tf = { row: 2, col: 4 };
+          else if (age < 0.24) tf = { row: 2, col: 5 };
+          else {
+            const loop = [
+              { row: 2, col: 5 },
+              { row: 3, col: 0 },
+              { row: 3, col: 1 },
+            ];
+            tf = loop[Math.floor((age - 0.24) * 14) % loop.length];
+          }
+          // 锚定到地面 (y = +44) 并放大至极具压迫感的巨型旋风
+          const sc = 1.18;
+          ctx.translate(0, 44);
+          ctx.scale(proj.facing * sc, sc);
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(
+            ultSheet.img,
+            tf.col * ultSheet.cellW,
+            tf.row * ultSheet.cellH,
+            ultSheet.cellW,
+            ultSheet.cellH,
+            -ultSheet.centerX,
+            -ultSheet.footY,
+            ultSheet.cellW,
+            ultSheet.cellH
+          );
+        } else {
+          for (let i = 0; i < 6; i++) {
+            const offsetY = 38 - i * 26;
+            const radiusX = 28 + i * 13 + Math.sin((proj.age || 0) * 34 + i) * 7;
+            ctx.strokeStyle = i % 2 === 0 ? "#ffe99e" : "#38bdf8";
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.ellipse(0, offsetY, radiusX, 13, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
         }
-        ctx.fillStyle = "rgba(186, 230, 253, 0.44)";
-        ctx.beginPath();
-        ctx.moveTo(-34, -38);
-        ctx.lineTo(34, -38);
-        ctx.lineTo(13, 36);
-        ctx.lineTo(-13, 36);
-        ctx.closePath();
-        ctx.fill();
-        for (let i = 0; i < 5; i++) {
-          const offsetY = 30 - i * 16;
-          const radiusX = 18 + i * 8 + Math.sin(proj.age * 46 + i * 1.4) * 5;
-          ctx.strokeStyle = i % 2 === 0 ? "#ffe99e" : "#38bdf8";
-          ctx.lineWidth = i % 2 === 0 ? 3.5 : 4.5;
+      } else if (proj.spec.style === "tornado_fast") {
+        // 苍岚一技能联动强化版：极速金青气旋（优先渲染 5 帧高清金青旋风像素精灵）
+        const s2eSheet = this.spriteSheets && this.spriteSheets.wind_blade_skill2_enh;
+        if (s2eSheet && s2eSheet.loaded) {
+          const age = proj.age || 0;
+          let tf;
+          if (age < 0.06) tf = { row: 0, col: 4 };
+          else if (age < 0.12) tf = { row: 0, col: 5 };
+          else {
+            const loop = [
+              { row: 1, col: 0 },
+              { row: 1, col: 1 },
+              { row: 1, col: 2 },
+            ];
+            tf = loop[Math.floor((age - 0.12) * 14) % loop.length];
+          }
+          const sc = 0.84;
+          ctx.translate(0, 44);
+          ctx.scale(proj.facing * sc, sc);
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(
+            s2eSheet.img,
+            tf.col * s2eSheet.cellW,
+            tf.row * s2eSheet.cellH,
+            s2eSheet.cellW,
+            s2eSheet.cellH,
+            -s2eSheet.centerX,
+            -s2eSheet.footY,
+            s2eSheet.cellW,
+            s2eSheet.cellH
+          );
+        } else {
+          const dir = proj.facing;
+          ctx.strokeStyle = "rgba(255, 233, 158, 0.78)";
+          ctx.lineWidth = 3;
+          for (let s = 0; s < 5; s++) {
+            const ly = -30 + s * 14 + Math.sin(proj.age * 42 + s) * 3;
+            const tailLen = 38 + (s % 2) * 26;
+            ctx.beginPath();
+            ctx.moveTo(-dir * 12, ly);
+            ctx.lineTo(-dir * (12 + tailLen), ly);
+            ctx.stroke();
+          }
+          ctx.fillStyle = "rgba(186, 230, 253, 0.44)";
           ctx.beginPath();
-          ctx.ellipse(0, offsetY, radiusX, 9, 0, 0, Math.PI * 2);
-          ctx.stroke();
+          ctx.moveTo(-34, -38);
+          ctx.lineTo(34, -38);
+          ctx.lineTo(13, 36);
+          ctx.lineTo(-13, 36);
+          ctx.closePath();
+          ctx.fill();
+          for (let i = 0; i < 5; i++) {
+            const offsetY = 30 - i * 16;
+            const radiusX = 18 + i * 8 + Math.sin(proj.age * 46 + i * 1.4) * 5;
+            ctx.strokeStyle = i % 2 === 0 ? "#ffe99e" : "#38bdf8";
+            ctx.lineWidth = i % 2 === 0 ? 3.5 : 4.5;
+            ctx.beginPath();
+            ctx.ellipse(0, offsetY, radiusX, 9, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
         }
       } else {
-        // 风刃旋风渲染
-        ctx.strokeStyle = proj.spec.color;
-        ctx.lineWidth = 4;
-        for (let i = 0; i < 4; i++) {
-          const offsetY = 26 - i * 18;
-          const radiusX = 14 + i * 7 + Math.sin(proj.age * 24 + i) * 4;
+        // 普通版风刃青色龙卷风（优先渲染高清青色像素旋风）
+        const tBlue = this.spriteSheets && this.spriteSheets.wind_blade_tornado_blue;
+        if (tBlue && tBlue.loaded && proj.spec.style === "tornado") {
+          const age = proj.age || 0;
+          const col = age < 0.08 ? 2 : 2 + (Math.floor(age * 11) % 2);
+          const grow = Math.min(1, 0.72 + age * 2.8);
+          const sc = (tBlue.drawScale || 0.65) * grow;
+          ctx.translate(0, 44);
+          ctx.scale(proj.facing * sc, sc);
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(
+            tBlue.img,
+            col * tBlue.cellW,
+            0,
+            tBlue.cellW,
+            tBlue.cellH,
+            -tBlue.centerX,
+            -tBlue.footY,
+            tBlue.cellW,
+            tBlue.cellH
+          );
+        } else {
+          ctx.strokeStyle = proj.spec.color;
+          ctx.lineWidth = 4;
+          for (let i = 0; i < 4; i++) {
+            const offsetY = 26 - i * 18;
+            const radiusX = 14 + i * 7 + Math.sin(proj.age * 24 + i) * 4;
+            ctx.beginPath();
+            ctx.ellipse(0, offsetY, radiusX, 8, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.fillStyle = "rgba(224, 242, 254, 0.35)";
           ctx.beginPath();
-          ctx.ellipse(0, offsetY, radiusX, 8, 0, 0, Math.PI * 2);
-          ctx.stroke();
+          ctx.moveTo(-26, -32);
+          ctx.lineTo(26, -32);
+          ctx.lineTo(10, 34);
+          ctx.lineTo(-10, 34);
+          ctx.closePath();
+          ctx.fill();
         }
-        ctx.fillStyle = "rgba(224, 242, 254, 0.35)";
-        ctx.beginPath();
-        ctx.moveTo(-26, -32);
-        ctx.lineTo(26, -32);
-        ctx.lineTo(10, 34);
-        ctx.lineTo(-10, 34);
-        ctx.closePath();
-        ctx.fill();
       }
       ctx.restore();
 
@@ -2423,10 +3229,13 @@
     _drawAfterimages(ctx, afterimages) {
       for (const a of afterimages) {
         const lifeRatio = Math.max(0, a.life / a.maxLife);
+        const sheet = a.charId && this.spriteSheets ? this.spriteSheets[a.charId] : null;
+        const atkSheet = a.charId && this.spriteSheets ? this.spriteSheets[`${a.charId}_atk`] : null;
+        const s1Sheet = a.charId && this.spriteSheets ? this.spriteSheets[`${a.charId}_skill1`] : null;
+        const ultSheet = a.charId && this.spriteSheets ? this.spriteSheets[`${a.charId}_ult`] : null;
         if (a.cloneSlash) {
-          // 苍岚大招专属：带冲刺轨迹线 + 高亮武器挥斩姿势的疾风残影分身
+          // 苍岚大招专属：带冲刺轨迹线 + 像素精灵残影分身
           ctx.save();
-          // 从本体冲向前方的疾风分身轨迹光束
           ctx.globalAlpha = lifeRatio * 0.55;
           ctx.strokeStyle = a.color;
           ctx.lineWidth = 4 * lifeRatio + 1;
@@ -2435,7 +3244,37 @@
           ctx.lineTo(a.x, a.y - a.z - 46);
           ctx.stroke();
 
-          // 分身本体剪影（带前倾冲锋、反戴帽、发光墨镜与挥棒动作）
+          if (atkSheet && atkSheet.loaded) {
+            const cFrame = Math.abs(a.weaponAngle || 0) > 0.3 ? { row: 0, col: 2 } : { row: 1, col: 2 };
+            const tinted = this._getTintedSpriteCanvas(atkSheet, cFrame.row, cFrame.col, a.color);
+            if (tinted) {
+              const sc = atkSheet.drawScale || 0.67;
+              ctx.globalAlpha = Math.min(0.88, lifeRatio * 0.95);
+              ctx.translate(a.x, a.y - a.z);
+              ctx.scale(a.facing * sc, sc);
+              ctx.imageSmoothingEnabled = false;
+              ctx.drawImage(tinted, -atkSheet.centerX, -atkSheet.footY);
+            }
+            ctx.restore();
+            continue;
+          }
+
+          if (sheet && sheet.loaded) {
+            const cFrame = Math.abs(a.weaponAngle || 0) > 0.3 ? { row: 2, col: 2 } : { row: 3, col: 3 };
+            const tinted = this._getTintedSpriteCanvas(sheet, cFrame.row, cFrame.col, a.color);
+            if (tinted) {
+              const sc = sheet.drawScale || 2.05;
+              ctx.globalAlpha = Math.min(0.88, lifeRatio * 0.95);
+              ctx.translate(a.x, a.y - a.z);
+              ctx.scale(a.facing * sc, sc);
+              ctx.imageSmoothingEnabled = false;
+              ctx.drawImage(tinted, -sheet.centerX, -sheet.footY);
+            }
+            ctx.restore();
+            continue;
+          }
+
+          // 回退：分身剪影
           ctx.globalAlpha = Math.min(0.9, lifeRatio * 0.95);
           ctx.translate(a.x, a.y - a.z);
           ctx.scale(a.facing, 1);
@@ -2473,6 +3312,74 @@
 
           ctx.restore();
           continue;
+        }
+
+        if (ultSheet && ultSheet.loaded && a.state === "ultimate") {
+          const uFrame = a.z > 4 ? { row: 1, col: 2 } : { row: 0, col: 3 };
+          const tinted = this._getTintedSpriteCanvas(ultSheet, uFrame.row, uFrame.col, a.color);
+          if (tinted) {
+            const sc = ultSheet.drawScale || 0.76;
+            ctx.save();
+            ctx.globalAlpha = lifeRatio * 0.56;
+            ctx.translate(a.x, a.y - a.z);
+            ctx.scale(a.facing * sc, sc);
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(tinted, -ultSheet.centerX, -ultSheet.footY);
+            ctx.restore();
+            continue;
+          }
+        }
+
+        if (s1Sheet && s1Sheet.loaded && a.state === "skill1") {
+          const tinted = this._getTintedSpriteCanvas(s1Sheet, 0, 2, a.color);
+          if (tinted) {
+            const sc = s1Sheet.drawScale || 0.85;
+            ctx.save();
+            ctx.globalAlpha = lifeRatio * 0.5;
+            ctx.translate(a.x, a.y - a.z);
+            ctx.scale(a.facing * sc, sc);
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(tinted, -s1Sheet.centerX, -s1Sheet.footY);
+            ctx.restore();
+            continue;
+          }
+        }
+
+        if (atkSheet && atkSheet.loaded && (a.animPose === "slide" || a.state === "attack")) {
+          const gFrame = a.animPose === "slide" ? { row: 2, col: 2 } : { row: 1, col: 3 };
+          const tinted = this._getTintedSpriteCanvas(atkSheet, gFrame.row, gFrame.col, a.color);
+          if (tinted) {
+            const sc = atkSheet.drawScale || 0.67;
+            ctx.save();
+            ctx.globalAlpha = lifeRatio * 0.55;
+            ctx.translate(a.x, a.y - a.z);
+            ctx.scale(a.facing * sc, sc);
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(tinted, -atkSheet.centerX, -atkSheet.footY);
+            ctx.restore();
+            continue;
+          }
+        }
+
+        if (sheet && sheet.loaded) {
+          const gFrame =
+            a.animPose === "slide"
+              ? { row: 3, col: 0 }
+              : a.state === "attack"
+              ? { row: 3, col: 3 }
+              : { row: 4, col: 0 };
+          const tinted = this._getTintedSpriteCanvas(sheet, gFrame.row, gFrame.col, a.color);
+          if (tinted) {
+            const sc = sheet.drawScale || 2.05;
+            ctx.save();
+            ctx.globalAlpha = lifeRatio * 0.55;
+            ctx.translate(a.x, a.y - a.z);
+            ctx.scale(a.facing * sc, sc);
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(tinted, -sheet.centerX, -sheet.footY);
+            ctx.restore();
+            continue;
+          }
         }
 
         const alpha = lifeRatio * 0.45;
